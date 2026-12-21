@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Interface"><UniqueIdentifier>{3022386E-B056-4C05-A424-A056973D1DA1}</UniqueIdentifier></Filter>
+    <Filter Include="Speech and lessons"><UniqueIdentifier>{36F6DE1A-887E-4F1A-820E-2445A09FC3BF}</UniqueIdentifier></Filter>
+    <Filter Include="Classroom"><UniqueIdentifier>{0368B623-776B-4BD1-998D-C9CE16852085}</UniqueIdentifier></Filter>
+    <Filter Include="Licensing"><UniqueIdentifier>{C6208634-E42F-44B0-96E6-0CED8576A1D7}</UniqueIdentifier></Filter>
+    <Filter Include="Shared"><UniqueIdentifier>{B16896AE-C424-4979-ADCB-26B385FBD246}</UniqueIdentifier></Filter>
+    <Filter Include="Dependencies"><UniqueIdentifier>{DDFB26D3-B204-48B0-9D3B-4C0308FF618F}</UniqueIdentifier></Filter>
+    <Filter Include="Resources"><UniqueIdentifier>{4BC59CA5-1A12-498B-90A8-C89381AEA345}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\ui\windows.cpp"><Filter>Interface</Filter></ClCompile>
+    <ClCompile Include="src\speech\lesson.cpp"><Filter>Speech and lessons</Filter></ClCompile>
+    <ClCompile Include="src\speech\basic.cpp"><Filter>Speech and lessons</Filter></ClCompile>
+    <ClCompile Include="src\speech\speech.cpp"><Filter>Speech and lessons</Filter></ClCompile>
+    <ClInclude Include="src\classroom\classroom.h"><Filter>Classroom</Filter></ClInclude>
+    <ClInclude Include="src\classroom\room.h"><Filter>Classroom</Filter></ClInclude>
+    <ClInclude Include="include\picojson.h"><Filter>Dependencies</Filter></ClInclude>
+    <ClInclude Include="src\speech\audio_win.h"><Filter>Speech and lessons</Filter></ClInclude>
+    <ClInclude Include="src\licensing\issuer_public.h"><Filter>Licensing</Filter></ClInclude>
+    <ClInclude Include="src\speech\lesson.h"><Filter>Speech and lessons</Filter></ClInclude>
+    <ClInclude Include="src\licensing\license.h"><Filter>Licensing</Filter></ClInclude>
+    <ClInclude Include="src\ui\modern.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="resource.h"><Filter>Resources</Filter></ClInclude>
+    <ClInclude Include="..\shared\signature.h"><Filter>Shared</Filter></ClInclude>
+    <ClInclude Include="src\ui\themes.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\worker.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="include\onnxruntime_c_api.h"><Filter>Dependencies</Filter></ClInclude>
+    <ClInclude Include="include\v100_sal.h"><Filter>Dependencies</Filter></ClInclude>
+    <None Include="include\LICENSE.ort"><Filter>Dependencies</Filter></None>
+    <None Include="res\EnglishPractice.manifest"><Filter>Resources</Filter></None>
+    <None Include="res\english.ico"><Filter>Resources</Filter></None>
+    <None Include="res\english.png"><Filter>Resources</Filter></None>
+    <None Include="res\english.svg"><Filter>Resources</Filter></None>
+    <ResourceCompile Include="EnglishPractice.rc"><Filter>Resources</Filter></ResourceCompile>
+  </ItemGroup>
+</Project>

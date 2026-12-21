@@ -1,0 +1,86 @@
+CREATE TABLE IF NOT EXISTS users (
+ id INT PRIMARY KEY AUTO_INCREMENT,
+ username VARCHAR(40) UNIQUE NOT NULL,
+ password_hash VARCHAR(180) NOT NULL,
+ role ENUM('teacher','student') NOT NULL,
+ active BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS sessions (
+ token_hash CHAR(64) PRIMARY KEY,
+ user_id INT NOT NULL,
+ expires DATETIME NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS materials (
+ id INT PRIMARY KEY AUTO_INCREMENT,
+ title VARCHAR(80) NOT NULL,
+ sentence VARCHAR(240) NOT NULL,
+ notes VARCHAR(600) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tests (
+ id INT PRIMARY KEY AUTO_INCREMENT,
+ title VARCHAR(80) NOT NULL,
+ prompts JSON NOT NULL,
+ is_open BOOLEAN NOT NULL DEFAULT FALSE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS attempts (
+ id INT PRIMARY KEY AUTO_INCREMENT,
+ user_id INT NOT NULL,
+ test_id INT NOT NULL,
+ stage ENUM('assigned','entered','received','started','ended','evaluating','submitted') NOT NULL DEFAULT 'assigned',
+ answers JSON NOT NULL,
+ updated DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ UNIQUE(user_id,test_id),
+ FOREIGN KEY(user_id) REFERENCES users(id),
+ FOREIGN KEY(test_id) REFERENCES tests(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS events (
+ id INT PRIMARY KEY AUTO_INCREMENT,
+ attempt_id INT NOT NULL,
+ stage VARCHAR(16) NOT NULL,
+ recorded DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY(attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS results (
+ attempt_id INT PRIMARY KEY,
+ score INT NOT NULL,
+ details JSON NOT NULL,
+ submitted DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY(attempt_id) REFERENCES attempts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS test_settings (
+ test_id INT PRIMARY KEY,
+ class_name VARCHAR(80) NOT NULL,
+ minutes INT NOT NULL,
+ FOREIGN KEY(test_id) REFERENCES tests(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS attempt_clocks (
+ attempt_id INT PRIMARY KEY,
+ student_name VARCHAR(40) NOT NULL,
+ deadline DATETIME(3) NULL,
+ timed_out BOOLEAN NOT NULL DEFAULT FALSE,
+ INDEX(deadline),
+ FOREIGN KEY(attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS staff_access (
+ user_id INT PRIMARY KEY,
+ privilege ENUM('admin','teacher','viewer') NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS test_archives (
+ test_id INT PRIMARY KEY,
+ archived_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ archived_by VARCHAR(40) NOT NULL,
+ roster JSON NOT NULL,
+ FOREIGN KEY(test_id) REFERENCES tests(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

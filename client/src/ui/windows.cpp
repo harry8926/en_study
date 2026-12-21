@@ -18,12 +18,13 @@
 using std::min;
 using std::max;
 #include <gdiplus.h>
-#include "resource.h"
+#include "../../resource.h"
 #include <commdlg.h>
 #include <shlobj.h>
-#include "audio_win.h"
+#include "../speech/audio_win.h"
 #include "worker.h"
-#include "license.h"
+#include "../licensing/license.h"
+#include "../classroom/classroom.h"
 
 
 #include <map>
@@ -40,7 +41,8 @@ namespace {
 enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
-    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,Activate,ContinuePractice,FirstUnit=500
+    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,Activate,ContinuePractice,
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -111,6 +113,7 @@ struct App : Palette {
         return L"Best."+num(selected(UnitBox))+L"."+num(selected(Role))+L"."+num(selected(Evaluation));
     }
     void settings(bool write) {
+        serverSetting(write);
         int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds};
         for(size_t q=0;q<_countof(preferences);++q) {int id=preferences[q];
             wstring key=L"Option."+num(id);
@@ -156,7 +159,7 @@ struct App : Palette {
     void checkLicense() {
         nextCheck=GetTickCount64()+60000;
         entitlement.refresh();
-        if(!entitlement.allowed()) {editing=false;onLicense=true;}
+        if(!entitlement.allowed()) {editing=false;room.visible=false;onLicense=true;}
     }
     void importLicense() {
         wchar_t path[32768]={};
@@ -193,13 +196,21 @@ struct App : Palette {
         button(Activate,L"Open license file");
         button(ContinuePractice,L"Continue practice");
         add(InstallId,L"EDIT",entitlement.id().c_str(),ES_AUTOHSCROLL|ES_READONLY);
+        button(TestRoom,L"Test room"); button(RoomAction,L"Sign in"); button(RoomBack,L"Sign out");
+        button(RoomLibrary,L"Study materials"); button(RoomRefresh,L"Refresh");
+        add(ServerUrl,L"EDIT",L"",ES_AUTOHSCROLL);
+        add(StudentName,L"EDIT",L"",ES_AUTOHSCROLL);
+        add(StudentPass,L"EDIT",L"",ES_AUTOHSCROLL|ES_PASSWORD);
+        SendMessageW(get(ServerUrl),EM_SETLIMITTEXT,500,0);
+        SendMessageW(get(StudentName),EM_SETLIMITTEXT,40,0);
+        SendMessageW(get(StudentPass),EM_SETLIMITTEXT,128,0);
         button(Anna,L"Anna"); button(Ben,L"Ben"); button(Clara,L"Clara");
         button(Options,L"Settings"); button(Done,L"Save settings");
         for(int i=0;i<int(units.size());++i) button(FirstUnit+i,wide(units[i].title).c_str());
         button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -247,6 +258,7 @@ struct App : Palette {
     void place(int id,int x,int y,int w,int h) {
         MoveWindow(get(id),px(x),px(y),px(w),px(h),TRUE);
     }
+    #include "../classroom/room.h"
     #include "modern.h"
     void show(int id,bool visible) {ShowWindow(get(id),visible?SW_SHOW:SW_HIDE);}
     void enable(int id,bool yes) {EnableWindow(get(id),yes);}
@@ -457,6 +469,8 @@ struct App : Palette {
         sync();
     }
     void tick() {
+        if(room.visible && room.deadline) roomClock();
+        if(room.work.valid()) {roomTick();return;}
         if(!running && job==Task::None && GetTickCount64()>=nextCheck) {
             checkLicense();
             sync();
@@ -502,7 +516,23 @@ struct App : Palette {
         if(event==EN_SETFOCUS || event==EN_KILLFOCUS) {
             InvalidateRect(window,NULL,FALSE);return;
         }
+        if(id==RoomList && (event==CBN_SELCHANGE||event==CBN_CLOSEUP)) {
+            InvalidateRect(get(RoomList),NULL,FALSE);InvalidateRect(window,NULL,FALSE);return;
+        }
+        if(room.work.valid()) {if(event==BN_CLICKED && id==RoomAction)roomCommand(id);return;}
         if(event==BN_CLICKED && !running && job==Task::None) {
+            if(id==TestRoom && entitlement.allowed()) {
+                if(editing)settings(true);
+                editing=false;onLicense=false;room.visible=true;sync();
+                if(!room.signedIn())SetFocus(get(StudentName));
+                return;
+            }
+            if(room.visible && id>=RoomAction && id<=RoomRefresh && !onLicense) {
+                checkLicense();
+                if(entitlement.allowed()) roomCommand(id);else sync();
+                return;
+            }
+            if(room.visible) {room.visible=false;SetWindowTextW(get(StudentPass),L"");}
             if(id==LicensePage) {
                 if(editing) settings(true);
                 editing=false; onLicense=true; licenseMessage.clear(); sync();return;
@@ -596,6 +626,7 @@ struct App : Palette {
     }
     ~App() {
         control.cancel=true;
+        room.work.wait();
         if(work.valid()) work.wait();
         HFONT fonts[]={normal,bold,large,title,small,brand};
         for(size_t q=0;q<_countof(fonts);++q) {HFONT h=fonts[q]; DeleteObject(h); }
@@ -646,7 +677,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             }
             return reinterpret_cast<LRESULT>(app->surfaceBrush);
         case WM_CLOSE:
-            app->settings(true); app->interrupt(App::After::Quit); return 0;
+            app->control.cancel=true; app->settings(true); app->interrupt(App::After::Quit); return 0;
         case WM_DESTROY: KillTimer(hwnd,1); PostQuitMessage(0); return 0;
         }
     } catch(const exception& e) {

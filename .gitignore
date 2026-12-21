@@ -16,3 +16,7 @@ build/
 *.user
 ipch/
 .vs/
+
+/server/node_modules/
+/server/.env
+/installer/EnglishPractice-Server-Node12.zip

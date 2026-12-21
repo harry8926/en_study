@@ -7,14 +7,14 @@ InstallDir "$LOCALAPPDATA\Programs\EnglishPractice"
 RequestExecutionLevel user
 SetCompressor zlib
 ShowInstDetails nevershow
-VIProductVersion "1.2.0.0"
+VIProductVersion "1.3.0.0"
 VIAddVersionKey "ProductName" "English Practice"
 VIAddVersionKey "FileDescription" "English Practice offline setup (x64)"
-VIAddVersionKey "FileVersion" "1.2.0"
-VIAddVersionKey "ProductVersion" "1.2.0"
+VIAddVersionKey "FileVersion" "1.3.0"
+VIAddVersionKey "ProductVersion" "1.3.0"
 VIAddVersionKey "LegalCopyright" "Third-party notices included with model data"
-!define MUI_ICON "..\res\english.ico"
-!define MUI_UNICON "..\res\english.ico"
+!define MUI_ICON "..\client\res\english.ico"
+!define MUI_UNICON "..\client\res\english.ico"
 !define MUI_WELCOMEPAGE_TEXT "Install English Practice for your Windows account. The 30-day trial includes Family Album lessons, speech models and example recording.$\r$\n$\r$\nPlease close English Practice before continuing. Microsoft Visual C++ x64 runtime libraries are required."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -67,7 +67,7 @@ Section
   CreateShortcut "$SMPROGRAMS\English Practice.lnk" "$INSTDIR\EnglishPractice.exe"
   SetRegView 64
   WriteRegStr HKCU "${APPKEY}" "DisplayName" "English Practice"
-  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "1.2.0"
+  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "1.3.0"
   WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\EnglishPractice.exe"
   WriteRegStr HKCU "${APPKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

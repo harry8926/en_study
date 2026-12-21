@@ -1,4 +1,4 @@
-#include "../license.h"
+#include "../client/src/licensing/license.h"
 #include <cassert>
 #include <iostream>
 using namespace licensing;

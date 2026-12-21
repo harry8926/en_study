@@ -1,4 +1,4 @@
-#include "../signature.h"
+#include "../shared/signature.h"
 #include <iostream>
 #include <sstream>
 using namespace licensing;

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>English Practice · Teacher</title>
+  <link rel="icon" href="/icon.png" /><link rel="stylesheet" href="/style.css" />
+  <header>
+    <img src="/icon.png" width="42" height="42" alt="" /><strong>English Practice</strong
+    ><span id="identity">Staff</span><button id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <p id="error" role="alert" hidden></p>
+    <form id="login" class="card">
+      <small>STAFF ACCESS</small>
+      <h1>Welcome back</h1>
+      <label>Username<input name="username" autocomplete="username" required /></label>
+      <label
+        >Password<input name="password" type="password" autocomplete="current-password" required
+      /></label>
+      <button>Sign in</button>
+    </form>
+    <div id="desk" hidden>
+      <nav>
+        <button data-page="monitor">Live tests</button><button data-page="logs">Test logs</button
+        ><button data-page="reports">Reports</button><button data-page="archive">Archive</button
+        ><button data-page="tests">Tests</button><button data-page="materials">Materials</button
+        ><button data-page="users">Students</button><button data-page="staff">Staff</button>
+      </nav>
+      <section id="monitor">
+        <div class="monitorHeading">
+          <h1>Live tests</h1>
+          <p id="last" role="status">Connecting…</p>
+        </div>
+        <div class="toolbar">
+          <label
+            >Test
+            <select id="filter">
+              <option value="">All tests</option>
+            </select></label
+          >
+          <label
+            >Status
+            <select id="statusFilter">
+              <option value="">All stages</option>
+            </select></label
+          >
+          <label class="search"
+            >Student <input id="studentSearch" type="search" placeholder="Search username"
+          /></label>
+        </div>
+        <div id="summary"></div>
+        <div class="card scroll">
+          <table aria-label="Student test status and scores">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Test</th>
+                <th>Status</th>
+                <th>Progress</th>
+                <th>Score / 100</th>
+                <th>Last activity</th>
+                <th>History</th>
+              </tr>
+            </thead>
+            <tbody id="live"></tbody>
+          </table>
+          <p id="empty" hidden></p>
+        </div>
+        <p class="hint">
+          Live scores average saved answers only. Final scores appear after submission. Status shows the last
+          recorded stage.
+        </p>
+        <div class="card" hidden id="details"></div>
+      </section>
+      <section hidden id="logs">
+        <div class="monitorHeading">
+          <h1>Test logs</h1>
+          <label
+            >Search logs <input id="logSearch" type="search" placeholder="Class, student or test"
+          /></label>
+        </div>
+        <p class="hint">
+          Times use this computer’s local time. Each row appears when a student starts a test. Open Reports
+          for attendance, time taken, ranking and downloads.
+        </p>
+        <div class="card scroll">
+          <table aria-label="Test logs">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Student</th>
+                <th>Test</th>
+                <th>Start time</th>
+                <th>End time</th>
+                <th>Status</th>
+                <th>Score / 100</th>
+              </tr>
+            </thead>
+            <tbody id="logRows"></tbody>
+          </table>
+          <p id="noLogs" hidden>No matching test sessions.</p>
+        </div>
+      </section>
+      <section hidden id="reports">
+        <div class="monitorHeading">
+          <h1>Test report</h1>
+          <div>
+            <button id="excel">Download Excel</button> <button class="quiet" id="csv">Download CSV</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <label
+            >Test
+            <select id="reportTest"></select
+          ></label>
+          <label
+            >Attendance
+            <select id="attendance">
+              <option value="">All students</option>
+              <option>Attended</option>
+              <option>Absent</option>
+              <option>Pending</option>
+            </select></label
+          >
+          <button class="quiet" id="refreshReport">Refresh</button>
+        </div>
+        <div id="totals"></div>
+        <div class="card scroll">
+          <table aria-label="Attendance and ranking">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Student</th>
+                <th>Attendance</th>
+                <th>Start time</th>
+                <th>End time</th>
+                <th>Duration</th>
+                <th>Status</th>
+                <th>Score / 100</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+          <p id="noRows"></p>
+        </div>
+        <p class="hint">
+          Starting a test counts as attendance. Students who have not started are pending while the test is
+          open and absent once closed. Equal final scores share a rank. Times are local. Downloads include the
+          full roster with UTC times.
+        </p>
+      </section>
+      <section hidden id="archive">
+        <h1>Test archive</h1>
+        <p>
+          Archived tests retain their reports. Restoring a test moves it back to Tests in the closed state.
+        </p>
+        <div id="archived"></div>
+      </section>
+      <section hidden id="staff">
+        <h1>Staff and privileges</h1>
+        <div class="grid">
+          <form class="card" id="member">
+            <h2>Staff account</h2>
+            <label>Username<input name="username" required maxlength="40" autocomplete="off" /></label>
+            <label
+              >Password<input
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="10"
+                maxlength="128"
+                required
+            /></label>
+            <p>Use at least 10 characters. Leave blank when editing to keep the current password.</p>
+            <label
+              >Role<select name="privilege">
+                <option value="viewer">Viewer</option>
+                <option value="teacher">Teacher</option>
+                <option value="admin">Administrator</option>
+              </select></label
+            >
+            <label><input name="active" type="checkbox" checked /> Active</label>
+            <button>Save account</button> <button type="reset" class="quiet">Clear</button>
+            <p>
+              Viewers can review all classes and export reports. Teachers can also manage students, materials
+              and tests. Administrators can also manage staff and permissions. Editing an account signs it
+              out.
+            </p>
+          </form>
+          <div id="members"></div>
+        </div>
+      </section>
+      <section hidden id="tests">
+        <h1>Tests</h1>
+        <div class="grid">
+          <form id="plan" class="card">
+            <h2>Assign a reading test</h2>
+            <label>Class name<input name="class_name" required maxlength="80" /></label>
+            <label>Test name<input name="title" required maxlength="80" /></label>
+            <label
+              >Time limit in minutes (0 for unlimited)<input
+                type="number"
+                name="minutes"
+                min="0"
+                max="1440"
+                value="0"
+                required
+            /></label>
+            <label>Sentences · select in reading order</label>
+            <div class="choices" id="prompts"></div>
+            <label>Students</label>
+            <div class="choices" id="people"></div>
+            <button>Create closed test</button>
+          </form>
+          <div id="plans"></div>
+        </div>
+      </section>
+      <section hidden id="materials">
+        <h1>Study materials</h1>
+        <div class="grid">
+          <form class="card" id="material">
+            <h2>Reading card</h2>
+            <label>Title<input name="title" required maxlength="80" /></label
+            ><label>English sentence<input name="sentence" required maxlength="240" /></label>
+            <label>Study notes<input name="notes" maxlength="600" /></label><button>Save card</button>
+            <button type="reset" class="quiet">Clear</button>
+          </form>
+          <div id="cards"></div>
+        </div>
+      </section>
+      <section hidden id="users">
+        <h1>Students</h1>
+        <div class="grid">
+          <form class="card" id="student">
+            <h2>Student account</h2>
+            <label
+              >Username<input name="username" pattern="[a-zA-Z0-9._\-]{1,40}" required autocomplete="off"
+            /></label>
+            <label
+              >Password<input
+                name="password"
+                autocomplete="new-password"
+                type="password"
+                minlength="10"
+                maxlength="128"
+                required
+            /></label>
+            <p>Use at least 10 characters. When editing, leave blank to keep the current password.</p>
+            <label><input name="active" type="checkbox" checked /> Active</label>
+            <button>Save account</button> <button class="quiet" type="reset">Clear</button>
+          </form>
+          <div id="accounts"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/app.js"></script>
+</html>

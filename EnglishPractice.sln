@@ -1,6 +1,6 @@
 Microsoft Visual Studio Solution File, Format Version 11.00
 # Visual Studio 2010
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EnglishPractice", "EnglishPractice.vcxproj", "{37B288F8-664F-44C7-B8FF-86D78DD46C73}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EnglishPractice", "client\EnglishPractice.vcxproj", "{37B288F8-664F-44C7-B8FF-86D78DD46C73}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EnglishKeygen", "keygen\EnglishKeygen.vcxproj", "{09D1E80D-24B2-4F29-A411-9CA87A88BEE2}"
 EndProject

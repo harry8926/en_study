@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-g++ -std=c++17 -O2 -Wall -Wextra -Idesktop/sdk/include english/lesson.cpp english/speech.cpp english/basic.cpp \
+g++ -std=c++17 -O2 -Wall -Wextra -Idesktop/sdk/include english/client/src/speech/lesson.cpp english/client/src/speech/speech.cpp english/client/src/speech/basic.cpp \
     english/tests/core.cpp -Ldesktop/sdk/linux -lsherpa-onnx-c-api -lonnxruntime \
     -Wl,-rpath,"$PWD/desktop/sdk/linux" -o "$out/check"
 "$out/check" "$@"

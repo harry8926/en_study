@@ -11,8 +11,9 @@ void layout() {
     RECT rc; GetClientRect(window,&rc);
     width=MulDiv(rc.right,96,dpi); height=MulDiv(rc.bottom,96,dpi);
     int x=left,w=span(),bottom=height-72;
+    roomLayout();
     place(Study,14,100,218,46); place(Talk,14,152,218,46);
-    for(int i=0;i<int(units.size());i++) place(FirstUnit+i,14,262+i*49,218,44);
+    for(int i=0;i<int(units.size());i++) place(FirstUnit+i,14,286+i*46,218,42);
     place(LicensePage,14,height-126,218,46);
     place(InstallId,x+41,260,w-212,22);
     place(CopyId,x+w-137,249,110,43);
@@ -45,6 +46,8 @@ void updatePage(bool idle) {
     show(InstallId,onLicense); show(CopyId,onLicense);
     show(Activate,onLicense&&!entitlement.activated());
     show(ContinuePractice,onLicense&&entitlement.allowed());
+    roomPage(idle);
+    if(room.visible&&!onLicense) return;
     if(onLicense) {
         for(auto it=controls.begin();it!=controls.end();++it) {
             int id=it->first;
@@ -151,7 +154,7 @@ void paintCombo(HWND combo,HDC dc) {
     bool focus=GetFocus()==combo, enabled=IsWindowEnabled(combo);
     bool expanded=SendMessageW(combo,CB_GETDROPPEDSTATE,0,0)!=0;
     bool highlighted=enabled&&(focus||hot==combo||expanded);
-    fill(dc,r,id==Timer||id==Evaluation?surface:paper);
+    fill(dc,r,id==Timer||id==Evaluation||id==RoomList?surface:paper);
     int border=focus?2:1;
     box(dc,0,0,w-1,h-1,11,highlighted?accent:outline);
     box(dc,border,border,w-1-2*border,h-1-2*border,11-border,highlighted?tint:surface);
@@ -254,16 +257,16 @@ void label(HDC dc,int x,int y,int w,int h,const wstring& s,HFONT face,COLORREF c
 }
 void drawButton(DRAWITEMSTRUCT& d) {
     int id=int(d.CtlID),w=MulDiv(d.rcItem.right,96,dpi),h=MulDiv(d.rcItem.bottom,96,dpi);
-    bool unitButton=id>=FirstUnit,nav=unitButton||id==Study||id==Talk||id==Options||id==LicensePage;
+    bool unitButton=id>=FirstUnit,nav=unitButton||id==Study||id==Talk||id==Options||id==LicensePage||id==TestRoom;
     bool role=id>=Anna&&id<=Clara;
-    bool active=role?id-Anna==selected(Role):unitButton?id-FirstUnit==selected(UnitBox):id==(onLicense?LicensePage:editing?Options:study?Study:Talk);
-    bool primary=id==MainAction||id==Activate||id==ContinuePractice||id==Done||(!unitButton&&active);
+    bool active=role?id-Anna==selected(Role):unitButton?id-FirstUnit==selected(UnitBox):id==(room.visible?TestRoom:onLicense?LicensePage:editing?Options:study?Study:Talk);
+    bool primary=id==RoomAction||id==MainAction||id==Activate||id==ContinuePractice||id==Done||(!unitButton&&active);
     bool disabled=d.itemState&ODS_DISABLED,over=!disabled&&(hot==d.hwndItem||d.itemState&ODS_SELECTED);
     COLORREF bg=nav?(active?blend(navy,primaryFill,45):over?blend(navy,white,10):navy):over?tint:surface;
     if(primary) bg=disabled?blend(primaryFill,navy,35):over?blend(primaryFill,navy,21):primaryFill;
     COLORREF fg=primary||active?white:nav?lavender:disabled?muted:accent;
     if(role&&!active&&!over) bg=paper;
-    auto dc=d.hDC; fill(dc,d.rcItem,nav?navy:(role||id==CopyId)?surface:paper);
+    auto dc=d.hDC; fill(dc,d.rcItem,nav?navy:(role||id==CopyId||id==RoomLibrary||id==RoomRefresh)?surface:paper);
     bool focus=(d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT);
     int edge=focus?2:(!nav&&!primary?1:0);
     if(edge) box(dc,0,0,w-1,h-1,11,focus?(primary||nav?lavender:accent):over?accent:outline);
@@ -326,7 +329,8 @@ void paintSettings(HDC dc) {
     field(dc,Seconds,x+254,190,112,36);
     for(int i=0;i<3;i++) field(dc,VoiceA+i,x+28+i*155,408,117,36);
     field(dc,Speed,x+28,490,117,36); field(dc,Volume,x+183,490,117,36);
-    label(dc,x,height-111,w,30,L"Choose your role and scoring method on the Conversation screen.",normal,muted);
+    label(dc,x,height-116,132,34,L"Test server",bold,muted);
+    field(dc,ServerUrl,x+140,height-119,w-146,39);
 }
 void paintLesson(HDC dc) {
     int x=left,w=span(),top=panel(),n=int(unit().lines.size());
@@ -394,10 +398,10 @@ void paint() {
     LoadStringW(GetModuleHandleW(nullptr),IDS_PRODUCT,product,64);
     label(dc,76,23,168,26,product,brand,white);
     box(dc,78,57,8,8,4,RGB(82,222,184));
-    label(dc,94,50,146,22,L"Offline",normal,lavender);
-    label(dc,27,222,195,30,L"FAMILY ALBUM",small,lavender);
+    label(dc,94,50,146,22,room.signedIn()?L"Signed in":L"Offline",normal,lavender);
+    label(dc,27,253,195,30,L"FAMILY ALBUM",small,lavender);
     fill(dc,bounds(px(22),px(height-138),px(224),px(height-137)),blend(navy,white,15));
-    if(onLicense) paintLicense(dc); else if(editing) paintSettings(dc); else paintLesson(dc);
+    if(room.visible&&!onLicense) paintRoom(dc); else if(onLicense) paintLicense(dc); else if(editing) paintSettings(dc); else paintLesson(dc);
     BitBlt(dest,0,0,rc.right,rc.bottom,dc,0,0,SRCCOPY);
     SelectObject(dc,previous); DeleteObject(bitmap); DeleteDC(dc); EndPaint(window,&ps);
 }

@@ -24,6 +24,6 @@ The supplied app already has a matching issuer. Use this only to start a new sig
 EnglishKeygen.exe init "E:\Issuer\new-issuer.key" "E:\Issuer\new-public.h"
 ```
 
-Keep a protected backup of both files. Copy the new public header to the parent project as issuer_public.h, then rebuild the application and installer. New builds containing only the new public key will reject licenses issued under the old key.
+Keep a protected backup of both files. Copy the new public header to `../client/src/licensing/issuer_public.h`, then rebuild the application and installer. New builds containing only the new public key will reject licenses issued under the old key.
 
 The private key is an unencrypted Windows PRIVATEKEYBLOB. Restrict its file permissions and keep it on encrypted offline storage. Anyone holding it can sign licenses. Exclude it from source control, the app directory, support bundles and installers. There is no network license service or remote revocation.

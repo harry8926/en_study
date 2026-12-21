@@ -19,8 +19,8 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
-    <OutDir>$(ProjectDir)bin\</OutDir>
-    <IntDir>$(ProjectDir)build\$(Configuration)\</IntDir>
+    <OutDir>$(ProjectDir)..\bin\</OutDir>
+    <IntDir>$(ProjectDir)..\build\$(Configuration)\</IntDir>
     <TargetName>EnglishPractice</TargetName>
     <GenerateManifest>false</GenerateManifest>
   </PropertyGroup>
@@ -33,31 +33,41 @@
       <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
       <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
       <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\desktop\sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\desktop\sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <TargetMachine>MachineX64</TargetMachine>
-      <AdditionalDependencies>advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>winhttp.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
-      <Command>copy /Y "$(ProjectDir)..\desktop\sdk\windows\*.dll" "$(OutDir)"</Command>
+      <Command>copy /Y "$(ProjectDir)..\..\desktop\sdk\windows\*.dll" "$(OutDir)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="windows.cpp" />
-    <ClCompile Include="lesson.cpp" />
-    <ClCompile Include="basic.cpp" />
-    <ClCompile Include="speech.cpp" />
-    <ClInclude Include="audio_win.h" />
-    <ClInclude Include="issuer_public.h" />
-    <ClInclude Include="lesson.h" />
-    <ClInclude Include="license.h" />
-    <ClInclude Include="modern.h" />
+    <ClCompile Include="src\ui\windows.cpp" />
+    <ClCompile Include="src\speech\lesson.cpp" />
+    <ClCompile Include="src\speech\basic.cpp" />
+    <ClCompile Include="src\speech\speech.cpp" />
+    <ClInclude Include="src\classroom\classroom.h" />
+    <ClInclude Include="src\classroom\room.h" />
+    <ClInclude Include="include\picojson.h" />
+    <ClInclude Include="src\speech\audio_win.h" />
+    <ClInclude Include="src\licensing\issuer_public.h" />
+    <ClInclude Include="src\speech\lesson.h" />
+    <ClInclude Include="src\licensing\license.h" />
+    <ClInclude Include="src\ui\modern.h" />
     <ClInclude Include="resource.h" />
-    <ClInclude Include="signature.h" />
-    <ClInclude Include="themes.h" />
-    <ClInclude Include="worker.h" />
+    <ClInclude Include="..\shared\signature.h" />
+    <ClInclude Include="src\ui\themes.h" />
+    <ClInclude Include="src\ui\worker.h" />
+    <ClInclude Include="include\onnxruntime_c_api.h" />
+    <ClInclude Include="include\v100_sal.h" />
+    <None Include="include\LICENSE.ort" />
+    <None Include="res\EnglishPractice.manifest" />
+    <None Include="res\english.ico" />
+    <None Include="res\english.png" />
+    <None Include="res\english.svg" />
     <ResourceCompile Include="EnglishPractice.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

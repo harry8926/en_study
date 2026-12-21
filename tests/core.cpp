@@ -1,4 +1,4 @@
-#include "../lesson.h"
+#include "../client/src/speech/lesson.h"
 #include <iostream>
 #include <fstream>
 #include <cassert>

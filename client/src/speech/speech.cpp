@@ -9,8 +9,8 @@
 #endif
 #endif
 #include "lesson.h"
-#include "include/v100_sal.h"
-#include "include/onnxruntime_c_api.h"
+#include "../../include/v100_sal.h"
+#include "../../include/onnxruntime_c_api.h"
 #include <sherpa-onnx/c-api/c-api.h>
 #include <algorithm>
 #include <cmath>
