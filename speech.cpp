@@ -1,0 +1,211 @@
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#ifdef __MINGW32__
+#define _stdcall __stdcall
+#ifndef _Frees_ptr_opt_
+#define _Frees_ptr_opt_
+#endif
+#endif
+#endif
+#include "lesson.h"
+#include "include/v100_sal.h"
+#include "include/onnxruntime_c_api.h"
+#include <sherpa-onnx/c-api/c-api.h>
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+#include <stdexcept>
+#include <cstring>
+#include <fstream>
+
+namespace practice {
+using namespace std;
+namespace {
+template<class T,class F> unique_ptr<const T,F> own(const T* ptr,F release) {
+    if(!ptr) throw runtime_error("Speech engine failed. Check the shared model files.");
+    return unique_ptr<const T,F>(ptr,release);
+}
+
+class Hubert {
+    const OrtApi* api;
+    OrtEnv* env;
+    OrtSession* session;
+    OrtMemoryInfo* cpu;
+    void check(OrtStatus* s) {
+        if(s) {
+            string message=api->GetErrorMessage(s);
+            api->ReleaseStatus(s);
+            throw runtime_error("HuBERT: "+message);
+        }
+    }
+public:
+    Hubert():api(NULL),env(NULL),session(NULL),cpu(NULL) {
+#ifdef _WIN32
+        // sherpa-onnx already links the bundled 1.17.1 runtime.
+        auto dll=GetModuleHandleW(L"onnxruntime.dll");
+        if(!dll) throw runtime_error("Missing onnxruntime.dll");
+        auto address=GetProcAddress(dll,"OrtGetApiBase");
+        decltype(&OrtGetApiBase) get=nullptr;
+        static_assert(sizeof(get)==sizeof(address),"Unexpected address size");
+        memcpy(&get,&address,sizeof(get));
+        if(!get) throw runtime_error("Missing ONNX Runtime API");
+        api=get()->GetApi(ORT_API_VERSION);
+#else
+        api=OrtGetApiBase()->GetApi(ORT_API_VERSION);
+#endif
+        if(!api) throw runtime_error("ONNX Runtime 1.17.1 required.");
+    }
+    void open() {
+        check(api->CreateEnv(ORT_LOGGING_LEVEL_WARNING,"English",&env));
+        OrtSessionOptions* options=nullptr;
+        check(api->CreateSessionOptions(&options));
+        unique_ptr<OrtSessionOptions,decltype(api->ReleaseSessionOptions)> guard(options,api->ReleaseSessionOptions);
+        check(api->SetIntraOpNumThreads(options,2));
+        check(api->SetInterOpNumThreads(options,1));
+        check(api->DisableCpuMemArena(options));
+        check(api->DisableMemPattern(options));
+        check(api->CreateSession(env,ORT_TSTR("app/src/main/assets/study/hubert.onnx"),options,&session));
+        check(api->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&cpu));
+    }
+    ~Hubert() {
+        if(cpu) api->ReleaseMemoryInfo(cpu);
+        if(session) api->ReleaseSession(session);
+        if(env) api->ReleaseEnv(env);
+    }
+    Logits infer(Audio samples) {
+        if(samples.size()<4800 || samples.size()>240000)
+            throw runtime_error("Read the entire line in up to 15 seconds of speech.");
+        double mean=accumulate(samples.begin(),samples.end(),0.)/samples.size();
+        double variance=inner_product(samples.begin(),samples.end(),samples.begin(),0.)/samples.size()-mean*mean;
+        if(!(variance>1e-6)) throw runtime_error("Too quiet. Move closer to the microphone.");
+        for(size_t i=0;i<samples.size();++i) samples[i]=float((samples[i]-mean)/sqrt(variance+1e-7));
+        const int64_t dims[]={1,int64_t(samples.size())};
+        OrtValue *input=nullptr,*output=nullptr;
+        check(api->CreateTensorWithDataAsOrtValue(cpu,&samples[0],samples.size()*sizeof(float),
+              dims,2,ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,&input));
+        unique_ptr<OrtValue,decltype(api->ReleaseValue)> in(input,api->ReleaseValue);
+        const char *x="input_values",*y="logits";
+        const OrtValue* inputs[]={input};
+        check(api->Run(session,nullptr,&x,inputs,1,&y,1,&output));
+        unique_ptr<OrtValue,decltype(api->ReleaseValue)> out(output,api->ReleaseValue);
+        OrtTensorTypeAndShapeInfo* info=nullptr;
+        check(api->GetTensorTypeAndShape(output,&info));
+        unique_ptr<OrtTensorTypeAndShapeInfo,decltype(api->ReleaseTensorTypeAndShapeInfo)> shape(info,api->ReleaseTensorTypeAndShapeInfo);
+        int64_t sizes[3] = {};
+        check(api->GetDimensions(info,sizes,3));
+        if(sizes[0]!=1 || sizes[1]<1 || sizes[1]>750 || sizes[2]!=43) throw runtime_error("Unexpected phoneme output.");
+        void* raw=nullptr;
+        check(api->GetTensorMutableData(output,&raw));
+        Logits rows(static_cast<size_t>(sizes[1]));
+        memcpy(&rows[0][0],raw,rows.size()*43*sizeof(float));
+        return rows;
+    }
+};
+}
+
+struct Speech::Impl {
+    Impl():tts(NULL,SherpaOnnxDestroyOfflineTts),rec(NULL,SherpaOnnxDestroyOfflineRecognizer) {}
+    Lexicon lexicon;
+    unique_ptr<Hubert> model;
+    unique_ptr<const SherpaOnnxOfflineTts,decltype(&SherpaOnnxDestroyOfflineTts)> tts;
+    unique_ptr<const SherpaOnnxOfflineRecognizer,decltype(&SherpaOnnxDestroyOfflineRecognizer)> rec;
+};
+Speech::Speech():impl(new Impl) {}
+Speech::~Speech() {}
+
+static Audio resample(const float* samples,int count,int rate) {
+    double step=rate/16000.;
+    Audio audio(static_cast<size_t>(count/step));
+    for(size_t i=0;i<audio.size();i++) {
+        double pos=i*step;
+        int k=int(pos);
+        audio[i]=float(samples[k]+(pos-k)*(samples[min(k+1,count-1)]-samples[k]));
+    }
+    return audio;
+}
+
+Audio loadWave(const WavePath& path) {
+#ifdef _WIN32
+    FILE* file=_wfopen(path.c_str(),L"rb");
+#else
+    FILE* file=fopen(path.c_str(),"rb");
+#endif
+    if(!file) throw runtime_error("Cannot open WAV file.");
+    unique_ptr<FILE,int(*)(FILE*)> stream(file,fclose);
+    fseek(file,0,SEEK_END);
+    long n=ftell(file);
+    if(n<44 || n>4*1024*1024) throw runtime_error("Choose a short mono PCM WAV file (4 MB maximum).");
+    vector<char> bytes(static_cast<size_t>(n));
+    rewind(file);
+    if(fread(&bytes[0],1,bytes.size(),file)!=bytes.size()) throw runtime_error("Cannot read the WAV file.");
+    auto wave=own(SherpaOnnxReadWaveFromBinaryData(&bytes[0],int(bytes.size())),SherpaOnnxFreeWave);
+    if(wave->sample_rate<8000 || wave->sample_rate>96000 || wave->num_samples<1 ||
+       wave->num_samples>15*wave->sample_rate) throw runtime_error("Use a mono PCM WAV file of up to 15 seconds.");
+    return resample(wave->samples,wave->num_samples,wave->sample_rate);
+}
+
+Audio Speech::speak(const string& text,int speaker,float speed) {
+    if(!impl->tts) {
+        SherpaOnnxOfflineTtsConfig cfg = {};
+        cfg.model.num_threads=2;
+        auto& v=cfg.model.vits;
+        v.model="app/src/main/assets/voice/en_US-libritts-high.onnx";
+        v.tokens="app/src/main/assets/voice/tokens.txt";
+        v.data_dir="app/src/main/assets/voice/espeak-ng-data";
+        impl->tts=own(SherpaOnnxCreateOfflineTts(&cfg),SherpaOnnxDestroyOfflineTts);
+    }
+    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),speaker,speed),
+               SherpaOnnxDestroyOfflineTtsGeneratedAudio);
+    if(p->n<1 || p->sample_rate<=0) throw runtime_error("No audio from Piper.");
+    return resample(p->samples,p->n,p->sample_rate);
+}
+
+string Speech::transcribe(const Audio& audio) {
+    if(!impl->rec) {
+        SherpaOnnxOfflineRecognizerConfig cfg = {};
+        auto& m=cfg.model_config;
+        m.whisper.encoder="app/src/main/assets/whisper/tiny.en-encoder.int8.onnx";
+        m.whisper.decoder="app/src/main/assets/whisper/tiny.en-decoder.int8.onnx";
+        m.whisper.task="transcribe";
+        m.whisper.language="en";
+        m.tokens="app/src/main/assets/whisper/tiny.en-tokens.txt";
+        m.num_threads=2;
+        impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
+    }
+    string heard;
+    for(size_t i=0;i<audio.size();i+=384000) {
+        auto stream=own(SherpaOnnxCreateOfflineStream(impl->rec.get()),SherpaOnnxDestroyOfflineStream);
+        SherpaOnnxAcceptWaveformOffline(stream.get(),16000,&audio[0]+i,int(min<size_t>(384000,audio.size()-i)));
+        SherpaOnnxDecodeOfflineStream(impl->rec.get(),stream.get());
+        auto r=own(SherpaOnnxGetOfflineStreamResult(stream.get()),SherpaOnnxDestroyOfflineRecognizerResult);
+        string text=r->text?r->text:"";
+        text.erase(0,text.find_first_not_of(" \t\r\n"));
+        if(!text.empty()) heard+=(heard.empty()?"":" ")+text;
+    }
+    return heard;
+}
+
+Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study) {
+    Report r;
+    if(audio.size()<3200) throw runtime_error("No speech detected. Try again.");
+    if(study || mode==Mode::Advanced) {
+        if(!impl->model) {
+            unique_ptr<Hubert> m(new Hubert);
+            m->open();
+            impl->model=std::move(m);
+        }
+        r=impl->lexicon.evaluate(target,impl->model->infer(audio));
+    }
+    if(!study) {
+        r.heard=transcribe(audio);
+        r.match=wordMatch(target,r.heard);
+        if(mode==Mode::Words) r.score=r.match;
+        if(mode==Mode::Basic) {
+            r.similarity=basicSimilarity(audio,speak(target));
+            r.score=.7*r.similarity+.3*r.match;
+        }
+    }
+    return r;
+}
+}

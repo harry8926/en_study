@@ -1,0 +1,18 @@
+/issuer.key
+# Issuer secrets and issued licenses
+*.[kK][eE][yY]
+*.lic
+*.pfx
+*.pem
+
+# Local builds and Visual Studio state
+/bin/
+build/
+*.exe
+*.obj
+*.pdb
+*.suo
+*.sdf
+*.user
+ipch/
+.vs/

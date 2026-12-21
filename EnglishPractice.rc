@@ -1,0 +1,40 @@
+#include <windows.h>
+#include "resource.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+IDI_ENGLISH ICON "res/english.ico"
+1 RT_MANIFEST "res/EnglishPractice.manifest"
+
+STRINGTABLE
+BEGIN
+    IDS_PRODUCT "English Practice"
+    IDS_WINDOW_TITLE "English Practice - Family Album"
+    IDS_ICON_HINT "EN for English, headphones for listening and a microphone for speaking"
+END
+
+1 VERSIONINFO
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "English Practice - Offline pronunciation and conversation"
+            VALUE "FileVersion", "1.2.0"
+            VALUE "InternalName", "EnglishPractice"
+            VALUE "OriginalFilename", "EnglishPractice.exe"
+            VALUE "ProductName", "English Practice"
+            VALUE "ProductVersion", "1.2.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
