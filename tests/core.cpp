@@ -20,6 +20,22 @@ static Logits fixture(string name) {
     return x;
 }
 int main(int argc,char**) {
+    {
+        vector<Unit> cards(2);
+        cards[0].lines.push_back(parseUnitLine("B Good morning."));
+        assert(promptRole(cards,"Good morning.",0)==1);
+        assert(promptRole(cards,"Unlisted",2)==2);
+        cards[1].lines.push_back(parseUnitLine("A Good morning."));
+        assert(promptRole(cards,"Good morning.",2)==2);
+    }
+    assert(!Progression::advance(0,100,80,0,2,false));
+    assert(Progression::advance(1,0,80,0,2,false));
+    assert(!Progression::advance(2,79,80,0,2,false));
+    assert(Progression::advance(2,80,80,0,2,false));
+    assert(!Progression::advance(1,-1,80,0,2,false));
+    assert(!Progression::advance(1,90,80,1,2,false));
+    assert(!Progression::advance(1,90,80,2,2,false));
+    assert(!Progression::advance(1,90,80,0,2,true));
     assert(localGuide(Language::Mandarin,"银行音乐",false)=="yín háng yīn yuè");
     assert(localGuide(Language::Mandarin,"你好",false,"test")=="test");
     assert(localGuide(Language::Russian,"Молоко",false).find("Молоко́")==0);

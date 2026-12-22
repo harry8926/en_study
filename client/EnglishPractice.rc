@@ -2,7 +2,12 @@
 #include "resource.h"
 
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+IDR_VOICE_PROFILES RCDATA "res/voice_profiles.txt"
+IDR_SPEAKERS RCDATA "res/speaker_grid.png"
 IDI_ENGLISH ICON "res/english.ico"
+IDI_ANNA ICON "res/anna.ico"
+IDI_BEN ICON "res/ben.ico"
+IDI_CLARA ICON "res/clara.ico"
 1 RT_MANIFEST "res/EnglishPractice.manifest"
 
 STRINGTABLE

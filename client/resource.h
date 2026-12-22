@@ -1,5 +1,10 @@
 #pragma once
+#define IDR_SPEAKERS 105
+#define IDR_VOICE_PROFILES 106
 #define IDI_ENGLISH 101
+#define IDI_ANNA 102
+#define IDI_BEN 103
+#define IDI_CLARA 104
 #define IDS_PRODUCT 201
 #define IDS_WINDOW_TITLE 202
 #define IDS_ICON_HINT 203

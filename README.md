@@ -270,6 +270,30 @@ Both Windows build paths compile [EnglishPractice.rc](client/EnglishPractice.rc)
 
 ## Study
 
+### Speaker portraits
+
+Anna, Ben and Clara each have an offline portrait. Study shows the portrait for each line and the active example during Play all. Conversation shows the current bot beside the turn heading even when scripts are hidden. For English, **Settings → Piper voices** lists all 904 numeric IDs beside their illustrated avatars. ID 66 is LibriTTS reader p5717. Choose an entry and save. The English portrait follows the effective speaker ID, including line overrides and the **Use my voices** switch. The role name stays the same. Russian and Mandarin retain the three role portraits.
+
+[Browse the offline ID and avatar catalog](Piper-Speaker-Catalog.pdf). Each illustration follows its ID, the bundled F/M category and the source voice’s perceived age group. The fictional artwork uses different facial details and clothing for Teen, Adult and Senior. Unknown keeps neutral styling. Changing playback speed or pitch does not change the ID.
+
+The perceived age data comes from [DreamVoiceDB](https://huggingface.co/datasets/carankt/DreamVoiceDB) (MIT), Jiarui Hai, Karan Thakkar, Helin Wang, Zengyi Qin and Mounya Elhilali, *DreamVoice: Text-Guided Voice Conversion*, Interspeech 2024. The labels describe listener impressions of LibriTTS-R recordings. Actual reader ages are unknown. Matching the LibriTTS reader code gives 111 Teen, 521 Adult, 158 Senior and 114 Unknown entries. ID 66 maps to reader p5717, Male / Adult.
+
+To regenerate the two-byte profiles, run `python3 tools/voice_ages.py /path/to/DreamVoiceDB_speaker_and_tags.csv`, then `python3 tools/speaker_catalog.py` from this directory. The source CSV used here has SHA-256 `f35e966a454ed21007220d27ebbbbd66b94a484d96723224efe5a342ddf2a0b3`. Both clients use the same 32-column PNG grid, with 64-pixel tiles indexed from zero. The optional generator is `tools/speaker_catalog.py`.
+
+Classroom prompts contain plain text. The Windows test room and its study materials use the role from an exact, unambiguous English lesson sentence match. For unmatched or conflicting lines, choose **Settings → Piper voices → Default speaker**. A test portrait identifies the prompt speaker. Test questions still require the student to read aloud. The original artwork and the embedded Windows icons are under `client/res/`.
+
+### Sentence progression
+
+Open **Settings → Sentence progression** in the left sidebar, then select **Save settings**. The setting is saved across sessions and applies to individual sentences in graded units for all three languages.
+
+| Mode | After an evaluated recording |
+| --- | --- |
+| Manual (default) | Stay on the sentence until you select another one. |
+| Automatic | Select the next sentence after a delay of 1–30 seconds (default 3). |
+| Pass score | Use the same delay if the total meets the threshold of 1–10 (default 8/10). Otherwise choose **Record again** to retry. |
+
+Press **Esc** during the delay to stay and review your result. The next sentence waits for you to start recording. English uses the pronunciation score. Russian and Mandarin use transcript accuracy. An unavailable score keeps the current sentence selected. Progression stops at the last sentence and does not affect **All sentences**, **My sentence**, or Conversation.
+
 [Grade selection](tests/grade-portals.png) · [Whole-unit practice](tests/whole-reading.png) · [Speech feedback](tests/study-review.png) · [Mandarin pinyin](tests/study-pinyin.png)
 
 To practice from memory, turn on **Settings → Hide script in Study** and click **Save settings**. Choose a numbered speaker line or **All sentences**, listen to the example and record your response. The sentence, IPA and pinyin stay hidden during practice. The score review shows the original for comparison. This setting is saved separately from the Conversation switches.

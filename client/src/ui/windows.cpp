@@ -77,7 +77,7 @@ enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
     MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,FirstGrade=300,FirstCard=400,FirstUnit=500
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,FirstGrade=300,FirstCard=400,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -97,8 +97,48 @@ struct App : Palette {
     App():Palette(themes[0]),onLicense(false),picking(true),currentLanguage(Language::English),nextCheck(0),window(NULL),normal(NULL),bold(NULL),large(NULL),title(NULL),
         pale(CreateSolidBrush(paper)),surfaceBrush(CreateSolidBrush(surface)),editBrush(NULL),editColor(surface),dpi(96),width(0),height(0),
         grade(0),catalog(true),review(false),detailRun(0),summaryStart(0),study(true),running(false),paused(false),finished(false),botStage(Waiting),turn(0),mark(-1),personal(-1),
-        advanceAt(0),scoredAt(0),job(Task::None),smallFont(NULL),brand(NULL),editing(false),hot(NULL),
+        advanceAt(0),scoredAt(0),studyNextAt(0),job(Task::None),smallFont(NULL),brand(NULL),editing(false),hot(NULL),
         after(After::None) {std::fill(bars.begin(),bars.end(),0);}
+    struct VoiceGrid {
+        IStream* stream;
+        Gdiplus::Bitmap* bitmap;
+        VoiceGrid():stream(NULL),bitmap(NULL) {
+            HMODULE module=GetModuleHandleW(NULL);
+            HRSRC res=FindResourceW(module,MAKEINTRESOURCEW(IDR_SPEAKERS),RT_RCDATA);
+            if(!res) return;
+            HGLOBAL data=LoadResource(module,res);
+            DWORD bytes=SizeofResource(module,res);
+            if(!data || !bytes || FAILED(CreateStreamOnHGlobal(NULL,TRUE,&stream))) return;
+            LARGE_INTEGER zero={};
+            ULONG count=0;
+            if(FAILED(stream->Write(LockResource(data),bytes,&count)) || count!=bytes ||
+               FAILED(stream->Seek(zero,STREAM_SEEK_SET,NULL))) return;
+            bitmap=Gdiplus::Bitmap::FromStream(stream);
+        }
+        ~VoiceGrid() { delete bitmap; if(stream) stream->Release(); }
+    } voiceGrid;
+
+    void drawVoice(HDC dc,int id,int x,int y,int size) {
+        if(id<0 || id>=904 || !voiceGrid.bitmap) return;
+        Gdiplus::Graphics g(dc);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBilinear);
+        g.DrawImage(voiceGrid.bitmap,Gdiplus::Rect(x,y,size,size),
+            id%32*64,id/32*64,64,64,Gdiplus::UnitPixel);
+    }
+    void drawLineSpeaker(HDC dc,const Line& entry,int x,int y,int size) {
+        if(english()) drawVoice(dc,speakerId(entry),x,y,size);
+        else drawSpeaker(dc,roleOf(entry),x,y,size);
+    }
+    int classroomVoice(int role) const {return max(0,selected(VoiceA+role));}
+    // Shared resource icons live for the lifetime of the executable.
+    void drawSpeaker(HDC dc,int role,int x,int y,int size) {
+        static const int ids[]={IDI_ANNA,IDI_BEN,IDI_CLARA};
+        if(role<0 || role>=3) return;
+        static HICON portraits[3]={NULL,NULL,NULL};
+        if(!portraits[role]) portraits[role]=static_cast<HICON>(LoadImageW(GetModuleHandleW(NULL),
+            MAKEINTRESOURCEW(ids[role]),IMAGE_ICON,96,96,LR_SHARED));
+        if(portraits[role]) DrawIconEx(dc,x,y,portraits[role],size,size,0,NULL,DI_NORMAL);
+    }
     licensing::License entitlement;
     bool onLicense,picking;
     Language::Value currentLanguage;
@@ -123,7 +163,7 @@ struct App : Palette {
     bool study,running,paused,finished;
     enum BotStage { Waiting, Announced, Revealed } botStage;
     int turn,mark,personal;
-    ULONGLONG advanceAt,scoredAt;
+    ULONGLONG advanceAt,scoredAt,studyNextAt;
     vector<double> scores,textScores,soundScores;
     struct Attempt {
         int index;
@@ -326,6 +366,16 @@ struct App : Palette {
     wstring bestKey() const {
         return L"Best."+num(selected(UnitBox))+L"."+num(selected(Role))+L"."+num(english()?selected(Evaluation):0)+(english()?wstring():L".Lang"+num(language()));
     }
+    wstring voiceDescription(int id) const {
+        static HMODULE module=GetModuleHandleW(NULL);
+        static HRSRC res=FindResourceW(module,MAKEINTRESOURCEW(IDR_VOICE_PROFILES),RT_RCDATA);
+        static HGLOBAL data=res?LoadResource(module,res):NULL;
+        static const char* profile=data?static_cast<const char*>(LockResource(data)):NULL;
+        if(!profile || id<0 || id>=904 || SizeofResource(module,res)<1808) return L"";
+        char age=profile[2*id+1];
+        wstring gender=profile[2*id]=='M'?L"Male":L"Female";
+        return gender+L" / "+(age=='T'?L"Teen":age=='A'?L"Adult":age=='S'?L"Senior":L"Unknown");
+    }
     void loadVoices() {
         // Piper's model metadata maps dataset labels to numeric speaker IDs.
         // Old installations without the optional JSON can still select every ID.
@@ -345,6 +395,7 @@ struct App : Palette {
         }
         for(int role=0;role<3;++role) {
             HWND box=get(VoiceA+role);
+            SendMessageW(box,CB_SETDROPPEDWIDTH,px(348),0);
             SendMessageW(box,WM_SETREDRAW,FALSE,0);
             for(size_t i=0;i<labels.size();++i) {
                 wstring label=num(int(i));
@@ -362,17 +413,17 @@ struct App : Palette {
     }
     void settings(bool write) {
         serverSetting(write);
-        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource};
+        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource,StudyProgress,StudyDelay,StudyGoal};
         for(size_t q=0;q<_countof(preferences);++q) {int id=preferences[q];
             wstring key=id==IpaSource?guideKey():L"Option."+num(id);
             if(id==HideBots || id==HideMine || id==HideStudy || id==UseMyVoices) {
                 if(write) save(key,checked(id));
                 else SendMessageW(get(id),BM_SETCHECK,pref(key,0)?BST_CHECKED:BST_UNCHECKED,0);
-            } else if(id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
+            } else if((id>=StudyProgress && id<=StudyGoal) || id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
                 if(write) save(key,selected(id));
                 else {
                     int count=int(SendMessageW(get(id),CB_GETCOUNT,0,0));
-                    SendMessageW(get(id),CB_SETCURSEL,bounded(pref(key,id==Evaluation?2:id==VoiceB?66:id==VoiceC?4:0),0,count-1),0);
+                    SendMessageW(get(id),CB_SETCURSEL,bounded(pref(key,id==StudyGoal?7:id==StudyDelay?2:id==Evaluation?2:id==VoiceB?66:id==VoiceC?4:0),0,count-1),0);
                 }
             } else {
                 int lo=id==Seconds?1:id==Speed?50:0;
@@ -530,7 +581,7 @@ struct App : Palette {
         button(Home,L"Home"); button(StudyBack,L"Back"); button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource,StudyProgress,StudyDelay,StudyGoal};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -544,6 +595,9 @@ struct App : Palette {
         for(size_t k=0;k<_countof(themes);++k) item(ThemeBox,themes[k].name);
 
         for(int i=0;i<3;++i) item(DefaultRole,wide(names[i]));
+        item(StudyProgress,L"Manual"); item(StudyProgress,L"Automatic"); item(StudyProgress,L"Pass score");
+        for(int i=1;i<=30;++i) item(StudyDelay,num(i)+L" s");
+        for(int i=1;i<=10;++i) item(StudyGoal,num(i)+L" / 10");
         item(IpaSource,L"CMUdict + fallback");
         item(IpaSource,L"eSpeak NG");
         loadVoices();
@@ -635,7 +689,14 @@ struct App : Palette {
         SendMessageW(box,EM_REPLACESEL,0,reinterpret_cast<LPARAM>(text.c_str()));
         SendMessageW(box,EM_SCROLLCARET,0,0);
     }
+    void cancelStudyNext() {
+        if(!studyNextAt) return;
+        studyNextAt=0;
+        status=L"Advance cancelled. Review your scores or record again.";
+        InvalidateRect(window,NULL,FALSE);
+    }
     void reset() {
+        studyNextAt=0;
         ensureRole();
         botStage=Waiting;
         running=false; paused=false; finished=false; advanceAt=0; turn=study&&!allLines()?max(0,selected(LineBox)):0;
@@ -763,6 +824,17 @@ struct App : Palette {
         SendMessageW(get(Results),EM_SETSEL,0,0);
         SendMessageW(get(Results),WM_VSCROLL,SB_TOP,0);
         if(english()) status=L"Practice estimate. Accent, noise and alignment can affect the scores.";
+        int policy=selected(StudyProgress),goal=selected(StudyGoal)+1;
+        if(policy<=0 || allLines() || customStudy() || (english() && last.pronunciation<0)
+           || GetForegroundWindow()!=window) return;
+        if(!Progression::advance(policy,last.score,goal*10,turn,lineCount(),false)) {
+            status=policy==Progression::PassScore && last.score<goal*10 ?
+                L"Goal "+num(goal)+L"/10. Record again to retry." : wstring(L"Last sentence. Review your scores.");
+            return;
+        }
+        int delay=selected(StudyDelay)+1;
+        studyNextAt=GetTickCount64()+delay*1000;
+        status=L"Next sentence in "+num(delay)+L" s. Press Esc to stay.";
     }
     void appendStudyDetails() {
         for(size_t k=0;k<last.lineScores.size();++k) {
@@ -971,6 +1043,14 @@ struct App : Palette {
             sync();
         }
         if(job==Task::None) {
+            if(studyNextAt && GetTickCount64()>=studyNextAt) {
+                studyNextAt=0;
+                if(study && !catalog && !editing && !room.visible && !onLicense && !picking &&
+                   review && !running && GetForegroundWindow()==window && turn+1<lineCount()) {
+                    SendMessageW(get(LineBox),CB_SETCURSEL,turn+1,0);
+                    reset();
+                }
+            }
             if(advanceAt && GetTickCount64()>=advanceAt) beginTurn();
             if(finished && GetTickCount64()-scoredAt<1100) InvalidateRect(window,nullptr,FALSE);
             return;
@@ -1027,6 +1107,7 @@ struct App : Palette {
         sync();
     }
     void command(int id,int event) {
+        if(event==BN_CLICKED || event==CBN_SELCHANGE || event==CBN_DROPDOWN) cancelStudyNext();
         if(picking) {
             if(event!=BN_CLICKED) return;
             if(!onLicense) {
@@ -1110,6 +1191,7 @@ struct App : Palette {
             if(id==WordBox) return;
             if(editing) {
                 if(id==IpaSource) updateGuide();
+                if(id>=VoiceA && id<=VoiceC) InvalidateRect(get(id),NULL,FALSE);
                 if(id==DefaultRole) {
                     int pick=selected(LineBox);
                     ensureRole();
@@ -1258,6 +1340,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             auto mm=reinterpret_cast<MINMAXINFO*>(lp);
             mm->ptMinTrackSize.x=app->px(922); mm->ptMinTrackSize.y=app->px(712); return 0;
         }
+        case WM_ACTIVATEAPP: if(!wp) app->cancelStudyNext(); return 0;
         case WM_SIZE: if(wp!=SIZE_MINIMIZED) app->layout(); return 0;
         case WM_TIMER: app->hover(); app->tick(); return 0;
         case WM_COMMAND: app->command(LOWORD(wp),HIWORD(wp)); return 0;
@@ -1362,6 +1445,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
         app.pendingWave=input; app.openPicker();
         MSG msg = {};
         while(GetMessageW(&msg,nullptr,0,0)>0) {
+            if(msg.message==WM_KEYDOWN && msg.wParam==VK_ESCAPE && app.studyNextAt) {
+                app.cancelStudyNext(); continue;
+            }
             if(msg.message==WM_KEYDOWN && msg.wParam==VK_ESCAPE && (app.running||app.job!=Task::None)) {
                 app.interrupt(app.running?App::After::Hold:App::After::Stop);
             } else if(!IsDialogMessageW(h,&msg)) {

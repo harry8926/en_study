@@ -13,6 +13,13 @@ static const char* const names[] = {"Anna","Ben","Clara"};
 struct Language { enum Value { English, Russian, Mandarin }; };
 std::string languageDir(Language::Value lang);
 std::string localGuide(Language::Value lang,const std::string& text,bool ipaOnly,const std::string& curated="");
+struct Progression {
+    enum Value { Manual, Automatic, PassScore };
+    static bool advance(int policy,double score,int goal,int line,int count,bool custom) {
+        return !custom && line>=0 && line+1<count && score>=0 &&
+            (policy==Automatic || (policy==PassScore && score>=goal));
+    }
+};
 struct Mode { enum Value { Words, Basic, Advanced }; };
 struct Line {
     int role;
@@ -27,6 +34,20 @@ struct Line {
 };
 Line parseUnitLine(const std::string& row);
 struct Unit { std::string title, summary; std::vector<Line> lines; };
+// Classroom prompts contain plain text, with no role field.
+inline int promptRole(const std::vector<Unit>& units,const std::string& text,int fallback) {
+    int match=-1;
+    for(size_t u=0;u<units.size();++u) {
+        const std::vector<Line>& lines=units[u].lines;
+        for(size_t i=0;i<lines.size();++i) {
+            if(lines[i].text!=text) continue;
+            int role=lines[i].speakerRole(fallback);
+            if(match>=0 && role!=match) return fallback;
+            match=role;
+        }
+    }
+    return match<0?fallback:match;
+}
 typedef std::vector<float> Audio;  // mono at 16 kHz, [-1,1]
 typedef std::vector<std::array<float,43> > Logits;
 struct Phone {

@@ -163,7 +163,10 @@ void paintRoom(HDC dc) {
                 label(dc,x+28,380,w-56,94,L"Face authentication required. Enter test opens a USB camera preview. Capture and verify a photo before entry.",normal,muted,true);
             else label(dc,x+28,380,w-56,94,L"Select a test above and click Enter test. Leave test returns to this list. A running timer continues while you are away.",normal,muted,true);
         } else if(room.library && i>=0 && i<int(room.items.size())) {
-            label(dc,x+28,332,w-56,93,wide(classroom::str(room.items[i],"sentence")),brand,ink,true);
+            string sentence=classroom::str(room.items[i],"sentence");
+            int role=promptRole(units,sentence,defaultRole());
+            drawVoice(dc,classroomVoice(role),px(x+28),px(336),px(42));
+            label(dc,x+82,332,w-110,93,wide(sentence),brand,ink,true);
             label(dc,x+28,430,w-56,height-583,wide(classroom::str(room.items[i],"notes")),normal,muted,true);
         }
     } else {
@@ -175,7 +178,13 @@ void paintRoom(HDC dc) {
         wstring timer=room.stage()=="submitted"?L"Finished":room.deadline?
             L"Time left   "+twoDigits(sec/60)+L":"+twoDigits(sec%60):
             room.waiting()?L"Waiting for scheduled start":room.stage()=="started"?L"No time limit":L"Ready";
-        label(dc,x+28,174,w-56,32,timer,brand,accent);
+        bool showingPrompt=room.stage()=="started" && !room.complete();
+        label(dc,x+28,174,w-(showingPrompt?202:56),32,timer,brand,accent);
+        if(showingPrompt) {
+            int role=promptRole(units,room.prompts()[room.index()].get<string>(),defaultRole());
+            drawVoice(dc,classroomVoice(role),px(x+w-158),px(170),px(40));
+            label(dc,x+w-108,174,90,32,wide(names[role]),bold,ink);
+        }
         wstring prompt;
         if(room.stage()=="submitted") prompt=wstring(room.info.get("timed_out").is<bool>()&&room.info.get("timed_out").get<bool>()?L"Test ended. Submitted   ":L"Submitted   ")+num(classroom::number(room.info,"score"))+L" / 100";
         else if(room.stage()=="received") prompt=L"Test received. Read each sentence aloud when prompted.";
@@ -363,7 +372,7 @@ void roomCommand(int id) {
         if(room.library) {
             control.reset();
             string target=classroom::str(room.items[index],"sentence");
-            int speaker=max(0,selected(VoiceA+defaultRole())),volume=number(Volume,0,100);
+            int speaker=classroomVoice(promptRole(units,target,defaultRole())),volume=number(Volume,0,100);
             float speed=number(Speed,50,150)/100.f;
             roomStart("example",[this,target,speaker,volume,speed]() -> Json {
                 play(speech->speak(target,speaker,speed),volume,control);return Json();
