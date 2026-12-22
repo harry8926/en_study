@@ -206,6 +206,19 @@ void Lexicon::validate(const string& text) const {
     if(words.empty()) throw runtime_error("Empty line.");
     for(size_t i=0;i<words.size();++i) if(!data->dict.count(words[i])) throw runtime_error("No pronunciation for "+words[i]);
 }
+string Lexicon::pronunciation(const string& text) const {
+    auto words=tokens(text);
+    if(words.empty()) return "";
+    string result="/";
+    for(size_t i=0;i<words.size();++i) {
+        auto found=data->dict.find(words[i]);
+        if(found==data->dict.end()) return "";
+        if(i) result+=" ";
+        const IDs& phones=found->second.front();
+        for(size_t j=0;j<phones.size();++j) result+=ipa[phones[j]];
+    }
+    return result+"/";
+}
 Report Lexicon::evaluate(const string& script,const Logits& x) const {
     validate(script);
     auto words=tokens(script);

@@ -17,7 +17,8 @@ void layout() {
     place(LicensePage,14,height-126,218,46);
     place(InstallId,x+41,260,w-212,22);
     place(CopyId,x+w-137,249,110,43);
-    place(Activate,x,442,w,48);
+    place(Activate,x,442,w/2-6,48);
+    place(ModelRequest,x+w/2+6,442,w/2-6,48);
     place(ContinuePractice,x,bottom,w,48);
     place(Options,14,height-73,218,46);
     place(LineBox,width-286,33,160,378);
@@ -40,11 +41,11 @@ void layout() {
 }
 void updatePage(bool idle) {
     enable(LicensePage,idle);
-    wstring state=entitlement.activated()?L"License active":L"Trial  "+entitlement.status();
+    wstring state=entitlement.activated()?L"License active":entitlement.protectedModels()?L"Activate models":L"Trial  "+entitlement.status();
     caption(LicensePage,state.c_str());
     InvalidateRect(get(LicensePage),NULL,FALSE);
     show(InstallId,onLicense); show(CopyId,onLicense);
-    show(Activate,onLicense&&!entitlement.activated());
+    show(Activate,onLicense); show(ModelRequest,onLicense);
     show(ContinuePractice,onLicense&&entitlement.allowed());
     roomPage(idle);
     if(room.visible&&!onLicense) return;
@@ -301,12 +302,14 @@ void paintLicense(HDC dc) {
     box(dc,x,100,w,305,18,surface);
     label(dc,x+28,121,w-56,34,entitlement.status(),large,ink);
     wstring info=entitlement.activated()?L"Your perpetual license is active for this installation.":
+        entitlement.protectedModels()?L"Encrypted models require a license for this Windows account.":
         entitlement.allowed()?L"Your 30-day trial includes every lesson and scoring mode.":
         L"Trial unavailable or expired. Activate to continue practicing.";
     label(dc,x+28,165,w-56,29,info,normal,muted);
     label(dc,x+28,211,w-56,28,L"Installation ID",bold,ink);
     field(dc,InstallId,x+28,249,w-181,43);
-    label(dc,x+28,317,w-56,72,entitlement.activated()?
+    label(dc,x+28,317,w-56,72,entitlement.protectedModels()?
+        L"Export a model request and send the .req file to your issuer. Open the returned .lic file here.":entitlement.activated()?
         L"Keep a backup of your license file. It is valid for this installation ID.":
         L"Send this ID to your license issuer. Save the signed .lic file on this computer, then select Open license file.",normal,muted,true);
     label(dc,x,515,w,55,licenseMessage,normal,entitlement.activated()?accent:amber,true);
@@ -348,7 +351,10 @@ void paintLesson(HDC dc) {
         prompt=num(value)+L" / 10    "+wide(feedback(mark))+L"    \u00b7    Best "+num(personal)+L"/10";
     } else if(study || (running && !hidden())) prompt=wide(line().text);
     else if(!running) prompt=wide(unit().summary);
-    if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,study&&w>=749?title:large,white,true);
+    if(study && !finished) {
+        label(dc,x+26,144,w-182,52,prompt,w>=749?large:bold,white,true);
+        label(dc,x+26,196,w-182,41,wide(speech->pronunciation(line().text)),normal,white,true);
+    } else if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,large,white,true);
     int count=job!=Task::None && control.audioActive() ? (prompt.empty()?36:19) : 0;
     for(int i=0;i<count;i++) {
         int a=4+bars[36-count+i]/4;

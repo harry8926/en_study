@@ -96,6 +96,27 @@ unset ADMIN_PASSWORD
 
 For regular use, start MySQL, run `npm start` and open [the dashboard](http://127.0.0.1:18764/). Press **Ctrl+C** to stop. Optional environment variables HOST and PORT default to 127.0.0.1 and 18764.
 
+## Launch the dashboard and API together
+
+After database setup, start MySQL and run one command from the `server` directory with Node.js 12 and the package dependencies installed.
+
+| Command | Processes |
+| --- | --- |
+| `npm run start:windows` | Windows `..\bin\server\EnglishServer.exe` and the dashboard |
+| `npm run start:node` | Node.js `server.js` and the dashboard |
+| `npm run start:frontend` | Dashboard only, using an already running local API |
+| `npm start` | Original Node.js backend with its built-in dashboard |
+
+Open [the separate dashboard](http://127.0.0.1:18765/). It serves `frontend/` on loopback and forwards `/api/` to `127.0.0.1:18764`. Keep Windows students connected to the backend URL. Both backends still serve their built-in dashboard on port 18764. Press Ctrl+C to stop the launcher and any backend it started.
+
+Set `FRONTEND_PORT` and `PORT` to change the dashboard and API ports. Keep the API reachable on loopback. For a separately unpacked Windows server, point `ENGLISH_SERVER_EXE` to the executable. It uses its own adjacent `server.conf` and deployment files. The Node backend uses `server/server.conf`.
+
+```bat
+set "ENGLISH_SERVER_EXE=C:\EnglishServer\EnglishServer.exe"
+set "FRONTEND_PORT=18765"
+npm run start:windows
+```
+
 ## Dashboard sidebar
 
 After signing in, use the left sidebar to switch pages. On smaller screens, select **Menu** to open the links. The highlighted link shows the current page.

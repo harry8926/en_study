@@ -30,3 +30,5 @@ server.conf
 
 # Offline Windows helper used by the Node.js face verification route
 !/server/face/face-match.exe
+*.onnx.enc
+*.req

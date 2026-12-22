@@ -76,7 +76,7 @@ namespace {
 enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
-    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,Activate,ContinuePractice,
+    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
     TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
@@ -196,6 +196,20 @@ struct App : Palette {
         entitlement.refresh();
         if(!entitlement.allowed()) {editing=false;room.visible=false;onLicense=true;}
     }
+    void exportRequest() {
+        wchar_t path[MAX_PATH]={};
+        OPENFILENAMEW dialog={};
+        dialog.lStructSize=sizeof dialog; dialog.hwndOwner=window;
+        dialog.lpstrFilter=L"Model request (*.req)\0*.req\0";
+        dialog.lpstrDefExt=L"req"; dialog.lpstrFile=path; dialog.nMaxFile=MAX_PATH;
+        dialog.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_DONTADDTORECENT;
+        if(!GetSaveFileNameW(&dialog)) return;
+        try {
+            licensing::DeviceKey().exportRequest(entitlement.id(),path);
+            licenseMessage=L"Send the .req file to your license issuer for encrypted models.";
+        } catch(const exception& e) {licenseMessage=wide(e.what());}
+        sync();
+    }
     void importLicense() {
         wchar_t path[32768]={};
         OPENFILENAMEW dialog={};
@@ -229,6 +243,7 @@ struct App : Palette {
         checkLicense();
         button(LicensePage,L"License");
         button(CopyId,L"Copy ID");
+        button(ModelRequest,L"Export model request");
         button(Activate,L"Open license file");
         button(ContinuePractice,L"Continue practice");
         add(InstallId,L"EDIT",entitlement.id().c_str(),ES_AUTOHSCROLL|ES_READONLY);
@@ -581,6 +596,7 @@ struct App : Palette {
                 editing=false; onLicense=true; licenseMessage.clear(); sync();return;
             }
             if(onLicense) {
+                if(id==ModelRequest) {exportRequest();return;}
                 if(id==Activate) {importLicense();return;}
                 if(id==CopyId) {
                     SetFocus(get(InstallId));

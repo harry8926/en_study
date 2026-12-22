@@ -28,12 +28,13 @@ struct Crypto {
     void import(const BYTE* blob,DWORD size) {
         check(CryptImportKey(provider,blob,size,0,0,&key)!=0,"Cannot import signing or verification key.");
     }
-    void digest(const std::wstring& id) {
+    void digest(const std::wstring& id,const BYTE* wrapped=NULL) {
         check(id.size()==32 && id.find_first_not_of(L"0123456789ABCDEF")==std::wstring::npos,
               "Use the 32-character uppercase installation ID from English Practice.");
-        const std::string message="EnglishPractice/v1/perpetual/"+std::string(id.begin(),id.end());
+        const std::string message=std::string(wrapped?"EnglishPractice/v1/models/":"EnglishPractice/v1/perpetual/")+std::string(id.begin(),id.end());
         check(CryptCreateHash(provider,CALG_SHA_256,0,0,&hash)!=0 &&
-              CryptHashData(hash,reinterpret_cast<const BYTE*>(message.c_str()),DWORD(message.size()),0)!=0,
+              CryptHashData(hash,reinterpret_cast<const BYTE*>(message.c_str()),DWORD(message.size()),0)!=0 &&
+              (!wrapped || CryptHashData(hash,wrapped,SignatureSize,0)!=0),
               "Unable to hash the license.");
     }
 private:
@@ -48,7 +49,9 @@ inline Bytes readFile(const wchar_t* path) {
     BOOL ok=ReadFile(h,data,sizeof data,&n,NULL);
     CloseHandle(h);
     check(ok && n>0 && n<sizeof data,"Invalid file size.");
-    return Bytes(data,data+n);
+    Bytes result(data,data+n);
+    SecureZeroMemory(data,sizeof data);
+    return result;
 }
 inline void createFile(const wchar_t* path,const Bytes& data) {
     HANDLE h=CreateFileW(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);

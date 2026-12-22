@@ -2,6 +2,8 @@
 
 This Visual Studio 2010 x64 console project issues perpetual offline licenses for English Practice. Build it with the solution or run `build.cmd` here. Keep this folder and the private key on the issuer's computer.
 
+For encrypted Windows models, follow the [model request and issue-models workflow](../README.md#optional-encryption-for-windows-models). An installation ID alone is insufficient for those builds.
+
 ## Issue a license
 
 1. Ask the user to click **Trial** in the sidebar and then **Copy ID**.

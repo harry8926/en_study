@@ -24,10 +24,12 @@
     <ClInclude Include="src\speech\audio_win.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\licensing\issuer_public.h"><Filter>Licensing</Filter></ClInclude>
     <ClInclude Include="src\speech\lesson.h"><Filter>Speech and lessons</Filter></ClInclude>
+    <ClInclude Include="src\speech\model.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\licensing\license.h"><Filter>Licensing</Filter></ClInclude>
     <ClInclude Include="src\ui\modern.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="resource.h"><Filter>Resources</Filter></ClInclude>
     <ClInclude Include="..\shared\signature.h"><Filter>Shared</Filter></ClInclude>
+    <ClInclude Include="..\shared\model_keys.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="src\ui\themes.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\worker.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="include\onnxruntime_c_api.h"><Filter>Dependencies</Filter></ClInclude>

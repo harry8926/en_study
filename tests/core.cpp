@@ -21,11 +21,12 @@ static Logits fixture(string name) {
 int main(int argc,char**) {
     auto units=readUnits();
     Lexicon dict;
+    assert(dict.pronunciation("Look!") == "/l\xca\x8ak/");
     assert(units.size()==5);
     for(auto& u:units) {
         assert(u.lines.size()==12);
         int counts[3]{};
-        for(auto& line:u.lines) { counts[line.role]++; dict.validate(line.text); }
+        for(auto& line:u.lines) { counts[line.role]++; dict.validate(line.text); assert(!dict.pronunciation(line.text).empty()); }
         for(int n:counts) assert(n==4);
     }
     assert(autoSeconds("Hi!")==5 && autoSeconds("Let's make pancakes today!")==7);

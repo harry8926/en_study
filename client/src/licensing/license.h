@@ -1,5 +1,5 @@
 #pragma once
-#include "../../../shared/signature.h"
+#include "../../../shared/model_keys.h"
 #include "issuer_public.h"
 #include <sstream>
 
@@ -12,11 +12,11 @@ inline int daysLeft(ULONGLONG start,ULONGLONG latest,ULONGLONG now) {
     return elapsed>=Day*TrialDays?0:TrialDays-int(elapsed/Day);
 }
 inline bool valid(const std::wstring& code,const Bytes& signature) {
-        if(signature.size()!=SignatureSize) return false;
+        if(signature.size()!=SignatureSize && signature.size()!=2*SignatureSize) return false;
         Crypto crypto;
         crypto.import(issuerKey,sizeof issuerKey);
-        crypto.digest(code);
-        return CryptVerifySignatureW(crypto.hash,&signature[0],DWORD(signature.size()),crypto.key,NULL,0)!=0;
+        crypto.digest(code,signature.size()>SignatureSize?&signature[SignatureSize]:NULL);
+        return CryptVerifySignatureW(crypto.hash,&signature[0],SignatureSize,crypto.key,NULL,0)!=0;
     }
 class License {
     struct Trial {ULONGLONG start,latest;BYTE installation[16];};
@@ -24,6 +24,7 @@ class License {
     std::wstring code;
     int days;
     bool paid;
+    bool encrypted;
     License(const License&);
     License& operator=(const License&);
     Bytes read(const wchar_t* name) {
@@ -47,13 +48,15 @@ class License {
         store(L"Trial",data);
     }
 public:
-    License():registry(NULL),days(0),paid(false) {}
+    License():registry(NULL),days(0),paid(false),encrypted(false) {}
     ~License() {if(registry) RegCloseKey(registry);}
     const std::wstring& id() const {return code;}
-    bool allowed() const {return paid||days>0;}
+    bool protectedModels() const {return encrypted;}
+    bool allowed() const {return paid||(!encrypted && days>0);}
     bool activated() const {return paid;}
     std::wstring status() const {
         if(paid) return L"License active";
+        if(encrypted) return L"Model activation required";
         if(!days) return L"Trial ended";
         std::wostringstream s;
         s<<days<<(days==1?L" day left":L" days left");
@@ -81,7 +84,9 @@ public:
         code.clear();
         const wchar_t* hex=L"0123456789ABCDEF";
         for(size_t i=0;i<bytes.size();++i) {code+=hex[bytes[i]>>4];code+=hex[bytes[i]&15];}
-        paid=valid(code,read(L"License"));
+        encrypted=GetFileAttributesW(L"app/src/main/assets/study/hubert.onnx.enc")!=INVALID_FILE_ATTRIBUTES;
+        Bytes license=read(L"License");
+        paid=valid(code,license) && (!encrypted || license.size()==2*SignatureSize);
         if(paid) return;
         Bytes data=read(L"Trial");
         if(data.empty()) return;
@@ -94,9 +99,20 @@ public:
         days=daysLeft(t.start,t.latest,now);
         if(now>t.latest && now-t.latest>=ULONGLONG(60)*10000000) {t.latest=now;saveTrial(t);}
     }
+    void modelKeys(KeyBundle& keys) {
+        refresh();
+        Bytes data=read(L"License");
+        check(data.size()==2*SignatureSize && valid(code,data),"Encrypted models require activation. Export a model request on the License page.");
+        DeviceKey().unwrap(code,data,keys);
+    }
     void activate(const wchar_t* path) {
         Bytes candidate=readFile(path);
         check(valid(code,candidate),"Invalid license. Check that the file was issued for this installation ID.");
+        check(!encrypted || candidate.size()==2*SignatureSize,"Export a model request and obtain a model license.");
+        if(candidate.size()>SignatureSize) {
+            KeyBundle keys;
+            DeviceKey().unwrap(code,candidate,keys);
+        }
         store(L"License",candidate);
         paid=true;
     }

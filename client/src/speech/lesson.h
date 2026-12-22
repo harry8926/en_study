@@ -51,6 +51,7 @@ class Lexicon {
     std::shared_ptr<Data> data;
 public:
     Lexicon();
+    std::string pronunciation(const std::string& script) const;
     void validate(const std::string& script) const;
     Report evaluate(const std::string& script,const Logits& logits) const;
 };
@@ -60,6 +61,7 @@ class Speech {
 public:
     Speech();
     ~Speech();
+    std::string pronunciation(const std::string& script) const;
     Audio speak(const std::string& text,int speaker=0,float speed=1.f);
     std::string transcribe(const Audio& audio);
     Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study);

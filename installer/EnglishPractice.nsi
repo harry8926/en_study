@@ -2,7 +2,11 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "English Practice"
+!ifdef ENCRYPTED_MODELS
+OutFile "EnglishPractice-Setup-encrypted-x64.exe"
+!else
 OutFile "EnglishPractice-Setup-x64.exe"
+!endif
 InstallDir "$LOCALAPPDATA\Programs\EnglishPractice"
 RequestExecutionLevel user
 SetCompressor zlib
@@ -15,7 +19,11 @@ VIAddVersionKey "ProductVersion" "1.3.0"
 VIAddVersionKey "LegalCopyright" "Third-party notices included with model data"
 !define MUI_ICON "..\client\res\english.ico"
 !define MUI_UNICON "..\client\res\english.ico"
+!ifdef ENCRYPTED_MODELS
+!define MUI_WELCOMEPAGE_TEXT "Encrypted models require offline activation. Export a model request from License after installation. The Microsoft Visual C++ x64 runtime is required."
+!else
 !define MUI_WELCOMEPAGE_TEXT "Install English Practice for your Windows account. The 30-day trial includes Family Album lessons, speech models and example recording.$\r$\n$\r$\nPlease close English Practice before continuing. Microsoft Visual C++ x64 runtime libraries are required."
+!endif
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\EnglishPractice.exe"
@@ -57,11 +65,35 @@ Section
   SetOutPath "$INSTDIR\${ASSETS}"
   File "..\..\${ASSETS}\family.txt"
   SetOutPath "$INSTDIR\${ASSETS}\whisper"
-  File "..\..\${ASSETS}\whisper\tiny.en-*"
+!ifdef ENCRYPTED_MODELS
+  File /x "*.onnx" /x "*.enc" "..\..\${ASSETS}\whisper\tiny.en-*"
+  File "${ENCRYPTED_MODELS}\whisper\tiny.en-encoder.int8.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\whisper\tiny.en-encoder.int8.onnx"
+  File "${ENCRYPTED_MODELS}\whisper\tiny.en-decoder.int8.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\whisper\tiny.en-decoder.int8.onnx"
+!else
+  File /x "*.enc" "..\..\${ASSETS}\whisper\tiny.en-*"
+  Delete "$INSTDIR\${ASSETS}\whisper\tiny.en-encoder.int8.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\whisper\tiny.en-decoder.int8.onnx.enc"
+!endif
   SetOutPath "$INSTDIR\${ASSETS}\study"
-  File /r "..\..\${ASSETS}\study\*"
+!ifdef ENCRYPTED_MODELS
+  File /r /x "*.onnx" /x "*.enc" "..\..\${ASSETS}\study\*"
+  File "${ENCRYPTED_MODELS}\study\hubert.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\study\hubert.onnx"
+!else
+  File /r /x "*.enc" "..\..\${ASSETS}\study\*"
+  Delete "$INSTDIR\${ASSETS}\study\hubert.onnx.enc"
+!endif
   SetOutPath "$INSTDIR\${ASSETS}\voice"
-  File /r "..\..\${ASSETS}\voice\*"
+!ifdef ENCRYPTED_MODELS
+  File /r /x "*.onnx" /x "*.enc" "..\..\${ASSETS}\voice\*"
+  File "${ENCRYPTED_MODELS}\voice\en_US-libritts-high.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\voice\en_US-libritts-high.onnx"
+!else
+  File /r /x "*.enc" "..\..\${ASSETS}\voice\*"
+  Delete "$INSTDIR\${ASSETS}\voice\en_US-libritts-high.onnx.enc"
+!endif
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\English Practice.lnk" "$INSTDIR\EnglishPractice.exe"
@@ -83,6 +115,10 @@ Section "Uninstall"
   Delete "$INSTDIR\onnxruntime_providers_shared.dll"
   Delete "$INSTDIR\bride.wav"
   Delete "$INSTDIR\${ASSETS}\family.txt"
+  Delete "$INSTDIR\${ASSETS}\whisper\tiny.en-encoder.int8.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\whisper\tiny.en-decoder.int8.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\study\hubert.onnx.enc"
+  Delete "$INSTDIR\${ASSETS}\voice\en_US-libritts-high.onnx.enc"
   !include "remove-models.nsh"
   RMDir "$INSTDIR\${ASSETS}"
   RMDir "$INSTDIR\app\src\main"

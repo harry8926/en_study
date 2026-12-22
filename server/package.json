@@ -7,6 +7,9 @@
   },
   "scripts": {
     "start": "node server.js",
+    "start:windows": "node launch.js windows",
+    "start:node": "node launch.js node",
+    "start:frontend": "node launch.js frontend",
     "init": "node init.js",
     "test": "node tests/integration.js"
   },

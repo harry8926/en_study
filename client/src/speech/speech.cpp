@@ -1,4 +1,7 @@
 #ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
 #define NOMINMAX
 #include <windows.h>
 #ifdef __MINGW32__
@@ -9,6 +12,7 @@
 #endif
 #endif
 #include "lesson.h"
+#include "model.h"
 #include "../../include/v100_sal.h"
 #include "../../include/onnxruntime_c_api.h"
 #include <sherpa-onnx/c-api/c-api.h>
@@ -65,7 +69,13 @@ public:
         check(api->SetInterOpNumThreads(options,1));
         check(api->DisableCpuMemArena(options));
         check(api->DisableMemPattern(options));
-        check(api->CreateSession(env,ORT_TSTR("app/src/main/assets/study/hubert.onnx"),options,&session));
+#ifdef _WIN32
+        Model model("app/src/main/assets/study/hubert.onnx",0);
+        if(!model.bytes.empty())
+            check(api->CreateSessionFromArray(env,&model.bytes[33],model.bytes.size()-33,options,&session));
+        else
+#endif
+            check(api->CreateSession(env,ORT_TSTR("app/src/main/assets/study/hubert.onnx"),options,&session));
         check(api->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&cpu));
     }
     ~Hubert() {
@@ -113,6 +123,7 @@ struct Speech::Impl {
 };
 Speech::Speech():impl(new Impl) {}
 Speech::~Speech() {}
+string Speech::pronunciation(const string& script) const {return impl->lexicon.pronunciation(script);}
 
 static Audio resample(const float* samples,int count,int rate) {
     double step=rate/16000.;
@@ -150,7 +161,8 @@ Audio Speech::speak(const string& text,int speaker,float speed) {
         SherpaOnnxOfflineTtsConfig cfg = {};
         cfg.model.num_threads=2;
         auto& v=cfg.model.vits;
-        v.model="app/src/main/assets/voice/en_US-libritts-high.onnx";
+        Model piper("app/src/main/assets/voice/en_US-libritts-high.onnx",1);
+        v.model=piper.file();
         v.tokens="app/src/main/assets/voice/tokens.txt";
         v.data_dir="app/src/main/assets/voice/espeak-ng-data";
         impl->tts=own(SherpaOnnxCreateOfflineTts(&cfg),SherpaOnnxDestroyOfflineTts);
@@ -165,8 +177,10 @@ string Speech::transcribe(const Audio& audio) {
     if(!impl->rec) {
         SherpaOnnxOfflineRecognizerConfig cfg = {};
         auto& m=cfg.model_config;
-        m.whisper.encoder="app/src/main/assets/whisper/tiny.en-encoder.int8.onnx";
-        m.whisper.decoder="app/src/main/assets/whisper/tiny.en-decoder.int8.onnx";
+        Model encoder("app/src/main/assets/whisper/tiny.en-encoder.int8.onnx",2);
+        m.whisper.encoder=encoder.file();
+        Model decoder("app/src/main/assets/whisper/tiny.en-decoder.int8.onnx",3);
+        m.whisper.decoder=decoder.file();
         m.whisper.task="transcribe";
         m.whisper.language="en";
         m.tokens="app/src/main/assets/whisper/tiny.en-tokens.txt";

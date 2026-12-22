@@ -12,6 +12,8 @@ Choose one backend. For Windows, edit `bin/server/server.conf` beside `EnglishSe
 
 Follow the [Windows setup](server/msvc/README.md#first-run) or [Node.js setup](server/README.md#first-run) once. For daily use, start MySQL and run `bin\server\EnglishServer.exe` from the english directory, or run `npm start` from the server directory. Open [the dashboard](http://127.0.0.1:18764/) to [sign in and manage users](server/msvc/README.md#run-as-administrator-teacher-or-student).
 
+For a separate frontend on port 18765, run `npm run start:windows` or `npm run start:node` in `server`. See [launcher options](server/README.md#launch-the-dashboard-and-api-together).
+
 Both backends read `LOG_LEVEL`, `LOG_FILE` and `LOG_PROXY_IP` from their local `server.conf` at startup. See [runtime logging](server/msvc/README.md#runtime-logging) for levels, client IP handling and examples.
 
 ## Dashboard sidebar
@@ -120,6 +122,37 @@ The perpetual license applies to the installation ID in this Windows user profil
 
 [Activation screen](tests/activation-wine.png) · [Themed text fields](tests/settings-wine.png)
 
+## Optional encryption for Windows models
+
+The default installer keeps the 30-day trial and ordinary licenses. The encrypted installer requires a signed model license before practice. It protects only HuBERT, Piper LibriTTS and the two Whisper Tiny.en ONNX files. Android assets, classroom face models, dictionaries and token files stay unchanged.
+
+### Build a protected installer
+
+Run these commands from the English Practice directory on the issuer's build machine with Node.js 12, NSIS 3 and the Windows binaries available. Create the private folder on a restricted drive first. Choose a fresh pack directory and a new key filename each time.
+
+```bat
+node tools\encrypt-models.js E:\Issuer\pack01.key C:\Build\pack01
+node tests\encrypted-models.js E:\Issuer\pack01.key C:\Build\pack01
+makensis /DENCRYPTED_MODELS=C:\Build\pack01 installer\EnglishPractice.nsi
+```
+
+Distribute only `installer\EnglishPractice-Setup-encrypted-x64.exe`. The pack uses a fresh AES-256-GCM key per model. Keep the four keys together in the private 128-byte pack file. Back it up alongside your separate signing key. Keep a record of the matching installer version. A new pack needs new model licenses. The normal installer and original ONNX files still contain the plaintext models.
+
+### Activate offline
+
+1. On the student's Windows account, select **Activate models → Export model request**. Choose a new filename and send the public `.req` file to the issuer.
+2. On the issuer computer, verify the order and request origin. Use the pack key for that installer and the signing key that matches the client's public header.
+
+```bat
+keygen\EnglishKeygen.exe issue-models E:\Issuer\issuer.key C:\Orders\student.req E:\Issuer\pack01.key C:\Orders\student.lic
+```
+
+3. Return only the signed `.lic` file. On the original account choose **Open license file**, then **Continue practice**. Test **Hear example**, speech recognition and advanced pronunciation. A different Windows account or lost installation key requires a new request.
+
+The request contains the installation ID and an RSA public key. Windows keeps the private key in the user's key store. The issuer wraps the four keys using RSA-OAEP with SHA-256 and signs the installation ID and wrapped keys. Protect the issuer and pack keys from disclosure.
+
+HuBERT loads from memory. The bundled Sherpa C API reads Piper and Whisper from owner-restricted temporary files. The app attempts to delete them immediately after loading. A crash or failed deletion can leave a plaintext copy in `%TEMP%`. Encryption protects distributed files at rest. A user controlling the running computer can still access decrypted data.
+
 ## Choose a theme
 
 Open **Settings → Theme** in the upper right. Choose **Light** (default), **Dark**, **Ocean**, **Forest** or **Rose**. The app applies and remembers the selection immediately in `%LOCALAPPDATA%\VoiceNotes\English.ini`. Click **Save settings** to return to practice. Changing colors keeps your current recording and scores.
@@ -166,6 +199,8 @@ Use a Visual Studio 2010 command prompt with NSIS 3 installed in its default loc
 Both Windows build paths compile [EnglishPractice.rc](client/EnglishPractice.rc), which embeds the version, manifest, strings and [multi-size Windows icon](client/res/english.ico). In the [original artwork](client/res/english.svg), EN means English, the headphones represent listening and the yellow microphone represents speaking.
 
 ## Study
+
+Study shows IPA below the sentence before you speak. For example, **look** appears as /lʊk/. The guide uses the first dictionary pronunciation for each word and omits stress marks. Scoring can select another accepted pronunciation from your recording.
 
 1. Choose a unit in the sidebar. Use the line menu or the arrow buttons to pick a sentence. Click **Hear example** for the selected character’s voice.
 2. Click **Record my voice**, wait for **Listening**, read the full sentence and click **Submit reply**. Study stops automatically at 15 seconds. **Open WAV** accepts a short mono PCM16 recording of the displayed sentence.

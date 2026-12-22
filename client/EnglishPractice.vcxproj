@@ -38,7 +38,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <TargetMachine>MachineX64</TargetMachine>
-      <AdditionalDependencies>ole32.lib;oleaut32.lib;strmiids.lib;uuid.lib;winhttp.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ole32.lib;oleaut32.lib;strmiids.lib;uuid.lib;winhttp.lib;bcrypt.lib;ncrypt.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
       <Command>copy /Y "$(ProjectDir)..\..\desktop\sdk\windows\*.dll" "$(OutDir)"</Command>
@@ -59,10 +59,12 @@
     <ClInclude Include="src\speech\audio_win.h" />
     <ClInclude Include="src\licensing\issuer_public.h" />
     <ClInclude Include="src\speech\lesson.h" />
+    <ClInclude Include="src\speech\model.h" />
     <ClInclude Include="src\licensing\license.h" />
     <ClInclude Include="src\ui\modern.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="..\shared\signature.h" />
+    <ClInclude Include="..\shared\model_keys.h" />
     <ClInclude Include="src\ui\themes.h" />
     <ClInclude Include="src\ui\worker.h" />
     <ClInclude Include="include\onnxruntime_c_api.h" />
