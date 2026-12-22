@@ -1,6 +1,6 @@
 # English Practice for Windows x64
 
-A native Windows C++ application for English study and three-person Family Album conversations. It reads the same 60 scripted lines, dictionary, Whisper Tiny.en, Piper LibriTTS and HuBERT models as [Voice Notes on Android](../app/README.md). Audio processing runs locally. Study and Conversation work offline. Test room connects to the optional classroom server running native C++ or Node.js 12.
+A native Windows C++ application for English, Russian and Mandarin Chinese study and three-person Family Album conversations. English practice reads the same 60 scripted lines, dictionary, Whisper Tiny.en, Piper LibriTTS and HuBERT models as [Voice Notes on Android](../app/README.md). Audio processing runs locally. Study and Conversation work offline. Test room connects to the optional classroom server running native C++ or Node.js 12.
 
 [Study](tests/home-wine.png) · [Conversation](tests/talk-wine.png) · [Scored recording](tests/study-wine.png) · [MSVC build script](build.cmd) · [Visual Studio 2010 solution](EnglishPractice.sln)
 
@@ -122,9 +122,62 @@ The perpetual license applies to the installation ID in this Windows user profil
 
 [Activation screen](tests/activation-wine.png) · [Themed text fields](tests/settings-wine.png)
 
+## Russian and Mandarin Chinese practice
+
+Open **Settings → Practice language**, choose **Russian** or **Mandarin Chinese**, then select **Save settings**. Select **Study → Hear example** to hear the current sentence. Use **Record my voice** and **Submit reply** to see the transcript and match score. In **Conversation**, pick a role and start a unit. Each language has five units with 12 lines each. Switching languages resets the current line and keeps separate best scores. The interface and classroom tests remain in English.
+
+| Practice language | Voice | Recognition | Feedback |
+| --- | --- | --- | --- |
+| English (default) | LibriTTS | Whisper Tiny.en | IPA and English pronunciation scoring |
+| Russian | [Irina](models/ru/) | [Zipformer transducer](models/ru/asr/) | Word match, ignoring case and treating ё like е |
+| Mandarin Chinese | [Huayan](models/zh/) | [Zipformer CTC](models/zh/asr/) | Character match against Simplified Chinese scripts |
+
+The two new languages use one voice for all roles. Speaker IDs and phoneme-level GOP are English-only. Transcript scores measure how closely the recognized text matches the script. Recognition can confuse words and homophones, even in synthesized examples. Mandarin comparison accepts [common Traditional forms in the lessons](models/zh/variants.txt) while showing the original transcript. It does not evaluate tones.
+
+The Windows installer and portable export include [Russian Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2) and [Mandarin Zipformer CTC](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2) from sherpa-onnx. Recognition models and their token files are under each language's `asr/` directory. The voice models, speech synthesis tokens and lesson scripts are one level above. Both voices use the existing eSpeak data. The Russian pack occupies about 130 MiB and the Mandarin pack about 120 MiB. Optional encryption still covers only the four English models. The new packs remain unencrypted.
+
+The [Irina](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-irina-medium.tar.bz2) and [Huayan](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-zh_CN-huayan-medium.tar.bz2) models and token lists come from sherpa-onnx. The upstream [Irina model card](models/ru/MODEL_CARD) and [Huayan model card](models/zh/MODEL_CARD) list the dataset licenses as unknown. Check permissions before redistributing the voices.
+
+## Windows model locations
+
+When run from this source tree, the Windows client shares four English ONNX files with Android in `../app/src/main/assets/`. In this workspace the full path is `/home/harry/stt-dev/app/src/main/assets/`. The Windows installer places the same directory structure under `app\src\main\assets\` beside `EnglishPractice.exe`.
+
+| Model | Path relative to the assets directory | Size |
+| --- | --- | ---: |
+| Whisper Tiny.en encoder | `whisper/tiny.en-encoder.int8.onnx` | 12.3 MiB |
+| Whisper Tiny.en decoder | `whisper/tiny.en-decoder.int8.onnx` | 85.7 MiB |
+| Piper LibriTTS speech synthesis | `voice/en_US-libritts-high.onnx` | 39.1 MiB |
+| HuBERT pronunciation scoring | `study/hubert.onnx` | 116.3 MiB |
+| **Total for the four ONNX files** | | **253.4 MiB** |
+
 ## Optional encryption for Windows models
 
 The default installer keeps the 30-day trial and ordinary licenses. The encrypted installer requires a signed model license before practice. It protects only HuBERT, Piper LibriTTS and the two Whisper Tiny.en ONNX files. Android assets, classroom face models, dictionaries and token files stay unchanged.
+
+### Generate and verify encrypted copies on Linux
+
+The shared files remain unencrypted. Run these commands once per new pack, using a fresh key filename and output directory.
+
+```bash
+cd /home/harry/stt-dev/english
+node tools/encrypt-models.js models.key encrypted-models
+node tests/encrypted-models.js models.key encrypted-models
+```
+
+```text
+english/
+├── models.key
+└── encrypted-models/
+    ├── study/
+    │   └── hubert.onnx.enc
+    ├── voice/
+    │   └── en_US-libritts-high.onnx.enc
+    └── whisper/
+        ├── tiny.en-encoder.int8.onnx.enc
+        └── tiny.en-decoder.int8.onnx.enc
+```
+
+Keep `models.key` private and back it up separately from the installer. To use this pack on Windows, copy only the `encrypted-models` directory to the build machine, skip the two Node.js commands below and set `/DENCRYPTED_MODELS` to the copied directory. Use the matching `models.key` in place of `pack01.key` when issuing licenses.
 
 ### Build a protected installer
 
@@ -163,7 +216,7 @@ The line, word, timer, evaluation and theme dropdowns use native Windows selecti
 
 ## Install on Windows
 
-Run [EnglishPractice-Setup-x64.exe](installer/EnglishPractice-Setup-x64.exe) on Windows 10 or 11 x64. The unsigned installer includes all five units, the English speech models, the application DLLs and a sample recording. It works offline. If the Microsoft Visual C++ 2015–2022 x64 Redistributable is missing, bring a copy of that prerequisite to the offline PC and install it before launching the app.
+Run [EnglishPractice-Setup-x64.exe](installer/EnglishPractice-Setup-x64.exe) on Windows 10 or 11 x64. The unsigned installer includes all five units, the speech models for all three languages, the application DLLs and a sample recording. It works offline. If the Microsoft Visual C++ 2015–2022 x64 Redistributable is missing, bring a copy of that prerequisite to the offline PC and install it before launching the app.
 
 Setup installs for the current user under `%LOCALAPPDATA%\Programs\EnglishPractice`. Open **English Practice** from Start or choose the optional desktop shortcut. Close the app before upgrading or uninstalling. Removing **English Practice** in Windows Settings preserves personal scores and preferences in `%LOCALAPPDATA%\VoiceNotes\English.ini`.
 
@@ -171,7 +224,7 @@ Setup installs for the current user under `%LOCALAPPDATA%\Programs\EnglishPracti
 
 On 64-bit Windows 10 or 11, open **`english\bin\EnglishPractice.exe`** inside the workspace. Keep its three DLLs alongside the executable. Install the Microsoft Visual C++ 2015–2022 x64 Redistributable if Windows reports missing MSVCP140 or VCRUNTIME140 libraries. Set your default Windows input and output devices. Allow microphone access for desktop apps.
 
-To move just the runnable app to another offline PC, run the following from the `english` folder. Choose a new directory on a drive with at least 400 MB free.
+To move just the runnable app to another offline PC, run the following from the `english` folder. Choose a new directory on a drive with at least 700 MB free.
 
 ```bat
 export.cmd "D:\EnglishPractice"
@@ -200,7 +253,7 @@ Both Windows build paths compile [EnglishPractice.rc](client/EnglishPractice.rc)
 
 ## Study
 
-Study shows IPA below the sentence before you speak. For example, **look** appears as /lʊk/. The guide uses the first dictionary pronunciation for each word and omits stress marks. Scoring can select another accepted pronunciation from your recording.
+English Study shows IPA below the sentence before you speak. For example, **look** appears as /lʊk/. The guide uses the first dictionary pronunciation for each word and omits stress marks. Scoring can select another accepted pronunciation from your recording.
 
 1. Choose a unit in the sidebar. Use the line menu or the arrow buttons to pick a sentence. Click **Hear example** for the selected character’s voice.
 2. Click **Record my voice**, wait for **Listening**, read the full sentence and click **Submit reply**. Study stops automatically at 15 seconds. **Open WAV** accepts a short mono PCM16 recording of the displayed sentence.
@@ -212,21 +265,23 @@ For a microphone-free test, select *The red bicycle*, line 1, and open [bride.wa
 ## Conversation
 
 1. Select **Conversation**, a unit and the role you want to speak. Anna, Ben and Clara each have four turns. The computer voices the other two roles.
-2. Choose a scoring mode. Open **Settings** to adjust the reply timer, speaker IDs, speed and volume. Click **Save settings** to return. In Settings, use **Listen only** to hide bot scripts and **Hide my script** to practice from memory. The level indicator moves during recording and playback. The recognized reply remains visible. In hidden-script mode detailed pronunciation feedback appears after the last turn.
+2. For English, choose a scoring mode. Open **Settings** to adjust the reply timer, speaker IDs, speed and volume. Click **Save settings** to return. In Settings, use **Listen only** to hide bot scripts and **Hide my script** to practice from memory. The level indicator moves during recording and playback. The recognized reply remains visible. In hidden-script mode detailed pronunciation feedback appears after the last turn.
 3. Click **Start conversation**. When the microphone opens, speak once. Click **Submit reply** or wait for the timer. **Pause** interrupts the current line and **Resume** restarts it. **Skip turn** advances, and **End** leaves the session. Model loading or an inference in progress can delay cancellation.
 4. Review the final score out of 10 and the personal best for your unit, role and scoring mode. Silence and skipped learner turns earn zero. If the audio cannot be aligned, retry the turn or skip it.
 
 | Setting | Behavior |
 | --- | --- |
-| Auto | Three preparation seconds plus one per word, minimum five seconds |
+| Auto | Three preparation seconds plus one per word or Mandarin character, minimum five seconds |
 | Fixed | 1–3600 seconds, initially 60 |
 | No limit | Wait for Submit, even after silence |
-| Speaker IDs | 0–903 per role. Anna, Ben and Clara start at 0, 66 and 4 |
+| English speaker IDs | 0–903 per role. Anna, Ben and Clara start at 0, 66 and 4 |
 | Speed / volume | 50–150% speed and 0–100% playback volume for generated voices |
 
 The reply timer controls when capture ends. Advanced scoring accepts one line with up to 15 seconds of speech. The recorder discards extended quiet periods. Word match and Basic scoring have a one-hour retained-audio safety limit. Preferences and best scores are saved under `%LOCALAPPDATA%\VoiceNotes\English.ini`. The app keeps microphone recordings in memory. Online tests send transcripts to the teacher server for MySQL storage and scoring.
 
 ## How practice is scored
+
+Russian and Mandarin use [transcript matching](#russian-and-mandarin-chinese-practice). The following modes apply to English.
 
 | Mode | Method |
 | --- | --- |
@@ -234,7 +289,7 @@ The reply timer controls when capture ends. Advanced scoring accepts one line wi
 | Basic pronunciation | 70% acoustic similarity to a Piper reference using MFCCs and dynamic time warping, 30% word match |
 | Advanced pronunciation | HuBERT English phone logits, dictionary variants, CTC Viterbi forced alignment and substitution/deletion goodness of pronunciation (GOP). Word match is shown separately. |
 
-Study always uses Advanced. The phone score is 100 times the model support for the expected sound relative to its alternatives, including deletion. The word and sentence scores average their phone scores before rounding. Sounds below 60 receive review suggestions. These are practice estimates. Accent, recording quality, coarticulation and uncertain boundaries can affect them. They have not been calibrated against human graders.
+English Study always uses Advanced. The phone score is 100 times the model support for the expected sound relative to its alternatives, including deletion. The word and sentence scores average their phone scores before rounding. Sounds below 60 receive review suggestions. These are practice estimates. Accent, recording quality, coarticulation and uncertain boundaries can affect them. They have not been calibrated against human graders.
 
 ## Source layout
 

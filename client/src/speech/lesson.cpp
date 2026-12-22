@@ -23,10 +23,41 @@ typedef vector<vector<double> > Matrix;
 const int blank=40;
 const double neg=-numeric_limits<double>::infinity();
 
+// Compare Traditional and Simplified forms in the Mandarin lessons.
+map<string,string> lessonVariants() {
+    ifstream input((languageDir(Language::Mandarin)+"variants.txt").c_str());
+    map<string,string> variants;
+    for(string from,to;input>>from>>to;) variants[from]=to;
+    return variants;
+}
+// Group Russian letters into words. Compare Han characters individually.
 vector<string> tokens(string text) {
+    string normalized;
+    for(size_t i=0;i<text.size();++i) {
+        unsigned char c=text[i];
+        if(c<128) {normalized+=text[i];continue;}
+        unsigned cp=0;
+        if((c&224)==192 && i+1<text.size()) {
+            cp=((c&31)<<6)|(text[i+1]&63); ++i;
+        } else if((c&240)==224 && i+2<text.size()) {
+            cp=((c&15)<<12)|((text[i+1]&63)<<6)|(text[i+2]&63); i+=2;
+        }
+        if(cp==0x401 || cp==0x451) cp=0x435;
+        if(cp>=0x410 && cp<=0x42f) cp+=32;
+        if(cp>=0x430 && cp<=0x44f) {
+            normalized+=char(192|(cp>>6)); normalized+=char(128|(cp&63));
+        } else if(cp>=0x3400 && cp<=0x9fff) {
+            static const map<string,string> variants=lessonVariants();
+            const string han=text.substr(i-2,3);
+            auto it=variants.find(han);
+            normalized+=" "+(it==variants.end()?han:it->second)+" ";
+        } else normalized+=' ';
+    }
+    text.swap(normalized);
     for(size_t i=0;i<text.size();++i) {
         char& c=text[i];
         if(c>='A' && c<='Z') c=char(c+32);
+        if((unsigned char)c>=128) continue;
         if(!(c>='a' && c<='z') && !(c>='0' && c<='9') && c!='\'') c=' ';
     }
     vector<string> result;
@@ -156,8 +187,13 @@ string feedback(int s) {
     return s==10?"Excellent!":s>=8?"Congratulations!":s>=6?"Good work!":
         s>=4?"Normal \xc2\xb7 Keep practicing":"Poor match \xc2\xb7 Try again";
 }
-vector<Unit> readUnits() {
-    ifstream input(string(assets)+"family.txt");
+string languageDir(Language::Value lang) {
+    if(lang==Language::English) return assets;
+    return lang==Language::Russian?"english/models/ru/":"english/models/zh/";
+}
+vector<Unit> readUnits(Language::Value lang) {
+    string path=languageDir(lang)+"family.txt";
+    ifstream input(path.c_str());
     vector<Unit> units;
     for(string s;getline(input,s);) {
         if(!s.empty() && s[s.size()-1]=='\r') s.resize(s.size()-1);
@@ -174,7 +210,7 @@ vector<Unit> readUnits() {
             units.back().lines.push_back(line);
         }
     }
-    if(units.empty()) throw runtime_error("Missing app/src/main/assets/family.txt");
+    if(units.empty()) throw runtime_error("Missing "+path);
     for(size_t i=0;i<units.size();++i) {
         const Unit& u=units[i];
         for(int role=0;role<3;++role)

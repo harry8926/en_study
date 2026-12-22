@@ -18,6 +18,9 @@ copy /Y "%assets%\family.txt" "%data%\"
 if errorlevel 1 exit /b 1
 copy /Y "%assets%\whisper\tiny.en-*" "%data%\whisper\"
 if errorlevel 1 exit /b 1
+for %%L in (ru zh) do (
+  xcopy "models\%%L" "%out%\english\models\%%L" /I /E /Y /Q || exit /b 1
+)
 xcopy "%assets%\study" "%data%\study" /I /E /Y /Q
 if errorlevel 1 exit /b 1
 xcopy "%assets%\voice" "%data%\voice" /I /E /Y /Q

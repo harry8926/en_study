@@ -35,6 +35,7 @@ void layout() {
     place(Timer,x+28,186,194,170); place(Seconds,x+264,198,92,20);
     place(HideBots,x+28,246,260,26); place(HideMine,x+312,246,210,26);
     for(int i=0;i<3;i++) place(VoiceA+i,x+38+i*155,416,97,20);
+    place(LanguageBox,x+350,487,w-378,172);
     place(Speed,x+38,498,97,20); place(Volume,x+193,498,97,20);
     place(Devices,x,bottom,181,48); place(Done,x+193,bottom,w-193,48);
     InvalidateRect(window,nullptr,TRUE);
@@ -66,8 +67,9 @@ void updatePage(bool idle) {
     int navigation[]={Study,Talk,Options,LineBox};
     for(size_t q=0;q<_countof(navigation);++q) {int id=navigation[q]; InvalidateRect(get(id),nullptr,FALSE); }
     show(UnitBox,false);
-    int settingsControls[]={Done,Devices,ThemeBox,Timer,Seconds,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume};
+    int settingsControls[]={Done,Devices,ThemeBox,LanguageBox,Timer,Seconds,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume};
     for(size_t q=0;q<_countof(settingsControls);++q) {int id=settingsControls[q]; show(id,editing); }
+    for(int i=0;i<3;i++) enable(VoiceA+i,english());
     enable(Seconds,selected(Timer)==1);
     int studyControls[]={LineBox,Prev,Next,Example,Replay,OpenWave};
     for(size_t q=0;q<_countof(studyControls);++q) {int id=studyControls[q]; show(id,!editing&&study); }
@@ -78,9 +80,9 @@ void updatePage(bool idle) {
     show(Role,false);
     int setupControls[]={Anna,Ben,Clara,Evaluation};
     for(size_t q=0;q<_countof(setupControls);++q) {int id=setupControls[q];
-        show(id,!editing&&preparing()); InvalidateRect(get(id),nullptr,FALSE);
+        show(id,!editing&&preparing()&&(id!=Evaluation||english())); InvalidateRect(get(id),nullptr,FALSE);
     }
-    show(Results,!editing&&(study?!last.words.empty():!preparing()));
+    show(Results,!editing&&(study?!take.empty():!preparing()));
     show(MainAction,!editing);
     place(MainAction,left,height-72,running?span()-293:span(),48);
 
@@ -325,10 +327,11 @@ void paintSettings(HDC dc) {
     label(dc,x+254,154,235,26,L"Fixed time (1\u20133600 s)",bold,muted);
     box(dc,x,319,w,232,18,surface);
     label(dc,x+28,337,w-56,32,L"Piper voices",large,ink);
-    label(dc,x+205,340,w-240,30,L"Speaker IDs from 0 to 903",normal,muted);
+    label(dc,x+205,340,w-240,30,english()?L"Speaker IDs from 0 to 903":L"One voice for all three roles",normal,muted);
     for(int i=0;i<3;i++) label(dc,x+28+i*155,378,145,24,wide(names[i]),bold,muted);
     label(dc,x+28,460,155,25,L"Speed (50\u2013150%)",bold,muted);
     label(dc,x+183,460,176,25,L"Volume (0\u2013100%)",bold,muted);
+    label(dc,x+350,460,w-378,25,L"Practice language",bold,muted);
     field(dc,Seconds,x+254,190,112,36);
     for(int i=0;i<3;i++) field(dc,VoiceA+i,x+28+i*155,408,117,36);
     field(dc,Speed,x+28,490,117,36); field(dc,Volume,x+183,490,117,36);
@@ -353,7 +356,7 @@ void paintLesson(HDC dc) {
     else if(!running) prompt=wide(unit().summary);
     if(study && !finished) {
         label(dc,x+26,144,w-182,52,prompt,w>=749?large:bold,white,true);
-        label(dc,x+26,196,w-182,41,wide(speech->pronunciation(line().text)),normal,white,true);
+        label(dc,x+26,196,w-182,41,english()?wide(speech->pronunciation(line().text)):language()==Language::Russian?L"Russian  /  Irina":L"Mandarin Chinese  /  Huayan",normal,white,true);
     } else if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,large,white,true);
     int count=job!=Task::None && control.audioActive() ? (prompt.empty()?36:19) : 0;
     for(int i=0;i<count;i++) {
@@ -368,10 +371,10 @@ void paintLesson(HDC dc) {
         box(dc,x,top,w,height-top-128,18,GetFocus()==get(Results)?accent:outline);
         box(dc,x+2,top+2,w-4,height-top-132,16,surface);
     } else box(dc,x,top,w,height-top-128,18,surface);
-    if(study&&last.words.empty()) {
+    if(study&&take.empty()) {
         label(dc,x+25,top+13,w-45,35,L"Practice this line",brand,ink);
         const wchar_t* steps[]={L"Listen",L"Speak",L"Review"};
-        const wchar_t* hints[]={L"Hear the example and follow the rhythm.",L"Read aloud, then submit your recording.",L"Check scores and replay difficult words."};
+        const wchar_t* hints[]={L"Hear the example and follow the rhythm.",L"Read aloud, then submit your recording.",english()?L"Check scores and replay difficult words.":L"Compare the transcript and replay your voice."};
         int gap=min(62,(height-top-185)/3);
         for(int i=0;i<3;i++) {
             int y=top+52+i*gap;
@@ -384,6 +387,7 @@ void paintLesson(HDC dc) {
         label(dc,x+26,top+15,w-56,35,L"Set up your conversation",brand,ink);
         label(dc,x+26,top+65,190,25,L"Your role",bold,muted);
         label(dc,x+334,top+65,235,25,L"Evaluation",bold,muted);
+        if(!english()) label(dc,x+334,top+94,w-354,40,language()==Language::Russian?L"Word match":L"Character match",bold,accent);
         label(dc,x+26,top+149,w-54,60,L"The microphone opens on your turns. Wait for Listening, then speak. Submit your reply or wait for the timer.",normal,muted,true);
         if(height>702 && mode()==Mode::Advanced)
             label(dc,x+26,top+213,w-54,48,L"Advanced scoring analyzes up to 15 seconds per line.",normal,accent,true);

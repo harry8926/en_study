@@ -20,6 +20,18 @@ static Logits fixture(string name) {
 }
 int main(int argc,char**) {
     auto units=readUnits();
+    assert(wordMatch("Жёлтый шлем!", "желтый шлем")==100);
+    assert(wordMatch("你好，世界！", "你 好世界")==100);
+    assert(wordMatch("紅色自行車", "红色自行车")==100);
+    assert(wordMatch("你好", "你们")==50);
+    for(int k=1;k<=2;++k) {
+        auto units=readUnits(Language::Value(k));
+        assert(units.size()==5);
+        for(auto& unit:units) {
+            assert(unit.lines.size()==12);
+            for(auto& line:unit.lines) assert(wordMatch(line.text,line.text)==100);
+        }
+    }
     Lexicon dict;
     assert(dict.pronunciation("Look!") == "/l\xca\x8ak/");
     assert(units.size()==5);
@@ -47,9 +59,19 @@ int main(int argc,char**) {
     try { dict.evaluate("Was she scared?",fixture("bright")); }
     catch(const runtime_error&) { rejected=true; }
     assert(rejected);
-    cout<<"60 scripts and Android GOP fixtures passed"<<endl;
+    cout<<"180 scripts and English GOP fixtures passed"<<endl;
     if(argc>1) {
         Speech speech;
+        for(int k=1;k<=2;++k) {
+            auto lang=Language::Value(k);
+            for(auto& unit:readUnits(lang)) {
+                auto text=unit.lines.front().text;
+                auto clip=speech.speak(text,66,1.f,lang);
+                auto result=speech.evaluate(text,clip,Mode::Words,true,lang);
+                cout<<text<<" -> "<<result.heard<<" ("<<result.match<<"%)"<<endl;
+                assert(!result.heard.empty() && result.words.empty());
+            }
+        }
         auto recorded=speech.evaluate(text,loadWave("english/tests/bride.wav"),Mode::Advanced,true);
         const auto& finalT=recorded.words[3].phones.back();
         cout<<"WAV: "<<recorded.score<<", /t/ "<<finalT.score()<<", alternate /"<<finalT.rival<<"/"<<endl;

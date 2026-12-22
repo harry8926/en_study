@@ -116,6 +116,7 @@ public:
 
 struct Speech::Impl {
     Impl():tts(NULL,SherpaOnnxDestroyOfflineTts),rec(NULL,SherpaOnnxDestroyOfflineRecognizer) {}
+    Language::Value voiceLanguage, recognitionLanguage;
     Lexicon lexicon;
     unique_ptr<Hubert> model;
     unique_ptr<const SherpaOnnxOfflineTts,decltype(&SherpaOnnxDestroyOfflineTts)> tts;
@@ -156,36 +157,57 @@ Audio loadWave(const WavePath& path) {
     return resample(wave->samples,wave->num_samples,wave->sample_rate);
 }
 
-Audio Speech::speak(const string& text,int speaker,float speed) {
+Audio Speech::speak(const string& text,int speaker,float speed,Language::Value lang) {
+    if(impl->tts && impl->voiceLanguage!=lang) impl->tts.reset();
     if(!impl->tts) {
         SherpaOnnxOfflineTtsConfig cfg = {};
         cfg.model.num_threads=2;
         auto& v=cfg.model.vits;
-        Model piper("app/src/main/assets/voice/en_US-libritts-high.onnx",1);
+        const string folder=languageDir(lang);
+        const string model=folder+(lang==Language::English?"voice/en_US-libritts-high.onnx":
+            lang==Language::Russian?"ru_RU-irina-medium.onnx":"zh_CN-huayan-medium.onnx");
+        const string tokens=folder+(lang==Language::English?"voice/tokens.txt":"tokens.txt");
+        Model piper(model.c_str(),1);
         v.model=piper.file();
-        v.tokens="app/src/main/assets/voice/tokens.txt";
+        v.tokens=tokens.c_str();
         v.data_dir="app/src/main/assets/voice/espeak-ng-data";
+        impl->voiceLanguage=lang;
         impl->tts=own(SherpaOnnxCreateOfflineTts(&cfg),SherpaOnnxDestroyOfflineTts);
     }
-    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),speaker,speed),
+    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),lang==Language::English?speaker:0,speed),
                SherpaOnnxDestroyOfflineTtsGeneratedAudio);
     if(p->n<1 || p->sample_rate<=0) throw runtime_error("No audio from Piper.");
     return resample(p->samples,p->n,p->sample_rate);
 }
 
-string Speech::transcribe(const Audio& audio) {
+string Speech::transcribe(const Audio& audio,Language::Value lang) {
+    if(impl->rec && impl->recognitionLanguage!=lang) impl->rec.reset();
     if(!impl->rec) {
         SherpaOnnxOfflineRecognizerConfig cfg = {};
         auto& m=cfg.model_config;
-        Model encoder("app/src/main/assets/whisper/tiny.en-encoder.int8.onnx",2);
-        m.whisper.encoder=encoder.file();
-        Model decoder("app/src/main/assets/whisper/tiny.en-decoder.int8.onnx",3);
-        m.whisper.decoder=decoder.file();
-        m.whisper.task="transcribe";
-        m.whisper.language="en";
-        m.tokens="app/src/main/assets/whisper/tiny.en-tokens.txt";
+        impl->recognitionLanguage=lang;
         m.num_threads=2;
-        impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
+        if(lang==Language::English) {
+            Model encoder("app/src/main/assets/whisper/tiny.en-encoder.int8.onnx",2);
+            Model decoder("app/src/main/assets/whisper/tiny.en-decoder.int8.onnx",3);
+            m.whisper.encoder=encoder.file();
+            m.whisper.decoder=decoder.file();
+            m.whisper.task="transcribe";
+            m.whisper.language="en";
+            m.tokens="app/src/main/assets/whisper/tiny.en-tokens.txt";
+            impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
+        } else {
+            if(lang==Language::Russian) {
+                m.transducer.encoder="english/models/ru/asr/encoder.int8.onnx";
+                m.transducer.decoder="english/models/ru/asr/decoder.onnx";
+                m.transducer.joiner="english/models/ru/asr/joiner.int8.onnx";
+                m.tokens="english/models/ru/asr/tokens.txt";
+            } else {
+                m.zipformer_ctc.model="english/models/zh/asr/model.int8.onnx";
+                m.tokens="english/models/zh/asr/tokens.txt";
+            }
+            impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
+        }
     }
     string heard;
     for(size_t i=0;i<audio.size();i+=384000) {
@@ -200,9 +222,14 @@ string Speech::transcribe(const Audio& audio) {
     return heard;
 }
 
-Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study) {
+Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study,Language::Value lang) {
     Report r;
     if(audio.size()<3200) throw runtime_error("No speech detected. Try again.");
+    if(lang!=Language::English) {
+        r.heard=transcribe(audio,lang);
+        r.score=r.match=wordMatch(target,r.heard);
+        return r;
+    }
     if(study || mode==Mode::Advanced) {
         if(!impl->model) {
             unique_ptr<Hubert> m(new Hubert);

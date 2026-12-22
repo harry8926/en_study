@@ -76,7 +76,7 @@ namespace {
 enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
-    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
+    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
     TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
@@ -135,7 +135,9 @@ struct App : Palette {
     }
     const Unit& unit() const {return units.at(selected(UnitBox));}
     const Line& line() const {return unit().lines.at(turn);}
-    Mode::Value mode() const {return study?Mode::Advanced:Mode::Value(selected(Evaluation));}
+    Language::Value language() const {return Language::Value(max(0,selected(LanguageBox)));}
+    bool english() const {return language()==Language::English;}
+    Mode::Value mode() const {return !english()?Mode::Words:study?Mode::Advanced:Mode::Value(selected(Evaluation));}
     bool mine() const {return study || line().role==selected(Role);}
     bool hidden() const {return !study && checked(mine()?HideMine:HideBots);}
     int pref(const wstring& key,int fallback) const {
@@ -145,7 +147,7 @@ struct App : Palette {
         WritePrivateProfileStringW(L"Practice",key.c_str(),num(value).c_str(),ini.c_str());
     }
     wstring bestKey() const {
-        return L"Best."+num(selected(UnitBox))+L"."+num(selected(Role))+L"."+num(selected(Evaluation));
+        return L"Best."+num(selected(UnitBox))+L"."+num(selected(Role))+L"."+num(english()?selected(Evaluation):0)+(english()?wstring():L".Lang"+num(language()));
     }
     void settings(bool write) {
         serverSetting(write);
@@ -184,6 +186,22 @@ struct App : Palette {
     }
     void item(int id,const wstring& text) {
         SendMessageW(get(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(text.c_str()));
+    }
+    void changeLanguage(int index) {
+        try {
+            vector<Unit> next=readUnits(Language::Value(index));
+            if(next.size()!=units.size()) throw runtime_error("Incomplete language pack.");
+            units.swap(next);
+            for(size_t i=0;i<units.size();++i)
+                caption(FirstUnit+int(i),wide(units[i].title).c_str());
+            save(L"Language",index);
+        } catch(const exception& e) {
+            index=bounded(pref(L"Language",0),0,2);
+            if(!editing) {index=0;save(L"Language",0);}
+            MessageBoxW(window,wide(e.what()).c_str(),L"Language pack",MB_ICONWARNING);
+        }
+        SendMessageW(get(LanguageBox),CB_SETCURSEL,index,0);
+        populateLines();
     }
     void populateLines() {
         SendMessageW(get(LineBox),CB_RESETCONTENT,0,0);
@@ -262,7 +280,7 @@ struct App : Palette {
         button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,LanguageBox,RoomList};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -274,6 +292,8 @@ struct App : Palette {
         SendMessageW(get(LineBox),CB_SETDROPPEDWIDTH,px(510),0);
         SendMessageW(get(WordBox),CB_SETDROPPEDWIDTH,px(210),0);
         for(size_t k=0;k<_countof(themes);++k) item(ThemeBox,themes[k].name);
+        item(LanguageBox,L"English"); item(LanguageBox,L"Russian"); item(LanguageBox,L"Mandarin Chinese");
+        SendMessageW(get(LanguageBox),CB_SETCURSEL,0,0);
         int numericInputs[]={Seconds,VoiceA,VoiceB,VoiceC,Speed,Volume};
         for(size_t q=0;q<_countof(numericInputs);++q) {int id=numericInputs[q];
             add(id,L"EDIT",L"",ES_NUMBER|ES_CENTER|ES_AUTOHSCROLL);
@@ -302,6 +322,8 @@ struct App : Palette {
         const wchar_t* timers[]={L"Auto",L"Fixed",L"No limit"};
         for(size_t q=0;q<_countof(timers);++q) {const wchar_t* s=timers[q]; item(Timer,s); }
         settings(false);
+        int savedLanguage=bounded(pref(L"Language",0),0,2);
+        if(savedLanguage) changeLanguage(savedLanguage);
         applyTheme();
         populateLines();
         reset();
@@ -393,6 +415,12 @@ struct App : Palette {
     void studyResult(Outcome& out) {
         take=std::move(out.audio); last=std::move(out.report);
         clearText(); SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
+        if(!english()) {
+            append((language()==Language::Russian?L"Word match     ":L"Character match     ")+num(rounded(last.match))+L"%",accent,15,true);
+            append(last.heard.empty()?L"No speech recognized":L"Heard: "+wide(last.heard),ink,13);
+            status=L"Transcript comparison only. Replay your recording to check pronunciation.";
+            return;
+        }
         append(L"Pronunciation     "+num(int(last.score))+L" / 100",accent,15,true);
         append(L"Select a word above to replay your attempt. Scores below 60 are cues for review.",muted,10);
         int i=0;
@@ -435,13 +463,14 @@ struct App : Palette {
         auto target=line().text;
         int role=line().role;
         bool single=study;
+        Language::Value lang=language();
         Mode::Value evaluation=mode();
         int speaker=number(VoiceA+role,0,903);
         float speed=number(Speed,50,150)/100.f;
         int volume=task==Task::Playback?100:number(Volume,0,100);
         int limit=study?15:selected(Timer)==0?autoSeconds(target):selected(Timer)==1?number(Seconds,1,3600):0;
         status=task==Task::Record?L"Opening microphone\u2026":L"Preparing audio\u2026";
-        work.start([this,task,target,clip,single,evaluation,speaker,speed,volume,limit]() mutable -> Outcome {
+        work.start([this,task,target,clip,single,lang,evaluation,speaker,speed,volume,limit]() mutable -> Outcome {
             Outcome out;
             if(task==Task::Record) {
                 if(!clip.empty()) {
@@ -449,9 +478,9 @@ struct App : Palette {
                     out.audio=std::move(clip);
                 } else out.audio=Microphone().capture(control,limit,single||evaluation==Mode::Advanced);
                 if(!control.cancel && (!out.audio.empty()||single))
-                    out.report=speech->evaluate(target,out.audio,evaluation,single);
+                    out.report=speech->evaluate(target,out.audio,evaluation,single,lang);
             } else {
-                if(task!=Task::Playback) clip=speech->speak(target,speaker,speed);
+                if(task!=Task::Playback) clip=speech->speak(target,speaker,speed,lang);
                 if(!control.cancel) play(clip,volume,control);
             }
             return out;
@@ -473,7 +502,7 @@ struct App : Palette {
             scores.push_back(skipped?0:report.score);
             if(!skipped) {
                 append(report.heard.empty()?L"No words recognized":L"Heard   \u00b7   "+wide(report.heard),ink,11,false,true);
-                wstring stats=num(int(rounded(report.match)))+L"% word match";
+                wstring stats=num(int(rounded(report.match)))+(language()==Language::Mandarin?L"% character match":L"% word match");
                 if(mode()==Mode::Advanced) stats=L"GOP   "+num(int(report.score))+L" / 100     \u00b7     "+stats;
                 if(mode()==Mode::Basic) stats=num(report.similarity)+L"% sound similarity     \u00b7     "+stats;
                 append(stats,accent,10,true,true);
@@ -610,9 +639,10 @@ struct App : Palette {
             }
         }
         if(onLicense||!entitlement.allowed()) return;
-        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==LineBox))
+        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==LanguageBox||id==LineBox))
             InvalidateRect(get(id),nullptr,FALSE);
         if(event==CBN_SELCHANGE && job==Task::None && !running) {
+            if(id==LanguageBox) {changeLanguage(selected(LanguageBox));reset();return;}
             if(id==ThemeBox) {applyTheme();save(L"Theme",selected(ThemeBox));return;}
             if(id==WordBox) return;
             if(editing) {sync();return;}

@@ -9,6 +9,8 @@
 namespace practice {
 static const char assets[] = "app/src/main/assets/";
 static const char* const names[] = {"Anna","Ben","Clara"};
+struct Language { enum Value { English, Russian, Mandarin }; };
+std::string languageDir(Language::Value lang);
 struct Mode { enum Value { Words, Basic, Advanced }; };
 struct Line { int role; std::string text; };
 struct Unit { std::string title, summary; std::vector<Line> lines; };
@@ -32,7 +34,7 @@ struct Report {
     int similarity;
     std::vector<Word> words;
 };
-std::vector<Unit> readUnits();
+std::vector<Unit> readUnits(Language::Value lang=Language::English);
 #ifdef _WIN32
 typedef std::wstring WavePath;
 #else
@@ -62,8 +64,8 @@ public:
     Speech();
     ~Speech();
     std::string pronunciation(const std::string& script) const;
-    Audio speak(const std::string& text,int speaker=0,float speed=1.f);
-    std::string transcribe(const Audio& audio);
-    Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study);
+    Audio speak(const std::string& text,int speaker=0,float speed=1.f,Language::Value lang=Language::English);
+    std::string transcribe(const Audio& audio,Language::Value lang=Language::English);
+    Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study,Language::Value lang=Language::English);
 };
 }
