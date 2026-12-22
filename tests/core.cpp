@@ -39,6 +39,36 @@ int main(int argc,char**) {
     assert(localGuide(Language::Mandarin,"银行音乐",false)=="yín háng yīn yuè");
     assert(localGuide(Language::Mandarin,"你好",false,"test")=="test");
     assert(localGuide(Language::Russian,"Молоко",false).find("Молоко́")==0);
+    assert(parseUnitLine("Hello|Anna|66|greeting.mp3").reference=="greeting.mp3");
+    assert(parseUnitLine("Hello|||greeting.mp3").voice==-1);
+    for(const char* bad:{"Hi|||../bad.mp3","Hi|||voice.wav","Hi|||a/b.mp3","Hi|||x.mp3|b.mp3"}) {
+        try {parseUnitLine(bad);assert(false);} catch(const runtime_error&) {}
+    }
+    const string mp3="english/tests/bride.mp3";
+    const Audio decoded=recordedExample(mp3,Reference::Auto);
+    assert(decoded.size()>16000 && basicSimilarity(decoded,decoded)==100);
+    assert(recordedExample(mp3,Reference::Piper).empty());
+    assert(recordedExample(mp3+".missing",Reference::Auto).empty());
+    assert(Reference::saved(2)==Reference::Auto && Reference::saved(1)==Reference::Piper);
+    assert(recordedExample(mp3+".missing",2).empty());
+    for(const char* bad:{"english/README.md"}) {
+        try {recordedExample(bad,Reference::Auto);assert(false);} catch(const runtime_error&) {}
+    }
+    for(int k=0;k<3;++k) {
+        const auto lang=Language::Value(k);
+        const char* dir=k==0?"en":k==1?"ru":"zh";
+        auto lesson=readUnits(lang,"dummy");
+        assert(lesson[0].lines[0].reference==string("dummy/")+dir+"/1/001.mp3");
+        auto line=lesson[0].lines[0];
+        if(argc>1) {
+            Speech fallback;
+            assert(!fallback.example(line,0,1,lang,Reference::saved(2)).empty());
+        }
+        line.reference=mp3;
+        Speech engine;
+        assert(engine.example(line,0,1,lang,Reference::Auto)==decoded);
+    }
+    cout<<"MP3 reference lookup, playback and matching passed"<<endl;
     Line plain=parseUnitLine("Look at that bright red bicycle!");
     assert(plain.speakerRole(2)==2 && plain.speakerVoice(Language::English,66)==66);
     Line legacy=parseUnitLine("B Your aunt learned to ride on that bike.");
@@ -66,6 +96,14 @@ int main(int argc,char**) {
         auto customUnits=readUnits(Language::English,root);
         assert(customUnits.size()==units.size() && customUnits[0].lines.size()==6);
         assert(customUnits[1].lines.size()==units[1].lines.size());
+        const auto& plain=customUnits[2].lines;
+        assert(plain.size()==5 && customUnits[2].title==units[2].title);
+        for(int i=0;i<4;i++) {
+            assert(plain[i].text=="Good morning!" && plain[i].role==(i<3?0:-1));
+            assert(plain[i].voice==(i<2?66:-1));
+            assert(plain[i].reference==string(root)+"/en/3/00"+char('1'+i)+".mp3");
+        }
+        assert(plain[4].text=="A good day.");
         const auto& lines=customUnits[0].lines;
         assert(lines[0].role==0 && lines[1].role==1 && lines[2].role==2);
         assert(lines[2].speakerVoice(Language::English,4)==66 && lines[2].speakerVoice(Language::English,4,true)==4);
@@ -159,12 +197,16 @@ int main(int argc,char**) {
             for(auto& unit:readUnits(lang)) {
                 auto text=unit.lines.front().text;
                 auto clip=speech.speak(text,66,1.f,lang);
+                auto direct=speech.evaluate(text,clip,Mode::Words,true,lang,&clip);
+                assert(direct.similarity==100 && direct.source=="MP3" && direct.score==direct.match);
                 auto result=speech.evaluate(text,clip,Mode::Words,true,lang);
                 cout<<text<<" -> "<<result.heard<<" ("<<result.match<<"%)"<<endl;
-                assert(!result.heard.empty() && result.words.empty() && result.similarity>0);
+                assert(!result.heard.empty() && result.words.empty() && result.similarity>0 && result.source=="Piper");
             }
         }
-        auto recorded=speech.evaluate(text,loadWave("english/tests/bride.wav"),Mode::Advanced,true);
+        auto recorded=speech.evaluate(text,loadWave("english/tests/bride.wav"),Mode::Advanced,true,Language::English,&decoded);
+        cout<<"WAV vs MP3 similarity "<<recorded.similarity<<endl;
+        assert(recorded.similarity>60 && recorded.source=="MP3" && recorded.score==recorded.pronunciation);
         const auto& finalT=recorded.words[3].phones.back();
         cout<<"WAV: "<<recorded.score<<", /t/ "<<finalT.score()<<", alternate /"<<finalT.rival<<"/"<<endl;
         assert(finalT.score()<20 && finalT.rival=="d");
@@ -172,6 +214,7 @@ int main(int argc,char**) {
         Audio reading; vector<Line> script=units[0].lines;
         for(auto& l:script) { auto part=speech.speak(l.text,4,.96f); reading.insert(reading.end(),part.begin(),part.end()); reading.insert(reading.end(),3200,0.f); }
         auto whole=speech.passage(script,reading,Language::English);
+        assert(whole.source=="Piper" && whole.similarity>=0);
         cout<<"Full reading: "<<reading.size()/16000.<<" seconds, "<<whole.score<<" / 100"<<endl;
         assert(reading.size()>240000 && !whole.heard.empty() && whole.lineScores.size()==12 && whole.score>50);
         assert(basicSimilarity(voice,voice)==100);
@@ -179,6 +222,7 @@ int main(int argc,char**) {
         cout<<"Piper -> HuBERT: "<<result.score<<" / 100, Whisper: "<<result.heard<<endl;
         assert(result.score>50 && !result.heard.empty());
         auto r=speech.evaluate(text,voice,Mode::Advanced,true);
+        assert(r.source=="Piper" && r.similarity>=0);
         assert(r.score==result.score && !r.heard.empty() && r.match==wordMatch(text,r.heard));
         auto basic=speech.evaluate(text,voice,Mode::Basic,false);
         cout<<"Basic similarity "<<basic.similarity<<" / 100, word match "<<basic.match<<endl;

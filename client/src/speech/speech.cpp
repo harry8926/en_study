@@ -12,6 +12,7 @@
 #endif
 #endif
 #include "lesson.h"
+#include "../../include/reference_mp3.h"
 #include "model.h"
 #include "../../include/v100_sal.h"
 #include "../../include/onnxruntime_c_api.h"
@@ -222,20 +223,57 @@ string Speech::transcribe(const Audio& audio,Language::Value lang) {
     return heard;
 }
 
-Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Value lang) {
+Audio recordedExample(const string& path,int policy) {
+    if(policy==Reference::Piper || path.empty()) return Audio();
+#ifdef _WIN32
+    int len=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,path.c_str(),-1,NULL,0);
+    if(!len) throw runtime_error("Invalid MP3 path.");
+    vector<wchar_t> filename(len);
+    MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,path.c_str(),-1,&filename[0],len);
+    FILE* file=_wfopen(&filename[0],L"rb");
+#else
+    FILE* file=fopen(path.c_str(),"rb");
+#endif
+    if(!file) return Audio();
+    unique_ptr<FILE,int(*)(FILE*)> stream(file,fclose);
+    fseek(file,0,SEEK_END);
+    long size=ftell(file);
+    if(size<=0 || size>MP3_MAX_BYTES) throw runtime_error("Reference must be 1 byte to 4 MiB: "+path);
+    vector<unsigned char> data(static_cast<size_t>(size));
+    rewind(file);
+    if(fread(&data[0],1,data.size(),file)!=data.size()) throw runtime_error("Cannot read "+path);
+    Audio audio(MP3_MAX_SAMPLES);
+    int n=decode_reference(&data[0],int(size),&audio[0]);
+    if(!n) throw runtime_error("Invalid, silent or too long MP3 (0.2-30 s): "+path);
+    audio.resize(n);
+    return audio;
+}
+
+Audio Speech::example(const Line& line,int speaker,float speed,Language::Value lang,int policy) {
+    Audio audio=recordedExample(line.reference,policy);
+    if(audio.empty()) return speak(line.text,speaker,speed,lang);
+    return audio;
+}
+
+Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Value lang,int policy,float speed) {
     if(lines.empty() || audio.size()<4800) throw runtime_error("Read the entire unit and submit again.");
     string script;
     for(size_t i=0;i<lines.size();++i) script+=(i?" ":"")+lines[i].text;
     Report result;
+    Audio reference;
+    size_t files=0;
+    for(size_t i=0;i<lines.size();++i) {
+        Audio part=recordedExample(lines[i].reference,policy);
+        if(part.empty()) part=speak(lines[i].text,max(0,lines[i].voice),speed,lang);
+        else ++files;
+        reference.insert(reference.end(),part.begin(),part.end());
+    }
+    const string source=!files?"Piper":files==lines.size()?"MP3":"MP3 + Piper";
     if(lang!=Language::English) {
         result.compare(script,transcribe(audio,lang));
         result.score=result.match;
-        Audio reference;
-        for(size_t i=0;i<lines.size();++i) {
-            Audio part=speak(lines[i].text,0,1.f,lang);
-            reference.insert(reference.end(),part.begin(),part.end());
-        }
         result.similarity=basicSimilarity(audio,reference);
+        result.source=source;
         return result;
     }
     if(!impl->model) {
@@ -267,10 +305,12 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
     if(find(result.lineScores.begin(),result.lineScores.end(),-1)!=result.lineScores.end())
         result.heardPhones=Report::detectedPhones(frames);
     result.compare(script,transcribe(audio,lang));
+    result.similarity=basicSimilarity(audio,reference);
+    result.source=source;
     return result;
 }
 
-Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study,Language::Value lang) {
+Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study,Language::Value lang,const Audio* recorded,int speaker,float speed) {
     Report r;
     if(audio.size()<3200) throw runtime_error("No speech detected. Try again.");
     // Word and Basic retain their own score, with supplemental sound feedback
@@ -291,10 +331,16 @@ Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode
         }
     }
     r.compare(target,transcribe(audio,lang));
+    if(audio.size()<=180*16000) {
+        if(recorded && !recorded->empty()) {
+            r.similarity=basicSimilarity(audio,*recorded);
+            r.source="MP3";
+        } else {
+            r.similarity=basicSimilarity(audio,speak(target,speaker,speed,lang));
+            r.source="Piper";
+        }
+    }
     if(lang!=Language::English || (!study && mode!=Mode::Advanced)) {
-        // Acoustic comparison is supplemental in text mode. Keep its score independent.
-        if(audio.size()<=180*16000)
-            r.similarity=basicSimilarity(audio,speak(target,0,1.f,lang));
         r.score=lang==Language::English && mode==Mode::Basic && r.similarity>=0?
             .7*r.similarity+.3*r.match:r.match;
     }

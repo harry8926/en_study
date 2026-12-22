@@ -270,6 +270,26 @@ Both Windows build paths compile [EnglishPractice.rc](client/EnglishPractice.rc)
 
 ## Study
 
+### MP3 reference audio
+
+Choose English, Russian or Mandarin. Open **Study**, select one sentence in a unit and choose **Reference MP3…**. Attach a clean mono or stereo MP3 of that exact sentence (0.2–30 seconds, at most 4 MiB). For English single-line practice, choose a sentence you can say within the existing 15-second recording limit. Select **Hear example**, then **Record my voice** and submit. The app saves a private copy. Removing the copy leaves the original file alone.
+
+In **Settings → Reference audio**, **Automatic** (default) checks each sentence for an imported MP3, then a packaged MP3. If both are missing, Piper generates the reference for playback and sound comparison. A whole unit can mix MP3 recordings and Piper voices. Older **MP3 only** preferences now use Automatic. Choose **Piper only** to ignore all recordings. A damaged recording should be replaced. MP3s play at their original speed and pitch with the configured playback volume. **My sentence** continues to use Piper.
+
+**All sentences** plays the references in order. **Conversation** uses the same recordings for the bots and compares your replies with the corresponding files. MP3 similarity compares sound using MFCC features and dynamic time warping. It can change with the speaker, microphone, background noise and recording quality. It is separate from the English GOP score and the Russian word or Mandarin character score. English Basic Conversation uses 70% similarity and 30% word match. Classroom test grading stays unchanged.
+
+For shared lesson packs, put files under `stt-dev/english/materials/`. Use the one-based unit number, then a three-digit sentence number. The same file is used across grades. Recheck recordings after reordering the script.
+
+```text
+materials/en/1/001.mp3
+materials/ru/1/001.mp3
+materials/zh/1/001.mp3
+```
+
+On Windows, the app reads the materials folder at runtime. Personal imports are stored in `%LOCALAPPDATA%\VoiceNotes` by language, unit and sentence. Use **Reference MP3…** again to replace or remove the imported copy. **Open WAV** still loads the student's recording. If **Show details** displays word playback controls, hide those details first.
+
+A lesson override in `materials/en/1.txt` can optionally give a fourth field, for example `Good morning!|Anna|66|greeting.mp3`. Place the file in `materials/en/1/greeting.mp3`. Use a filename without directory separators. Android packages the same TXT and MP3 files at build time. The shared [minimp3](https://github.com/lieff/minimp3) decoder is bundled under `client/include`.
+
 ### Speaker portraits
 
 Anna, Ben and Clara each have an offline portrait. Study shows the portrait for each line and the active example during Play all. Conversation shows the current bot beside the turn heading even when scripts are hidden. For English, **Settings → Piper voices** lists all 904 numeric IDs beside their illustrated avatars. ID 66 is LibriTTS reader p5717. Choose an entry and save. The English portrait follows the effective speaker ID, including line overrides and the **Use my voices** switch. The role name stays the same. Russian and Mandarin retain the three role portraits.
@@ -354,9 +374,22 @@ The client shows separate **Text** and **Pronunciation** scores for English Adva
 
 ### Writing a unit with optional speakers
 
-For the Windows client, copy [the example unit](materials/en/1.example.txt) to `english/materials/en/1.txt` and restart the app. This replaces only the first English unit. Use slots `1.txt` through `5.txt` under `en`, `ru` or `zh`. Rename the file to restore the bundled unit. The Android assets stay unchanged.
+For the Windows client, copy [the example unit](materials/en/1.example.txt) to `english/materials/en/1.txt` and restart the app. This replaces only the first English unit. Use slots `1.txt` through `5.txt` under `en`, `ru` or `zh`. Rename the file to restore the bundled unit. Rebuild Android to include the same lesson.
 
-Save the file as UTF-8. Start with one title and summary, then write one sentence per line.
+Write one sentence per line in UTF-8. You can mix these formats in the same file.
+
+```text
+Good morning!|Anna|66|001.mp3
+Good morning!|Anna|66
+Good morning!|Anna
+Good morning!
+```
+
+The optional first line `@Title|Description` replaces the original title and summary. Without it, the unit keeps its title and sentences starting with “A ” are literal. A file can contain a single sentence. Blank lines and lines starting with `#` are ignored.
+
+Use Anna, Ben or Clara (A/B/C). English Piper IDs range from 0 to 903. An omitted ID uses the role’s voice. Russian and Mandarin use their language voice. In Automatic mode an omitted filename uses the sentence number, such as `002.mp3` for line two. A missing recording falls back to Piper. An invalid sentence, role, ID or filename produces an error with the file and line number.
+
+Example with a title and legacy fields
 
 ```text
 @The red bicycle|A family photo
@@ -369,7 +402,7 @@ Did she ride all the way home?|66
 - **Anna, Ben, Clara** or **A, B, C** select the conversation role and its configured voice.
 - For a sentence without a speaker, choose **Settings → Piper voices → Default speaker** and save. Anna is the initial default. A numeric English Piper ID (0–903) alone keeps the default role for Conversation.
 - Use `Sentence|Clara|66` to specify both a role and a suggested voice. Clara remains selectable in Conversation regardless of the voice ID.
-- The original prefix format, such as `B Your aunt learned to ride on that bike.`, still works. For a literal sentence beginning with the article A, use a trailing separator as in `A photo brings back a story.|`.
+- In files with a title, the original prefix format, such as `B Your aunt learned to ride on that bike.`, still works. For a literal sentence beginning with the article A, use a trailing separator as in `A photo brings back a story.|`.
 - Conversation offers only roles present in the unit. Use Study to hear every line. Mandarin pinyin appears for sentences in `english/models/zh/pinyin.txt`.
 
 ### Selecting a Piper voice

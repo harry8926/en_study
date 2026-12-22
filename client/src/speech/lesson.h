@@ -21,9 +21,14 @@ struct Progression {
     }
 };
 struct Mode { enum Value { Words, Basic, Advanced }; };
+struct Reference {
+    enum Value { Auto, Piper };
+    // A previous release stored MP3-only as 2. Prefer MP3 with fallback for that value.
+    static Value saved(int value) {return value==Piper?Piper:Auto;}
+};
 struct Line {
     int role;
-    std::string text, pinyin;
+    std::string text, pinyin, reference;
     int voice;
     Line():role(-1),voice(-1) {}
     int speakerRole(int fallback) const {return role<0?fallback:role;}
@@ -74,6 +79,7 @@ struct Report {
     double match, score; // 0..100
     double pronunciation; // English GOP before applying the selected scoring mode, -1 if unavailable
     int similarity;
+    std::string source;
     static std::string detectedPhones(const Logits& frames);
     std::vector<Difference> differences;
     void compare(const std::string& target,const std::string& transcript);
@@ -86,6 +92,7 @@ typedef std::wstring WavePath;
 #else
 typedef std::string WavePath;
 #endif
+Audio recordedExample(const std::string& path,int policy);
 Audio loadWave(const WavePath& path,int maxSeconds=15);
 enum { GradeCount=6 };
 int gradeLength(const Unit& unit,int grade);
@@ -115,7 +122,8 @@ public:
     std::string pronunciation(const std::string& script,bool useEspeak=false) const;
     Audio speak(const std::string& text,int speaker=0,float speed=1.f,Language::Value lang=Language::English);
     std::string transcribe(const Audio& audio,Language::Value lang=Language::English);
-    Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang);
-    Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study,Language::Value lang=Language::English);
+    Audio example(const Line& line,int speaker,float speed,Language::Value lang,int policy);
+    Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang,int policy=Reference::Auto,float speed=1.f);
+    Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study,Language::Value lang=Language::English,const Audio* recorded=NULL,int speaker=0,float speed=1.f);
 };
 }

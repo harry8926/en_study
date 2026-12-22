@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iomanip>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -344,7 +345,18 @@ Line parseUnitLine(const string& row) {
         string id;
         if(voiceSep!=string::npos) {
             if(line.role<0 && !speaker.empty()) throw runtime_error("Expected Anna, Ben, Clara or A/B/C before the Piper ID.");
-            id=trimField(s.substr(voiceSep+1));
+            size_t audioSep=s.find('|',voiceSep+1);
+            id=trimField(s.substr(voiceSep+1,audioSep-voiceSep-1));
+            if(audioSep!=string::npos) {
+                string name=trimField(s.substr(audioSep+1));
+                if(!name.empty()) {
+                    if(name.size()<5 || name.size()>128 || name[0]=='.' ||
+                       name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=string::npos ||
+                       name.substr(name.size()-4)!=".mp3")
+                        throw runtime_error("Use an MP3 filename like 001.mp3 without a directory.");
+                    line.reference=name;
+                }
+            }
         } else if(line.role<0) id=speaker;
         if(!id.empty()) {
             if(id.size()>3 || id.find_first_not_of("0123456789")!=string::npos)
@@ -357,8 +369,9 @@ Line parseUnitLine(const string& row) {
     if(line.text.empty()) throw runtime_error("Missing sentence.");
     return line;
 }
-static vector<Unit> readUnitFile(istream& input,const string& path,Language::Value lang,map<string,string>& readings) {
+static vector<Unit> readUnitFile(istream& input,const string& path,Language::Value lang,map<string,string>& readings,const Unit* original=NULL) {
     vector<Unit> units;
+    bool plain=false;
     int rowNumber=0;
     for(string s;getline(input,s);) {
         ++rowNumber;
@@ -367,13 +380,25 @@ static vector<Unit> readUnitFile(istream& input,const string& path,Language::Val
         if(s.empty() || s[0]=='#') continue;
         if(s[0]=='@') {
             auto i=s.find('|');
-            if(i==string::npos) throw runtime_error("Invalid unit title.");
+            if(i==string::npos || trimField(s.substr(1,i-1)).empty() || trimField(s.substr(i+1)).empty()) {
+                ostringstream message;
+                message<<path<<" line "<<rowNumber<<": Expected @Title|Description.";
+                throw runtime_error(message.str());
+            }
             Unit u; u.title=s.substr(1,i-1); u.summary=s.substr(i+1);
             units.push_back(u);
         } else {
+            if(units.empty() && original) {
+                Unit u;
+                u.title=original->title;
+                u.summary=original->summary;
+                units.push_back(u);
+                plain=true;
+            }
             if(units.empty()) throw runtime_error("Expected @Title|Description before sentences.");
             Line line;
-            try {line=parseUnitLine(s);}
+            // Headerless overrides use literal text, including an initial "A ".
+            try {line=parseUnitLine(plain && s.find('|')==string::npos ? s+"|" : s);}
             catch(const runtime_error& error) {
                 ostringstream message;
                 message<<path<<" line "<<rowNumber<<": "<<error.what();
@@ -383,7 +408,7 @@ static vector<Unit> readUnitFile(istream& input,const string& path,Language::Val
             units.back().lines.push_back(line);
         }
     }
-    if(units.empty()) throw runtime_error("Missing "+path);
+    if(units.empty()) throw runtime_error("Missing or empty lesson: "+path);
     for(size_t i=0;i<units.size();++i) {
         if(units[i].lines.empty()) throw runtime_error("Empty unit: "+units[i].title);
     }
@@ -408,10 +433,19 @@ vector<Unit> readUnits(Language::Value lang,const string& materials) {
             ostringstream file;
             file<<materials<<"/"<<code<<"/"<<i+1<<".txt";
             ifstream custom(file.str().c_str());
-            if(!custom) continue;
-            vector<Unit> replacement=readUnitFile(custom,file.str(),lang,readings);
-            if(replacement.size()!=1) throw runtime_error("Expected one unit in "+file.str());
-            units[i]=replacement.front();
+            if(custom) {
+                vector<Unit> replacement=readUnitFile(custom,file.str(),lang,readings,&units[i]);
+                if(replacement.size()!=1) throw runtime_error("Expected one unit in "+file.str());
+                units[i]=replacement.front();
+            }
+            for(size_t j=0;j<units[i].lines.size();++j) {
+                Line& entry=units[i].lines[j];
+                ostringstream audio;
+                audio<<materials<<"/"<<code<<"/"<<i+1<<"/";
+                if(entry.reference.empty()) audio<<setfill('0')<<setw(3)<<j+1<<".mp3";
+                else audio<<entry.reference;
+                entry.reference=audio.str();
+            }
         }
     }
     return units;

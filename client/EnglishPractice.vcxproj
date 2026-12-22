@@ -58,6 +58,8 @@
     <ClInclude Include="include\picojson.h" />
     <ClInclude Include="src\speech\audio_win.h" />
     <ClInclude Include="src\licensing\issuer_public.h" />
+    <ClInclude Include="include\reference_mp3.h" />
+    <ClInclude Include="include\minimp3.h" />
     <ClInclude Include="src\speech\lesson.h" />
     <ClInclude Include="src\speech\english_phones.h" />
     <ClInclude Include="src\speech\model.h" />

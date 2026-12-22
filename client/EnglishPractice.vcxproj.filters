@@ -23,6 +23,8 @@
     <ClInclude Include="include\picojson.h"><Filter>Dependencies</Filter></ClInclude>
     <ClInclude Include="src\speech\audio_win.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\licensing\issuer_public.h"><Filter>Licensing</Filter></ClInclude>
+    <ClInclude Include="include\reference_mp3.h"><Filter>Speech and lessons</Filter></ClInclude>
+    <ClInclude Include="include\minimp3.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\speech\lesson.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\speech\english_phones.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\speech\model.h"><Filter>Speech and lessons</Filter></ClInclude>

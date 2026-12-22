@@ -77,7 +77,7 @@ enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
     MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,FirstGrade=300,FirstCard=400,FirstUnit=500
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,AudioSource,PickMP3,FirstGrade=300,FirstCard=400,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -413,14 +413,15 @@ struct App : Palette {
     }
     void settings(bool write) {
         serverSetting(write);
-        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource,StudyProgress,StudyDelay,StudyGoal};
+        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource,StudyProgress,StudyDelay,StudyGoal,AudioSource};
         for(size_t q=0;q<_countof(preferences);++q) {int id=preferences[q];
             wstring key=id==IpaSource?guideKey():L"Option."+num(id);
             if(id==HideBots || id==HideMine || id==HideStudy || id==UseMyVoices) {
                 if(write) save(key,checked(id));
                 else SendMessageW(get(id),BM_SETCHECK,pref(key,0)?BST_CHECKED:BST_UNCHECKED,0);
-            } else if((id>=StudyProgress && id<=StudyGoal) || id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
+            } else if((id>=StudyProgress && id<=AudioSource) || id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
                 if(write) save(key,selected(id));
+                else if(id==AudioSource) SendMessageW(get(id),CB_SETCURSEL,Reference::saved(pref(key,0)),0);
                 else {
                     int count=int(SendMessageW(get(id),CB_GETCOUNT,0,0));
                     SendMessageW(get(id),CB_SETCURSEL,bounded(pref(key,id==StudyGoal?7:id==StudyDelay?2:id==Evaluation?2:id==VoiceB?66:id==VoiceC?4:0),0,count-1),0);
@@ -581,7 +582,7 @@ struct App : Palette {
         button(Home,L"Home"); button(StudyBack,L"Back"); button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource,StudyProgress,StudyDelay,StudyGoal};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource,StudyProgress,StudyDelay,StudyGoal,AudioSource};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -595,6 +596,7 @@ struct App : Palette {
         for(size_t k=0;k<_countof(themes);++k) item(ThemeBox,themes[k].name);
 
         for(int i=0;i<3;++i) item(DefaultRole,wide(names[i]));
+        item(AudioSource,L"Automatic"); item(AudioSource,L"Piper only");
         item(StudyProgress,L"Manual"); item(StudyProgress,L"Automatic"); item(StudyProgress,L"Pass score");
         for(int i=1;i<=30;++i) item(StudyDelay,num(i)+L" s");
         for(int i=1;i<=10;++i) item(StudyGoal,num(i)+L" / 10");
@@ -617,6 +619,7 @@ struct App : Palette {
         }
         button(Prev,L"\u2039"); button(Next,L"\u203a");
         button(Example,L"Hear example"); button(Replay,L"My voice"); button(WordPlay,L"Play word");
+        button(PickMP3,L"Reference MP3...");
         button(OpenWave,L"Open WAV\u2026");
         button(MainAction,L"Record"); button(Pause,L"Pause"); button(Skip,L"Skip turn"); button(End,L"End");
         add(Results,L"RICHEDIT50W",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL|ES_AUTOVSCROLL|ES_NOHIDESEL);
@@ -733,7 +736,7 @@ struct App : Palette {
         wstring text=L"Total   "+points(total);
         text+=(language()==Language::Mandarin?L"      Characters   ":L"      Words   ")+points(match);
         text+=L"      Pronunciation   "+points(pronunciation);
-        if(mode()!=Mode::Advanced && similarity>=0) text+=L"      Sound similarity   "+points(similarity);
+        if(similarity>=0) text+=L"      Sound similarity   "+points(similarity);
         return text;
     }
     struct Mistakes {
@@ -803,6 +806,7 @@ struct App : Palette {
         take=std::move(out.audio); last=std::move(out.report); review=true;
         clearText(); SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
         append(scoreSummary(last.score,last.match,last.pronunciation,last.similarity),accent,12,true);
+        if(!last.source.empty()) append(L"Reference    "+wide(last.source),muted,10);
         if(!allLines()) appendOriginal(line());
         else {
             wstring script;
@@ -816,7 +820,7 @@ struct App : Palette {
         if(!english()) {
             if(allLines() && language()==Language::Mandarin)
                 for(int i=0;i<lineCount();++i) appendReading(unit().lines[i]);
-            status=L"Sound similarity compares your recording with a model voice. It does not grade individual sounds or tones.";
+            status=L"Similarity compares audio with the reference. It does not grade individual sounds or tones.";
         }
         for(size_t i=0;i<last.words.size();++i)
             item(WordBox,num(int(i)+1)+L"  "+wide(last.words[i].text));
@@ -884,6 +888,45 @@ struct App : Palette {
             begin(Task::Record,std::move(audio));
         } catch(const exception& e) {status=wide(e.what());sync();}
     }
+    wstring importedPath(int index) const {
+        return ini.substr(0,ini.find_last_of(L"\\"))+L"\\Reference-"+
+            (english()?L"en":language()==Language::Russian?L"ru":L"zh")+L"-"+
+            num(selected(UnitBox)+1)+L"-"+num(index+1)+L".mp3";
+    }
+    void useImported(Line& entry,int index) const {
+        if(entry.reference.empty()) return;
+        wstring file=importedPath(index);
+        if(GetFileAttributesW(file.c_str())!=INVALID_FILE_ATTRIBUTES)
+            entry.reference=classroom::utf8(file);
+    }
+    void pickReference() {
+        if(!study || catalog || customStudy() || allLines() || editing || running) return;
+        wstring dest=importedPath(turn);
+        if(GetFileAttributesW(dest.c_str())!=INVALID_FILE_ATTRIBUTES) {
+            int answer=MessageBoxW(window,L"Replace this sentence's MP3?\nYes: choose a new recording.\nNo: remove the imported copy.\nCancel: keep the current recording.",
+                                   L"Reference audio",MB_YESNOCANCEL|MB_DEFBUTTON3|MB_ICONQUESTION);
+            if(answer==IDCANCEL) return;
+            if(answer==IDNO) {
+                status=DeleteFileW(dest.c_str())?L"Imported reference removed.":L"Cannot remove the imported reference.";
+                sync();return;
+            }
+        }
+        wchar_t path[32768]={};
+        OPENFILENAMEW dialog={};
+        dialog.lStructSize=sizeof dialog; dialog.hwndOwner=window;
+        dialog.lpstrTitle=L"Choose the reference for this sentence";
+        dialog.lpstrFilter=L"MP3 recording (*.mp3)\0*.mp3\0";
+        dialog.lpstrFile=path; dialog.nMaxFile=_countof(path);
+        dialog.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_DONTADDTORECENT;
+        if(!GetOpenFileNameW(&dialog)) return;
+        try {
+            if(recordedExample(classroom::utf8(path),Reference::Auto).empty()) throw runtime_error("Cannot open the selected MP3.");
+            if(!CopyFileW(path,dest.c_str(),FALSE)) throw runtime_error("Unable to copy the reference MP3.");
+            status=selected(AudioSource)==Reference::Piper ?
+                L"MP3 saved. Select Automatic under Settings." : L"MP3 saved. Click Hear example to listen.";
+        } catch(const exception& e) {status=wide(e.what());}
+        sync();
+    }
     void begin(Task::Value task,Audio clip=Audio()) {
         if(job!=Task::None) return;
         if(!running) {
@@ -891,14 +934,21 @@ struct App : Palette {
             if(picking || !entitlement.permits(language())) {sync();return;}
         }
         control.reset(); std::fill(bars.begin(),bars.end(),0); advanceAt=0;
-        auto target=line().text;
+        Line entry=line();
+        if(!allLines()) useImported(entry,turn);
+        int policy=selected(AudioSource);
+        auto target=entry.text;
         bool single=study;
         bool whole=allLines();
         vector<Line> script;
         vector<int> voices;
         if(whole) {
             script.assign(unit().lines.begin(),unit().lines.begin()+lineCount());
-            for(size_t i=0;i<script.size();++i) voices.push_back(speakerId(script[i]));
+            for(size_t i=0;i<script.size();++i) {
+                useImported(script[i],int(i));
+                voices.push_back(speakerId(script[i]));
+                script[i].voice=voices.back();
+            }
         }
         Language::Value lang=language();
         Mode::Value evaluation=mode();
@@ -907,24 +957,32 @@ struct App : Palette {
         int volume=task==Task::Playback?100:number(Volume,0,100);
         int limit=study?studySeconds():selected(Timer)==0?autoSeconds(target):selected(Timer)==1?number(Seconds,1,3600):0;
         status=task==Task::Record?L"Opening microphone\u2026":L"Preparing audio\u2026";
-        work.start([this,task,target,clip,single,lang,evaluation,speaker,speed,volume,limit,whole,script,voices]() mutable -> Outcome {
+        work.start([this,task,target,entry,policy,clip,single,lang,evaluation,speaker,speed,volume,limit,whole,script,voices]() mutable -> Outcome {
             Outcome out;
             if(task==Task::Record) {
+                Audio recorded;
+                if(!whole) recorded=recordedExample(entry.reference,policy);
+                else if(policy!=Reference::Piper) {
+                    // Report invalid files before recording a whole unit.
+                    for(size_t i=0;i<script.size()&&!control.cancel;++i)
+                        recordedExample(script[i].reference,policy);
+                }
+                if(control.cancel) return out;
                 if(!clip.empty()) {
                     control.phase=Phase::Scoring;
                     out.audio=std::move(clip);
                 } else out.audio=Microphone().capture(control,limit,!whole && (single||evaluation==Mode::Advanced));
                 if(!control.cancel && (!out.audio.empty()||single))
-                    out.report=whole?speech->passage(script,out.audio,lang):speech->evaluate(target,out.audio,evaluation,single,lang);
+                    out.report=whole?speech->passage(script,out.audio,lang,policy,speed):speech->evaluate(target,out.audio,evaluation,single,lang,&recorded,speaker,speed);
             } else if(whole && task==Task::Sample) {
                 for(size_t i=0;i<script.size()&&!control.cancel;++i) {
                     control.phase=Phase::Loading;
-                    clip=speech->speak(script[i].text,voices[i],speed,lang);
+                    clip=speech->example(script[i],voices[i],speed,lang,policy);
                     control.exampleLine=int(i)+1;
                     play(clip,volume,control);
                 }
             } else {
-                if(task!=Task::Playback) clip=speech->speak(target,speaker,speed,lang);
+                if(task!=Task::Playback) clip=speech->example(entry,speaker,speed,lang,policy);
                 if(!control.cancel) play(clip,volume,control);
             }
             return out;
@@ -977,6 +1035,7 @@ struct App : Palette {
             textScores.push_back(skipped?0:report.match);
             if(sound>=0) soundScores.push_back(sound);
             if(!skipped) appendHeard(report,true);
+            if(!report.source.empty()) append(L"Reference    "+wide(report.source),muted,10,false,true);
             append(scoreSummary(scores.back(),textScores.back(),skipped?-1:report.pronunciation,sound),accent,11,true,true);
             Attempt answer={turn,skipped,report};
             reviews.push_back(answer);
@@ -1292,6 +1351,7 @@ struct App : Palette {
         if(id==Prev || id==Next) {
             SendMessageW(get(LineBox),CB_SETCURSEL,selected(LineBox)+(id==Next?1:-1),0);reset();
         }
+        if(id==PickMP3) {pickReference();return;}
         if(id==OpenWave) {
             wchar_t path[32768] = {};
             OPENFILENAMEW dialog = {};

@@ -43,6 +43,7 @@ void layout() {
     int audioY=allLines()?162:288;
     place(Example,x,audioY,161,42); place(Replay,x+168,audioY,121,42);
     place(OpenWave,x+296,audioY,120,42);
+    place(PickMP3,x+425,audioY,160,42);
     place(WordBox,x+425,audioY,w-535,250); place(WordPlay,width-135,audioY,103,42);
     int audioControls[]={Example,Replay,OpenWave,WordBox,WordPlay,ReviewSwitch};
     for(size_t i=0;i<_countof(audioControls);++i) InvalidateRect(get(audioControls[i]),NULL,TRUE);
@@ -51,6 +52,7 @@ void layout() {
     place(Results,x+16,panel()+(study?53:16),w-32,height-panel()-(study?197:160));
     place(MainAction,x,bottom,running?w-293:w,48);
     place(Pause,width-313,bottom,103,48); place(Skip,width-202,bottom,92,48); place(End,width-102,bottom,70,48);
+    place(AudioSource,22,518,202,165);
     place(StudyProgress,22,286,202,165);
     place(StudyDelay,22,363,202,210);
     place(StudyGoal,22,440,202,210);
@@ -91,6 +93,7 @@ void updatePage(bool idle) {
     InvalidateRect(get(Home),NULL,FALSE);
     show(Study,true); show(Talk,true); show(Options,true); show(LicensePage,true);
     bool progressSettings=editing && !onLicense && !room.visible;
+    show(AudioSource,progressSettings);
     show(StudyProgress,progressSettings); show(StudyDelay,progressSettings); show(StudyGoal,progressSettings);
     enable(StudyDelay,selected(StudyProgress)>0);
     enable(StudyGoal,selected(StudyProgress)==Progression::PassScore);
@@ -101,6 +104,8 @@ void updatePage(bool idle) {
         show(FirstUnit+i,!editing && (!study || grade!=0));
         show(FirstCard+i,browse && grade!=0);
     }
+    show(PickMP3,lesson && !customStudy() && !allLines() && !(review&&detailRun&&!last.words.empty()));
+    enable(PickMP3,idle);
     show(CustomSentence,browse || (lesson && customStudy()));
     enable(CustomSentence,idle);
     caption(CustomSentence,customStudy()?L"Edit sentence":L"My sentence");
@@ -624,7 +629,7 @@ void paint() {
         label(dc,22,253,216,30,L"Sentence progression",bold,white);
         label(dc,22,332,210,26,L"Delay after scoring",normal,lavender);
         label(dc,22,409,210,26,L"Minimum total",normal,lavender);
-        label(dc,22,487,212,58,L"Study only. Applies to single unit sentences.",smallFont,lavender,true);
+        label(dc,22,487,212,26,L"Reference audio",normal,lavender);
     } else if(!picking) label(dc,27,253,210,30,customStudy()?wstring(L"MY SENTENCE"):study?(grade?L"GRADE "+num(grade)+L"   /   UNITS":wstring(L"CHOOSE A GRADE")):wstring(L"FAMILY ALBUM"),smallFont,lavender);
     fill(dc,bounds(px(22),px(height-138),px(224),px(height-137)),blend(navy,white,15));
     if(room.visible&&!onLicense) paintRoom(dc); else if(onLicense) paintLicense(dc); else if(editing) paintSettings(dc); else paintLesson(dc);
