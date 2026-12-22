@@ -35,7 +35,7 @@ void layout() {
     place(HideBots,x+28,246,260,26); place(HideMine,x+312,246,210,26);
     for(int i=0;i<3;i++) place(VoiceA+i,x+38+i*155,416,97,20);
     place(Speed,x+38,498,97,20); place(Volume,x+193,498,97,20);
-    place(Done,x,bottom,w,48);
+    place(Devices,x,bottom,181,48); place(Done,x+193,bottom,w-193,48);
     InvalidateRect(window,nullptr,TRUE);
 }
 void updatePage(bool idle) {
@@ -65,7 +65,7 @@ void updatePage(bool idle) {
     int navigation[]={Study,Talk,Options,LineBox};
     for(size_t q=0;q<_countof(navigation);++q) {int id=navigation[q]; InvalidateRect(get(id),nullptr,FALSE); }
     show(UnitBox,false);
-    int settingsControls[]={Done,ThemeBox,Timer,Seconds,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume};
+    int settingsControls[]={Done,Devices,ThemeBox,Timer,Seconds,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume};
     for(size_t q=0;q<_countof(settingsControls);++q) {int id=settingsControls[q]; show(id,editing); }
     enable(Seconds,selected(Timer)==1);
     int studyControls[]={LineBox,Prev,Next,Example,Replay,OpenWave};
@@ -349,9 +349,9 @@ void paintLesson(HDC dc) {
     } else if(study || (running && !hidden())) prompt=wide(line().text);
     else if(!running) prompt=wide(unit().summary);
     if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,study&&w>=749?title:large,white,true);
-    int count=prompt.empty()?36:19;
+    int count=job!=Task::None && control.audioActive() ? (prompt.empty()?36:19) : 0;
     for(int i=0;i<count;i++) {
-        int a=job==Task::None?4+int(25*abs(sin(i*1.24)*sin(i*3.14/(count-1)))):4+bars[36-count+i]/4;
+        int a=4+bars[36-count+i]/4;
         box(dc,(prompt.empty()?x+30:x+w-159)+7*i,181-a,4,2*a,2,blend(white,gradient,24));
     }
     for(int i=0;i<n;i++) {

@@ -7,3 +7,5 @@ g++ -std=c++17 -O2 -Wall -Wextra -Idesktop/sdk/include english/client/src/speech
     english/tests/core.cpp -Ldesktop/sdk/linux -lsherpa-onnx-c-api -lonnxruntime \
     -Wl,-rpath,"$PWD/desktop/sdk/linux" -o "$out/check"
 "$out/check" "$@"
+g++ -std=c++11 -Wall -Wextra english/tests/rejoin.cpp -o "$out/rejoin"
+"$out/rejoin"

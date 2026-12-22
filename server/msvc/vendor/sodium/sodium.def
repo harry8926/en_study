@@ -1,0 +1,7 @@
+LIBRARY libsodium.dll
+EXPORTS
+sodium_init
+sodium_memcmp
+randombytes_buf
+crypto_hash_sha256
+crypto_pwhash_scryptsalsa208sha256_ll

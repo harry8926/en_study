@@ -4,12 +4,13 @@ const { route } = require('../http');
 const { transaction, query } = require('../db');
 const { ensure, username, id, bool } = require('../validation');
 const { hashPassword } = require('../services/passwords');
+const { saveAvatar } = require('../services/profiles');
 
 router.get(
   '/',
   route(() =>
     query(
-      "SELECT u.id,u.username,u.active,COALESCE(p.privilege,'teacher') AS privilege " +
+      "SELECT u.id,u.username,u.active,(SELECT avatar FROM user_profiles WHERE user_id=u.id) AS avatar,COALESCE(p.privilege,'teacher') AS privilege " +
         "FROM users u LEFT JOIN staff_access p ON p.user_id=u.id WHERE u.role='teacher' ORDER BY u.username"
     )
   )
@@ -44,6 +45,7 @@ function saveStaff(create) {
           'Keep your own administrator account active.',
           409
         );
+        ensure(!password || uid !== req.user.id, 'Use My profile to change your password.', 403);
         const [result] = await db.execute(
           "UPDATE users SET username=?,active=?,password_hash=COALESCE(?,password_hash) WHERE id=? AND role='teacher'",
           [name, active, password, uid]
@@ -55,6 +57,7 @@ function saveStaff(create) {
         'INSERT INTO staff_access(user_id,privilege) VALUES(?,?) ON DUPLICATE KEY UPDATE privilege=VALUES(privilege)',
         [uid, b.privilege]
       );
+      await saveAvatar(db, uid, b.avatar);
       return { id: uid };
     });
   });

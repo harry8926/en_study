@@ -28,6 +28,8 @@ using std::max;
 
 
 #include <map>
+#include <fstream>
+#include <ctime>
 #include <numeric>
 #include <sstream>
 #include <iomanip>
@@ -36,13 +38,46 @@ using std::max;
 
 using namespace std;
 using namespace practice;
+int connectedTestDevices();
+bool captureFace(HWND parent,std::string& jpeg);
+bool checkDevices(HWND parent,bool beforeTest);
+
+static INT_PTR CALLBACK passwordDialog(HWND dialog,UINT msg,WPARAM wp,LPARAM lp) {
+    if(msg==WM_INITDIALOG) {
+        SetWindowLongPtrW(dialog,DWLP_USER,lp);
+        for(int id=IDC_CURRENT_PASS;id<=IDC_CONFIRM_PASS;++id)
+            SendDlgItemMessageW(dialog,id,EM_SETLIMITTEXT,128,0);
+        return TRUE;
+    }
+    if(msg==WM_COMMAND && LOWORD(wp)==IDCANCEL) {EndDialog(dialog,IDCANCEL);return TRUE;}
+    if(msg!=WM_COMMAND || LOWORD(wp)!=IDOK) return FALSE;
+    wchar_t current[129]={},next[129]={},confirm[129]={};
+    GetDlgItemTextW(dialog,IDC_CURRENT_PASS,current,129);
+    GetDlgItemTextW(dialog,IDC_NEW_PASS,next,129);
+    GetDlgItemTextW(dialog,IDC_CONFIRM_PASS,confirm,129);
+    const wchar_t* error=NULL;
+    if(!current[0] || wcslen(next)<10) error=L"Enter the current password and at least 10 characters for the new password.";
+    else if(wcscmp(next,confirm)) error=L"The new passwords do not match.";
+    else if(!wcscmp(next,current)) error=L"Choose a different password.";
+    else try {
+        classroom::Object& body=*reinterpret_cast<classroom::Object*>(GetWindowLongPtrW(dialog,DWLP_USER));
+        body["currentPassword"]=classroom::Json(classroom::utf8(current));
+        body["newPassword"]=classroom::Json(classroom::utf8(next));
+    } catch(...) {error=L"Unable to read the password.";}
+    SecureZeroMemory(current,sizeof current);
+    SecureZeroMemory(next,sizeof next);
+    SecureZeroMemory(confirm,sizeof confirm);
+    if(error) MessageBoxW(dialog,error,L"Change password",MB_OK|MB_ICONWARNING);
+    else EndDialog(dialog,IDOK);
+    return TRUE;
+}
 
 namespace {
 enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
-    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,FirstUnit=500
+    MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LicensePage,InstallId,CopyId,Activate,ContinuePractice,
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -188,6 +223,7 @@ struct App : Palette {
         ini=wstring(dir)+L"\\VoiceNotes";
         if(!CreateDirectoryW(ini.c_str(),NULL) && GetLastError()!=ERROR_ALREADY_EXISTS)
             throw runtime_error("Cannot create preferences folder.");
+        loadIncidents(ini);
         ini+=L"\\English.ini";
         auto button=[&](int id,const wchar_t* text){add(id,L"BUTTON",text,BS_OWNERDRAW);};
         checkLicense();
@@ -198,6 +234,7 @@ struct App : Palette {
         add(InstallId,L"EDIT",entitlement.id().c_str(),ES_AUTOHSCROLL|ES_READONLY);
         button(TestRoom,L"Test room"); button(RoomAction,L"Sign in"); button(RoomBack,L"Sign out");
         button(RoomLibrary,L"Study materials"); button(RoomRefresh,L"Refresh");
+        button(RoomPassword,L"Change password"); button(Devices,L"Check devices");
         add(ServerUrl,L"EDIT",L"",ES_AUTOHSCROLL);
         add(StudentName,L"EDIT",L"",ES_AUTOHSCROLL);
         add(StudentPass,L"EDIT",L"",ES_AUTOHSCROLL|ES_PASSWORD);
@@ -469,7 +506,8 @@ struct App : Palette {
         sync();
     }
     void tick() {
-        if(room.visible && room.deadline) roomClock();
+        roomMonitor();
+        if(room.inside()) roomClock();
         if(room.work.valid()) {roomTick();return;}
         if(!running && job==Task::None && GetTickCount64()>=nextCheck) {
             checkLicense();
@@ -489,7 +527,11 @@ struct App : Palette {
             }
             if(p==Phase::Scoring) status=L"Evaluating your reply on this computer\u2026";
             if(p==Phase::Playing) status=job==Task::Bot?wide(names[line().role])+L" is speaking\u2026":L"Playing audio\u2026";
-            rotate(bars.begin(),bars.begin()+1,bars.end()); bars.back()=control.level.load();
+            if(control.audioActive()) {
+                rotate(bars.begin(),bars.begin()+1,bars.end());
+                bars.back()=control.level.load();
+            }
+            if(p==Phase::Finished) status=L"Playback finished.";
             bool canSubmit=job==Task::Record && p==Phase::Listening && !control.submit;
             caption(MainAction,canSubmit?L"Submit reply":study?L"Stop":L"Working\u2026");
             enable(MainAction,canSubmit||study);
@@ -521,13 +563,14 @@ struct App : Palette {
         }
         if(room.work.valid()) {if(event==BN_CLICKED && id==RoomAction)roomCommand(id);return;}
         if(event==BN_CLICKED && !running && job==Task::None) {
+            if(id==Devices && editing) {checkDevices(window,false);return;}
             if(id==TestRoom && entitlement.allowed()) {
                 if(editing)settings(true);
                 editing=false;onLicense=false;room.visible=true;sync();
                 if(!room.signedIn())SetFocus(get(StudentName));
                 return;
             }
-            if(room.visible && id>=RoomAction && id<=RoomRefresh && !onLicense) {
+            if(room.visible && id>=RoomAction && id<=RoomPassword && !onLicense) {
                 checkLicense();
                 if(entitlement.allowed()) roomCommand(id);else sync();
                 return;
@@ -677,10 +720,12 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             }
             return reinterpret_cast<LRESULT>(app->surfaceBrush);
         case WM_CLOSE:
+            if(app->testActive()) app->incident("client_exit");
             app->control.cancel=true; app->settings(true); app->interrupt(App::After::Quit); return 0;
         case WM_DESTROY: KillTimer(hwnd,1); PostQuitMessage(0); return 0;
         }
     } catch(const exception& e) {
+        if(app && app->testActive()) app->incident("request_error");
         MessageBoxW(hwnd,wide(e.what()).c_str(),L"English practice",MB_ICONERROR);
         if(msg==WM_CREATE) return -1;
         app->interrupt(App::After::Stop); return 0;

@@ -10,6 +10,7 @@
 #define PICOJSON_USE_RVALUE_REFERENCE 0
 #define PICOJSON_ASSERT(x) do {if(!(x)) throw std::runtime_error("Invalid JSON response.");} while(0)
 #include "../../include/picojson.h"
+#include "rejoin.h"
 namespace classroom {
 using std::string;
 using std::wstring;
@@ -58,7 +59,9 @@ struct Api {
         if(!secure && (url.nScheme!=INTERNET_SCHEME_HTTP || (host!=L"127.0.0.1" && host!=L"localhost")))
             throw std::runtime_error("Use HTTPS for remote servers. HTTP is allowed only on localhost.");
         Handle session(WinHttpOpen(L"EnglishPractice/1.3",WINHTTP_ACCESS_TYPE_NO_PROXY,NULL,NULL,0));
-        WinHttpSetTimeouts(session.h,5000,5000,10000,15000);
+        bool monitor=path.find(L"/clock")!=wstring::npos || path.find(L"/incidents")!=wstring::npos;
+        if(monitor) WinHttpSetTimeouts(session.h,2000,2000,2000,3000);
+        else WinHttpSetTimeouts(session.h,5000,5000,10000,15000);
         Handle connection(WinHttpConnect(session.h,host.c_str(),url.nPort,0));
         Handle req(WinHttpOpenRequest(connection.h,verb,(L"/api"+path).c_str(),NULL,NULL,NULL,
                                       secure?WINHTTP_FLAG_SECURE:0));
@@ -76,11 +79,13 @@ struct Api {
         string response;
         for(;;) {
             char buffer[8192];DWORD n=0;
-            if(!WinHttpReadData(req.h,buffer,sizeof buffer,&n)) throw std::runtime_error("Interrupted download. Re-enter the room to resume.");
+            if(!WinHttpReadData(req.h,buffer,sizeof buffer,&n)) throw std::runtime_error("Connection interrupted during download.");
             if(!n) break;
             if(response.size()+n>4194304) throw std::runtime_error("Response too large.");
             response.append(buffer,n);
         }
+        if(status==401 && !token.empty()) throw std::runtime_error("Sign in again to continue.");
+        if(status>=500 || status==408) throw std::runtime_error("Classroom server unavailable.");
         Json result;
         if(!picojson::parse(result,response).empty()) throw std::runtime_error("Expected a JSON response from English Practice.");
         if(status!=200) throw std::runtime_error(str(result,"error"));

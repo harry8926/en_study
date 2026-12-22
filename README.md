@@ -1,18 +1,110 @@
 # English Practice for Windows x64
 
-A native Windows C++ application for English study and three-person Family Album conversations. It reads the same 60 scripted lines, dictionary, Whisper Tiny.en, Piper LibriTTS and HuBERT models as [Voice Notes on Android](../app/README.md). Audio processing runs locally. Study and Conversation work offline. Test room connects to the optional Node.js 12 classroom server.
+A native Windows C++ application for English study and three-person Family Album conversations. It reads the same 60 scripted lines, dictionary, Whisper Tiny.en, Piper LibriTTS and HuBERT models as [Voice Notes on Android](../app/README.md). Audio processing runs locally. Study and Conversation work offline. Test room connects to the optional classroom server running native C++ or Node.js 12.
 
 [Study](tests/home-wine.png) · [Conversation](tests/talk-wine.png) · [Scored recording](tests/study-wine.png) · [MSVC build script](build.cmd) · [Visual Studio 2010 solution](EnglishPractice.sln)
 
 ![English Practice study screen](tests/home-wine.png)
 
+## Run the classroom server
+
+Choose one backend. For Windows, edit `bin/server/server.conf` beside `EnglishServer.exe`. For Node.js, edit `server/server.conf` beside `server.js`. Copy [server.conf.example](server/server.conf.example) to that location if missing. Enter your MySQL host, port, database name, user and password.
+
+Follow the [Windows setup](server/msvc/README.md#first-run) or [Node.js setup](server/README.md#first-run) once. For daily use, start MySQL and run `bin\server\EnglishServer.exe` from the english directory, or run `npm start` from the server directory. Open [the dashboard](http://127.0.0.1:18764/) to [sign in and manage users](server/msvc/README.md#run-as-administrator-teacher-or-student).
+
+Both backends read `LOG_LEVEL`, `LOG_FILE` and `LOG_PROXY_IP` from their local `server.conf` at startup. See [runtime logging](server/msvc/README.md#runtime-logging) for levels, client IP handling and examples.
+
+## Dashboard sidebar
+
+[Preview the dashboard](tests/dashboard-menu.png)
+
+After signing in, use the left sidebar to switch pages. On smaller screens, select **Menu** to open the links. The highlighted link shows the current page.
+
+| Group | Pages |
+| --- | --- |
+| Classroom | Live tests, Tests, Materials |
+| Results | Test logs, Reports, Archive |
+| People | Students, Staff |
+| Account | My profile |
+
+Viewers see **Live tests** and the **Results** group. Teachers also have **Tests**, **Materials** and **Students**. Only administrators see **Staff**.
+
+## Face authentication for a test
+
+[Preview the teacher dashboard](tests/face-test.png)
+
+Face authentication is optional and off by default. It compares a USB camera photo with a separate photo enrolled by a teacher or administrator. Students cannot change the reference by editing their profile avatar.
+
+**Upgrade both the server and the Windows client.** Stop the server, back up the database, and run `EnglishServer.exe --init` or `npm run init` with the existing connection settings. Restart the server. Initialization creates `face_enrollments`, `face_tests` and `face_passes`.
+
+1. In **People → Students**, create a student or click **Edit**. Under **Face authentication**, choose a clear, authorized photo showing one face. Check the preview and click **Save account**. The browser center-crops the enrollment photo to 192 × 192 pixels. Use **Remove enrollment** and save to delete it. Enrollment changes through account edits sign that student out.
+2. In **Classroom → Tests**, check **Require face authentication**. Select enrolled students, create the test and click **Open test**. Every selected student must already have an enrollment photo.
+3. In the Windows **Test room**, select that test and click **Enter test**. The dialog opens a USB video device. Center one face, choose **Capture**, then **Retake** or **Verify**. Only **Verify** sends the captured JPEG to the classroom server. Cancel leaves the student in the test list. If the camera is unavailable, check Windows camera access for desktop apps and close other camera apps.
+4. The server requires a successful match before it releases the test prompts. A rejected match requires another **Enter test** attempt. **Start test** and the scheduled deadline still apply. Automatic reconnection within the verified session reuses the same attempt. A new login requires verification again.
+
+**Limits and privacy.** The server compares one still image. Printed or displayed images may fool this check. It cannot prove liveness. Check results with a teacher before making consequential decisions and provide a supervised alternative if matching fails. Obtain appropriate authorization before enrollment. Protect the reference photos stored in MySQL and its backups. The application processes the camera image in memory and does not save it to the database or logs. Use HTTPS for remote clients.
+
+Matching runs locally on the server. Keep the included `face` folder and ONNX Runtime files with the server. The native server runs the matcher directly. Node.js invokes the bundled x64 helper over standard input on Windows or Linux. On Linux, restore execute permission with `chmod +x face/face-match` if needed. No model download is required at runtime.
+
+## Test scheduling and incident logs
+
+[Preview the schedule form](tests/schedule.png)
+
+**Upgrade before use.** Stop the server, back up the existing database and run `EnglishServer.exe --init` or `npm run init` with the existing connection settings. Restart the server and update the Windows clients. The new tables are `test_schedule` and `test_presence`.
+
+In **Classroom → Tests**, enter the schedule in the teacher computer's local time. Choose **Create closed test**, then **Open test** to make it visible. Students can enter early. **Start test** becomes available at the scheduled time. The server independently checks the start and deadline.
+
+| Start | End | Duration | Effect |
+| --- | --- | --- | --- |
+| 09:00 | 09:30 | 0 | All students finish at 09:30. |
+| 09:00 | Blank | 30 | The class shares the same 09:30 deadline, including late arrivals. |
+| Blank | Blank | 30 | Each student gets 30 minutes from starting. |
+| Blank | 09:30 | 0 | Students can start immediately and finish by 09:30. |
+| Blank | Blank | 0 | No deadline until the teacher finishes the test. |
+
+The Windows test room displays the schedule and server clock in the student's local time zone. The client advances the clock using elapsed time and synchronizes every two seconds through `GET /api/attempts/:id/clock`. A timed attempt shows remaining minutes and seconds, for example `03:08`. Switching screens, leaving or disconnecting does not pause the deadline.
+
+**Finish test** closes the test and ends all started attempts, including untimed ones. A connected client detects closure on its next clock check, stops recording and requests submission. The server independently processes deadlines every second and after restart. Only saved transcripts count. Missing or unfinished answers score zero. Students who never started remain absent.
+
+### Automatic reconnection in the Windows test room
+
+Keep the app open during a network interruption. **Disconnected** appears in the test room while the client checks the server automatically. The countdown continues. A warning also identifies missing audio devices or a USB camera. The status area shows recording, save and submission errors.
+
+- If **Enter test** was interrupted, the client retries that assignment. **Cancel retry** returns to the list.
+- After reconnection the client reloads the same attempt, its original deadline and the next unanswered question. It checks the saved answer count before retrying an unconfirmed transcript. It also resumes an interrupted start or final submission. A student who had only entered still needs to click **Start test**.
+- If the test ended during the outage, only answers accepted before the deadline count. A recording in progress cannot extend the deadline.
+- **Leave test** cancels automatic re-entry. Closing the app discards any unsaved transcript. An expired session requires signing in again. Select the same assignment to resume saved progress if it is still open.
+
+### Finding incidents
+
+- Windows records test events in `%LOCALAPPDATA%\VoiceNotes\TestClient.log`. The client checks microphone, headphone and USB camera presence every two seconds. It reports missing devices, connection loss and recovery, recording failures and save or submission errors. Brief interruptions between checks can go undetected.
+- Pending incident reports stay in `%LOCALAPPDATA%\VoiceNotes\PendingTests.jsonl` until the same account reconnects to the same server. Reports go to `POST /api/attempts/:id/incidents`. The server validates ownership and the event type. Neither audio nor passwords are included.
+- Look in the server's configured `logs` directory for the attempt number, student, event and request IP. After 12 seconds without an expected heartbeat, the server logs a possible disconnect independently. The cause may also be a suspended computer or stopped app. A delayed report includes the original event time as Unix seconds in `at`. Use the default `info` level to include recoveries and submissions.
+
+## Profiles, passwords and device checks
+
+[Preview My profile](tests/profile.png)
+
+**Upgrade once before signing in.** Stop the server, back up MySQL and use the database settings for the existing installation. Run `EnglishServer.exe --init` for the Windows server or `npm run init` for Node.js, then restart the server. This creates the shared `user_profiles` table. Existing users initially see the male avatar and can change it.
+
+- In **Account → My profile**, select **Male**, **Female** or **Upload photo**, then **Save photo**. The browser crops JPEG, PNG or WebP files up to 5 MB to a square and saves a 128 × 128 JPEG in MySQL. The same picker appears in **Students** and **Staff**.
+- To change your password, open **My profile** in the dashboard or sign in to **Test room → Change password** in the Windows client. Enter the current password and confirm a different password of 10–128 characters. Other sessions are signed out.
+- To reset someone else's password as an administrator, open **People → Students** or **People → Staff**, click **Edit**, enter a new password under **Reset password** and save. Share it privately. Saving account edits signs the user out. A blank reset field preserves the existing password. Teachers can set a password when creating a student. Only administrators can reset an existing user's password.
+- In the Windows client, **Settings → Check devices** lists the microphone, headphones and USB camera. The same check runs before **Start test**. If a device is missing, choose **No** to reconnect it and retry, or **Yes** to continue. Spoken answers need a working microphone. Windows may identify analog headphones as speakers and an internal camera as a USB device. The check reads device information without recording audio or video.
+
+The authenticated JSON API supports `GET /api/profile`, `PUT /api/profile` with `avatar` and `PUT /api/password` with `currentPassword` and `newPassword`. Account create and edit requests accept an optional `avatar` of `male`, `female` or a JPEG data URL up to 24 KiB.
+
+## HTTPS for remote clients
+
+Use a trusted HTTPS reverse proxy on port 443 to reach the local Windows or Node.js server. Set **Settings → Test server** to the HTTPS origin, for example `https://english.school.example`. The [HTTPS guide](server/msvc/README.md#https-for-remote-clients) covers certificates, offline networks, Nginx configuration and the proposed native HTTP.sys option. Native HTTPS settings are still a proposal.
+
 ## Classroom tests
 
-Teachers can [set up the Node.js 12 and MySQL 5.7 server](server/README.md), manage reading materials and students, assign tests and watch the results in a browser.
+Teachers can [run the native Windows server](server/msvc/README.md) or [set up the Node.js 12 server](server/README.md), manage reading materials and students, assign tests and watch the results in a browser.
 
 An administrator or teacher registers each student under **Students**. Follow the [test selection guide](server/README.md#student-registration-and-test-selection) to switch assignments. **Leave test** returns to the list without pausing a timer. See [staff privileges](server/README.md#staff-privileges) and [reports and archive](server/README.md#reports-and-archive) for attendance, rankings and Excel or CSV downloads.
 
-In the Windows app open **Settings → Test server**. Save the HTTPS server origin, or use http://127.0.0.1:18764 for a local server. Choose **Test room**, sign in, and use **Study materials** to review reading cards. Select a test and click **Enter test → Start test**. Record each line and submit it. Click **End, evaluate and submit** to see your word-match score. Re-entering resumes from the last saved answer. Timed tests count down from **Start test**. At expiry the client stops recording and submits saved answers. Unanswered questions score zero. Teachers can search **Test logs** by class, student username or test and see start and end times.
+In the Windows app open **Settings → Test server**. Save the HTTPS server origin, or use http://127.0.0.1:18764 for a local server. Choose **Test room**, sign in, and use **Study materials** to review reading cards. Select a test and click **Enter test → Start test**. Record each line and submit it. Click **End, evaluate and submit** to see your word-match score. Re-entering resumes from the last saved answer. Timed tests count down to the server deadline. At expiry the client stops recording and submits saved answers. Unanswered questions score zero. Teachers can search **Test logs** by class, student username or test and see start and end times.
 
 [Windows test room](tests/test-room.png) · [Live student table](tests/live-students.png) · [Test logs](tests/test-logs.png) · [Sample report](tests/class-report.png) · [Teacher dashboard](tests/teacher-dashboard.png) · [REST endpoints](server/README.md#json-rest-contract)
 
@@ -56,7 +148,7 @@ Open `D:\EnglishPractice\EnglishPractice.exe` on the target machine. Keep the ex
 
 ## Build with Visual Studio 2010
 
-Open [EnglishPractice.sln](EnglishPractice.sln) in Visual Studio 2010 SP1 with Visual C++ x64 tools, the Windows SDK and .NET Framework 4 installed. Choose **Release | x64** and **Build Solution**. The two native projects target the v100 toolset. The application uses the existing x64 [speech SDK](../desktop/sdk/windows/) and copies its three runtime DLLs to bin. The supplied ONNX and speech DLLs still require a modern 64-bit Windows installation and the runtime described above.
+Open [EnglishPractice.sln](EnglishPractice.sln) in Visual Studio 2010 SP1 with Visual C++ x64 tools, the Windows SDK and .NET Framework 4 installed. Choose **Release | x64** and **Build Solution**. The three native projects target the v100 toolset. The application uses the existing x64 [speech SDK](../desktop/sdk/windows/) and copies its three runtime DLLs to bin. The supplied ONNX and speech DLLs still require a modern 64-bit Windows installation and the runtime described above.
 
 The command-line build uses MSBuild 4. Close the app first and run these commands from the english directory.
 
@@ -65,7 +157,7 @@ build.cmd
 bin\EnglishPractice.exe
 ```
 
-The solution builds EnglishPractice.exe in bin and EnglishKeygen.exe in keygen. The latter is for the license issuer only. Building requires the public header, never the private key. The checked-in Windows binaries were cross-compiled using MinGW-w64. Native VS2010 compilation still needs verification.
+The solution builds EnglishPractice.exe in bin, EnglishServer.exe in bin/server and EnglishKeygen.exe in keygen. EnglishKeygen is for the license issuer only. Building requires the public header, never the private key. The checked-in Windows binaries were cross-compiled using MinGW-w64. Native VS2010 compilation still needs verification.
 
 ## Build the installer
 
@@ -122,7 +214,7 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | [client/res](client/res/) | Icon, artwork and Windows manifest |
 | [client/include](client/include/) | ONNX Runtime, VS2010 compatibility definitions and PicoJSON |
 | [shared](shared/) | Signature code shared with the [key generator](keygen/) |
-| [server](server/) | Node.js teacher dashboard and MySQL API |
+| [server](server/) | Shared dashboard and MySQL API with Node.js and [native C++](server/msvc/) backends |
 | [tests](tests/) | Client checks, sample audio and screenshots |
 
 [windows.cpp](client/src/ui/windows.cpp) defines the main window's `App` class. It includes [room.h](client/src/classroom/room.h) and [modern.h](client/src/ui/modern.h) inside the class definition.

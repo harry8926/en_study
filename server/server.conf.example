@@ -1,0 +1,17 @@
+# MySQL connection for English Practice. Save as server.conf in UTF-8.
+# Use the MySQL account here. Dashboard accounts are managed separately.
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=english_practice
+DB_USER=english
+# Enter the password after = with no surrounding quotes, or set DB_PASSWORD in the environment.
+DB_PASSWORD=
+# Optional Unix socket for local testing, overrides TCP.
+# DB_SOCKET=/var/run/mysqld/mysqld.sock
+
+# Runtime logs go in logs/ beside the server. Restart after changing settings.
+# LOG_LEVEL is the minimum level: debug, info, error, fatal.
+LOG_LEVEL=info
+LOG_FILE=server.log
+# Set to 1 only when a local trusted proxy overwrites X-Real-IP on every request.
+LOG_PROXY_IP=0

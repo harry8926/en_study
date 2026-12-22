@@ -10,11 +10,15 @@
     <Filter Include="Resources"><UniqueIdentifier>{4BC59CA5-1A12-498B-90A8-C89381AEA345}</UniqueIdentifier></Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\ui\face.cpp"><Filter>Interface</Filter></ClCompile>
+    <ClCompile Include="src\ui\devices.cpp"><Filter>Interface</Filter></ClCompile>
     <ClCompile Include="src\ui\windows.cpp"><Filter>Interface</Filter></ClCompile>
     <ClCompile Include="src\speech\lesson.cpp"><Filter>Speech and lessons</Filter></ClCompile>
     <ClCompile Include="src\speech\basic.cpp"><Filter>Speech and lessons</Filter></ClCompile>
     <ClCompile Include="src\speech\speech.cpp"><Filter>Speech and lessons</Filter></ClCompile>
     <ClInclude Include="src\classroom\classroom.h"><Filter>Classroom</Filter></ClInclude>
+    <ClInclude Include="src\classroom\rejoin.h"><Filter>Classroom</Filter></ClInclude>
+    <ClInclude Include="src\classroom\monitor.h"><Filter>Classroom</Filter></ClInclude>
     <ClInclude Include="src\classroom\room.h"><Filter>Classroom</Filter></ClInclude>
     <ClInclude Include="include\picojson.h"><Filter>Dependencies</Filter></ClInclude>
     <ClInclude Include="src\speech\audio_win.h"><Filter>Speech and lessons</Filter></ClInclude>

@@ -6,13 +6,43 @@ const { pool } = require('../backend/db');
 const { init } = require('../backend/db/initialize');
 const app = require('../server');
 const password = randomBytes(16).toString('hex');
-let listener;
+let listener, nativeProcess;
+const native = process.env.NATIVE_TEST_EXE;
+function port() {
+  return native ? Number(process.env.PORT || 19876) : listener.address().port;
+}
+async function startTestServer() {
+  if (!native) {
+    await new Promise((resolve) => {
+      listener = app.listen(0, '127.0.0.1', resolve);
+    });
+    return;
+  }
+  nativeProcess = require('child_process').spawn(require('path').resolve(native), [], {
+    cwd: __dirname + '/../msvc', stdio: 'inherit',
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port()) },
+  });
+  let failure;
+  nativeProcess.on('error', (err) => { failure = err; });
+  for (let i = 0; i < 50; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (failure) throw failure;
+    if (nativeProcess.exitCode !== null) throw Error('Native server failed to start.');
+    try {
+      await call(null, 'GET', '/tests', null, 401);
+      return;
+    } catch (e) {
+      if (e.code !== 'ECONNREFUSED') throw e;
+    }
+  }
+  throw Error('Native server startup timed out.');
+}
 function call(token, method, path, body, expected = 200) {
   return new Promise((resolve, reject) => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
     const req = http.request(
-      { hostname: '127.0.0.1', port: listener.address().port, path: '/api' + path, method, headers },
+      { hostname: '127.0.0.1', port: port(), path: '/api' + path, method, headers },
       (res) => {
         const chunks = [];
         res.on('data', (chunk) => chunks.push(chunk));
@@ -29,10 +59,10 @@ function call(token, method, path, body, expected = 200) {
   });
 }
 async function checkDashboard() {
-  const origin = 'http://127.0.0.1:' + listener.address().port;
+  const origin = 'http://127.0.0.1:' + port();
   const paths = ['/', '/app.js', '/style.css', '/icon.png'];
   for (const name of require('fs').readdirSync(__dirname + '/../frontend/js')) paths.push('/js/' + name);
-  for (const path of paths.concat('/backend/db/schema.sql', '/server.js')) {
+  for (const path of paths.concat('/backend/db/schema.sql', '/server.js', '/server.conf', '/server.conf.example', '/logs/server.log')) {
     const status = await new Promise((resolve, reject) => {
       http
         .get(origin + path, (res) => {
@@ -49,9 +79,7 @@ async function test() {
   const [tables] = await pool.query('SHOW TABLES');
   assert.equal(tables.length, 0, 'Use a new empty test database.');
   const version = await init('teacher', password);
-  await new Promise((resolve) => {
-    listener = app.listen(0, '127.0.0.1', resolve);
-  });
+  await startTestServer();
   await checkDashboard();
   const login = async (username) => (await call(null, 'POST', '/login', { username, password })).token;
   await call(null, 'GET', '/tests', null, 401);
@@ -140,6 +168,7 @@ async function test() {
     await send('enter');
     await send('status', { stage: 'received' });
     const start = await send('status', { stage: 'started' });
+    assert(Math.abs(start.started_at * 1000 - start.server_ms) < 3000);
     assert(start.remaining_ms > 0 && start.remaining_ms <= 60000);
     assert((await send('enter')).remaining_ms <= start.remaining_ms);
     const [active] = await manage('GET', '/logs');
@@ -148,7 +177,13 @@ async function test() {
     assert.equal(active.student_name, 'student');
     if (!disconnected) await call(token, 'PUT', base + '/answers', { index: 0, transcript: data.sentence });
     await pool.execute('UPDATE attempt_clocks SET deadline=UTC_TIMESTAMP(3) WHERE attempt_id=?', [item.id]);
-    if (disconnected) await app.locals.expireDue();
+    if (disconnected && native) {
+      for (let i = 0; i < 50; i++) {
+        const [rows] = await pool.execute('SELECT score FROM results WHERE attempt_id=?', [item.id]);
+        if (rows.length) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    } else if (disconnected) await app.locals.expireDue();
     else {
       const late = await call(token, 'PUT', base + '/answers', { index: 1, transcript: data.sentence });
       assert.equal(late.answered, 1);
@@ -234,6 +269,91 @@ async function test() {
   await manage('PUT', '/staff/' + reader.id, { ...staffData, active: false });
   await call(viewer, 'GET', '/admin' + report, null, 401);
   console.log('Roles, archive, roster snapshot, attendance, tied ranks and spreadsheet exports passed.');
+  const now = Math.floor(Date.now()/1000);
+  await manage('POST', '/tests', { ...plan, start_at: now, end_at: now - 1, minutes: 0 }, 400);
+  await manage('POST', '/tests', { ...plan, end_at: now + 90 }, 400);
+  for (const scheduled of [true, false]) {
+    const schedule = scheduled ? { start_at: now + 300 } : { minutes: 0, end_at: now + 600 };
+    const test = await manage('POST', '/tests', { ...plan, ...schedule });
+    await manage('PATCH', '/tests/' + test.id, { open: true });
+    const [item] = await call(token, 'GET', '/tests');
+    const base = '/attempts/' + item.id;
+    const enter = await call(token, 'POST', base + '/enter', {});
+    assert(Math.abs(enter.server_ms - Date.now()) < 10000);
+    assert.equal(enter.end_at, scheduled ? now + 360 : now + 600);
+    const status = (stage, code) => call(token, 'POST', base + '/status', { stage }, code);
+    await status('received');
+    if (scheduled) {
+      await status('started', 409);
+      await pool.execute('UPDATE test_schedule SET start_at=?,end_at=? WHERE test_id=?', [now-10,now+50,test.id]);
+    }
+    const start = await status('started');
+    assert.equal(start.deadline_ms, (scheduled ? now+50 : now+600)*1000);
+    const clock = await call(token, 'GET', base + '/clock');
+    assert.equal(clock.deadline_ms, start.deadline_ms);
+    await call(admin, 'GET', base + '/clock', null, 404);
+    await call(token, 'POST', base + '/incidents', {event:'microphone_lost',at:now});
+    await call(token, 'POST', base + '/incidents', {event:'unknown',at:now},400);
+    await call(token, 'PUT', base + '/answers', {index:0, transcript:data.sentence});
+    if (scheduled) {
+      await pool.execute('UPDATE test_presence SET last_seen=UTC_TIMESTAMP()-INTERVAL 30 SECOND WHERE attempt_id=?',[item.id]);
+      if (!native) await app.locals.expireDue();
+      else await new Promise(resolve=>setTimeout(resolve,2200));
+      const [[presence]] = await pool.execute('SELECT notified FROM test_presence WHERE attempt_id=?',[item.id]);
+      assert.equal(presence.notified,1);
+    }
+    await manage('PATCH','/tests/'+test.id,{open:false});
+    assert.equal((await call(token,'GET',base+'/clock')).is_open,0);
+    const result = await call(token,'POST',base+'/result',{});
+    assert.equal(result.stage,'submitted');
+    assert.equal(result.score,50);
+    assert.equal((await call(token,'POST',base+'/result',{})).score,50);
+  }
+  console.log('Scheduled starts, fixed ends, clock, incidents, lost heartbeat and teacher finish passed.');
+  await manage('POST', '/tests', { ...plan, face_required: true }, 400);
+  if (process.env.FACE_FIXTURES) {
+    const sample = n => require('fs').readFileSync(process.env.FACE_FIXTURES + '/sample' + n, 'utf8').trim();
+    const enrolled = await manage('POST', '/users', { username:'faceuser', password, face_photo:sample(0) });
+    const guarded = await manage('POST', '/tests', { ...plan, students:[enrolled.id], face_required:true });
+    await manage('PATCH','/tests/'+guarded.id,{open:true});
+    const who = await login('faceuser');
+    const [item] = await call(who,'GET','/tests');
+    assert.equal(item.face_required,1);
+    const base = '/attempts/'+item.id;
+    await call(who,'POST',base+'/enter',{},403);
+    await call(who,'POST',base+'/status',{stage:'started'},403);
+    await call(who,'POST',base+'/face',{photo:''},400);
+    await call(who,'POST',base+'/face',{photo:sample(0)},403);
+    await call(who,'POST',base+'/face',{photo:sample(2)},403);
+    await call(who,'POST',base+'/face',{photo:sample(3)},400);
+    await call(who,'POST',base+'/face',{photo:sample(4)},400);
+    await call(who,'POST',base+'/enter',{},403);
+    await call(who,'POST',base+'/face',{photo:sample(1)});
+    assert.equal((await call(who,'POST',base+'/enter',{})).stage,'entered');
+    await call(who,'POST',base+'/enter',{});
+    await call(await login('faceuser'),'POST',base+'/enter',{},403);
+    await manage('PUT','/users/'+enrolled.id,{username:'faceuser',active:true,face_photo:null});
+    await call(who,'POST',base+'/enter',{},401);
+    await call(await login('faceuser'),'POST',base+'/face',{photo:sample(1)},409);
+    console.log('Face enrollment, rejects, session isolation, re-entry and revocation passed.');
+  }
+  const otherSession = await login('student');
+  await call(token, 'PUT', '/profile', { avatar: 'female' });
+  assert.equal((await call(token, 'GET', '/profile')).avatar, 'female');
+  await call(token, 'PUT', '/profile', { avatar: 'data:image/svg+xml,bad' }, 400);
+  const replacement = randomBytes(16).toString('hex');
+  await call(token, 'PUT', '/password', { currentPassword: replacement, newPassword: password }, 403);
+  await call(token, 'PUT', '/password', { currentPassword: password, newPassword: replacement });
+  await call(otherSession, 'GET', '/profile', null, 401);
+  await call(token, 'GET', '/profile');
+  await call(null, 'POST', '/login', { username: 'student', password }, 401);
+  const changed = await call(null, 'POST', '/login', { username: 'student', password: replacement });
+  const reset = { username: 'student', active: true, password, avatar: 'male' };
+  await call(await login('instructor'), 'PUT', '/admin/users/' + student.id, reset, 403);
+  await manage('PUT', '/users/' + student.id, reset);
+  await call(changed.token, 'GET', '/profile', null, 401);
+  assert.equal((await call(await login('student'), 'GET', '/profile')).avatar, 'male');
+  console.log('Profile, password change, admin reset and session revocation passed.');
   await manage('PUT', '/users/' + student.id, { username: 'student', active: false });
   await call(token, 'GET', '/tests', null, 401);
   console.log(
@@ -250,5 +370,6 @@ test()
   })
   .finally(async () => {
     if (listener) listener.close();
+    if (nativeProcess) nativeProcess.kill();
     await pool.end();
   });

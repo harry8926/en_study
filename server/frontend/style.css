@@ -30,14 +30,10 @@ header button {
   margin-left: auto;
 }
 main {
-  width: min(1160px, 93%);
+  width: min(1380px, 93%);
   margin: 28px auto;
 }
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+
 button,
 input,
 select {
@@ -54,17 +50,15 @@ button {
   font-weight: 600;
   font-size: 14px;
 }
-nav button,
 .quiet {
   color: #5846ae;
   background: #eeebff;
 }
-nav button.active,
 button:hover {
   color: white;
   background: #513bb5;
 }
-label {
+label:not([hidden]) {
   display: block;
   color: #444763;
   font-weight: 600;
@@ -348,3 +342,95 @@ progress {
 #member select {
   margin-left: 8px;
 }
+
+/* Dashboard navigation */
+#desk:not([hidden]) {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+#menuToggle { display: none; }
+#navigation {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px 12px;
+  background: white;
+  border: 1px solid #e1e4f0;
+  border-radius: 16px;
+}
+#navigation > div + div {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #e8eaf4;
+}
+#navigation h2 {
+  margin: 0 12px 6px;
+  color: #656781;
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+#navigation a:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: #393953;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+#navigation a:hover { background: #f0edff; color: #513bb5; }
+#navigation a[aria-current] { background: #6046ce; color: white; }
+#navigation a[aria-current]::after { content: '›'; margin-left: auto; }
+@media (max-width: 1000px) {
+  #desk:not([hidden]) { display: block; }
+  #menuToggle { display: block; margin-bottom: 12px; }
+  #menuToggle[aria-expanded='false'] + #navigation { display: none; }
+  #navigation { position: static; max-height: none; margin-bottom: 16px; }
+}
+#navigation svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 9px;
+}
+.avatarPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+}
+.avatarPicker .portraitPreview img { width: 54px; height: 54px; margin: 0; }
+.avatarPicker button { padding: 6px 8px; }
+.avatarPicker button img { width: 28px; height: 28px; margin-right: 6px; }
+.avatarPicker button[aria-pressed=true] { box-shadow: 0 0 0 2px #6046ce; }
+.avatarPicker label { width: 100%; margin: 0; min-width: 0; }
+.avatarPicker input { font-size: 13px; }
+#profile [role=status] { color: #0f6857; }
+.enrollment {
+  margin: 18px 0;
+  padding: 8px 14px;
+  min-width: 0;
+  border: 1px solid #d5d9ea;
+  border-radius: 12px;
+}
+.enrollment legend { font-weight: 650; color: #513bb5; }
+.enrollment img { border-radius: 12px; }

@@ -38,3 +38,33 @@ BEGIN
         VALUE "Translation", 0x409, 1200
     END
 END
+
+IDD_PASSWORD DIALOGEX 0,0,238,172
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Change password"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "Current password", -1, 12, 9, 212, 11
+    EDITTEXT IDC_CURRENT_PASS, 12, 22, 214, 16, ES_PASSWORD | ES_AUTOHSCROLL
+    LTEXT "New password (10 to 128 characters)", -1, 12, 46, 214, 11
+    EDITTEXT IDC_NEW_PASS, 12, 59, 214, 16, ES_PASSWORD | ES_AUTOHSCROLL
+    LTEXT "Confirm new password", -1, 12, 83, 212, 11
+    EDITTEXT IDC_CONFIRM_PASS, 12, 96, 214, 16, ES_PASSWORD | ES_AUTOHSCROLL
+    LTEXT "Other sessions will be signed out.", -1, 12, 120, 214, 11
+    DEFPUSHBUTTON "Change password", IDOK, 62, 142, 100, 19
+    PUSHBUTTON "Cancel", IDCANCEL, 166, 142, 60, 19
+END
+
+IDD_FACE DIALOGEX 0,0,292,302
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Face authentication"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "Position your face in the center. Only one person should be visible.",-1,12,9,268,22
+    CONTROL "",IDC_FACE_PREVIEW,"STATIC",SS_OWNERDRAW | WS_CHILD | WS_VISIBLE,40,33,212,159
+    LTEXT "Opening USB camera...",IDC_FACE_STATUS,12,199,268,26
+    LTEXT "Verify sends this photo to your classroom server for comparison with the enrolled photo. The server does not save the camera image.",-1,12,229,268,38
+    PUSHBUTTON "Capture", IDC_FACE_CAPTURE,12,273,85,19
+    DEFPUSHBUTTON "Verify", IDOK,103,273,85,19
+    PUSHBUTTON "Cancel", IDCANCEL,194,273,85,19
+END

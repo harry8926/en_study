@@ -9,9 +9,25 @@ struct Room {
     Json info;
     wstring message,path,account;
     string action,heard;
-    ULONGLONG deadline;
+    ULONGLONG deadline,serverMs,sampled;
+    bool retrySave,retryStart,retryFinish;
+    ULONGLONG nowMs() const {return serverMs+(GetTickCount64()-sampled);}
+    void adjust(const Json& data) {
+        if(!data.get("server_ms").is<double>()) throw runtime_error("Update the classroom server to use its clock.");
+        serverMs=ULONGLONG(data.get("server_ms").get<double>());
+        sampled=GetTickCount64();
+        if(data.get("deadline_ms").is<double>() && classroom::str(data,"stage")=="started") {
+            ULONGLONG end=ULONGLONG(data.get("deadline_ms").get<double>());
+            ULONGLONG due=sampled+(end>serverMs?end-serverMs:0);
+            if(!deadline || due<deadline) deadline=due;
+        }
+    }
+    bool waiting() const {
+        return inside() && stage()=="received" && info.get("start_at").is<double>() &&
+            nowMs()/1000<ULONGLONG(classroom::number(info,"start_at"));
+    }
     int lastSeconds;
-    Room():visible(false),library(false),recording(false),deadline(0),lastSeconds(-1) {}
+    Room():visible(false),library(false),recording(false),deadline(0),serverMs(0),sampled(0),retrySave(false),retryStart(false),retryFinish(false),lastSeconds(-1) {}
     int remaining() const {
         ULONGLONG now=GetTickCount64();
         return deadline>now?int((deadline-now+999)/1000):0;
@@ -23,11 +39,32 @@ struct Room {
     int index() const {return classroom::number(info,"answered");}
     const JsonList& prompts() const {return info.get("prompts").get<JsonList>();}
     bool complete() const {return inside() && index()>=int(prompts().size());}
-    void leave() {deadline=0;info=Json();path.clear();heard.clear();message.clear();}
+    void leave() {deadline=serverMs=0;retrySave=retryStart=retryFinish=false;info=Json();path.clear();heard.clear();message.clear();}
     void clear() {
         leave();items.clear();account.clear();api.token.clear();library=false;
     }
 } room;
+#include "monitor.h"
+static wstring twoDigits(int v) {return (v<10?L"0":L"")+num(v);}
+static wstring displayTime(ULONGLONG seconds) {
+    ULARGE_INTEGER raw;
+    raw.QuadPart=(seconds+11644473600ULL)*10000000ULL;
+    FILETIME ft={raw.LowPart,raw.HighPart};
+    SYSTEMTIME utc={},local={};
+    if(!FileTimeToSystemTime(&ft,&utc) || !SystemTimeToTzSpecificLocalTime(NULL,&utc,&local)) return L"--";
+    return twoDigits(local.wMonth)+L"/"+twoDigits(local.wDay)+L" "+
+        twoDigits(local.wHour)+L":"+twoDigits(local.wMinute)+L":"+twoDigits(local.wSecond);
+}
+wstring scheduleText(const Json& test) const {
+    int minutes=test.get("minutes").is<double>()?classroom::number(test,"minutes"):0;
+    wstring text=L"Start  ";
+    text+=test.get("start_at").is<double>()?displayTime(classroom::number(test,"start_at")):
+        test.get("started_at").is<double>()?displayTime(classroom::number(test,"started_at")):L"On start";
+    if(test.get("end_at").is<double>()) text+=L"    End  "+displayTime(classroom::number(test,"end_at"));
+    if(minutes) text+=L"    "+num(minutes)+L" min";
+    else if(!test.get("end_at").is<double>()) text+=L"    No time limit";
+    return text;
+}
 wstring inputText(int id) const {
     wchar_t text[512]={};
     GetWindowTextW(get(id),text,_countof(text));
@@ -55,25 +92,30 @@ void roomLayout() {
     place(RoomBack,x+w-131,31,131,42);
     place(RoomLibrary,x+28,266,180,42);
     place(RoomRefresh,x+222,266,125,42);
+    place(RoomPassword,x+361,266,190,42);
 }
 const wchar_t* roomCaption() const {
     if(room.work.valid()) return room.recording && control.phase==Phase::Listening?L"Submit recording":L"Working...";
     if(!room.signedIn()) return L"Sign in";
+    if(enteringAgain()) return L"Reconnecting...";
     if(!room.inside()) return room.library?L"Hear example":L"Enter test";
     if(room.stage()=="submitted") return L"Return to tests";
+    if(testActive() && (monitor.offline || monitor.rejoin)) return L"Reconnecting...";
+    if(room.waiting()) return L"Waiting for start";
+    if(room.retrySave) return L"Retry saving answer";
     if(room.stage()=="received") return L"Start test";
     if(room.complete()) return L"End, evaluate and submit";
     return L"Record answer";
 }
 void roomPage(bool idle) {
     bool busy=room.work.valid(),inside=room.inside(),login=!room.signedIn();
-    bool lobby=!login && !inside;
+    bool lobby=!login && !inside && !enteringAgain();
     show(ServerUrl,editing&&!onLicense);
     show(TestRoom,true);
     enable(TestRoom,idle&&!busy&&entitlement.allowed());
     InvalidateRect(get(TestRoom),NULL,FALSE);
     if(!room.visible || onLicense) {
-        for(int i=StudentName;i<=RoomRefresh;++i) show(i,false);
+        for(int i=StudentName;i<=RoomPassword;++i) show(i,false);
         return;
     }
     for(auto it=controls.begin();it!=controls.end();++it) {
@@ -86,16 +128,18 @@ void roomPage(bool idle) {
     show(RoomList,lobby&&!room.items.empty());
     show(RoomAction,true);show(RoomBack,!login);
     show(RoomLibrary,lobby);show(RoomRefresh,lobby);
-    for(int i=StudentName;i<=RoomRefresh;++i)enable(i,!busy);
-    caption(RoomBack,inside?L"Leave test":L"Sign out");
+    show(RoomPassword,lobby);
+    for(int i=StudentName;i<=RoomPassword;++i)enable(i,!busy);
+    caption(RoomBack,enteringAgain()?L"Cancel retry":inside?L"Leave test":L"Sign out");
     caption(RoomLibrary,room.library?L"Assigned tests":L"Study materials");
     caption(RoomAction,roomCaption());
     enable(RoomAction,busy?(room.recording&&control.phase==Phase::Listening&&!control.submit):
-        !lobby||selected(RoomList)>=0);
+        !enteringAgain() && !(testActive() && (monitor.offline || monitor.rejoin)) && !room.waiting() && (!lobby||selected(RoomList)>=0));
 }
 void paintRoom(HDC dc) {
     int x=left,w=span();
-    label(dc,x,20,w,22,L"ENGLISH PRACTICE    /    ONLINE",small,accent);
+    bool lost=(testActive() || enteringAgain()) && monitor.offline;
+    label(dc,x,20,w,22,lost?L"TEST ROOM    /    DISCONNECTED":L"ENGLISH PRACTICE    /    ONLINE",small,lost?amber:accent);
     label(dc,x,44,w-144,38,room.inside()?wide(classroom::str(room.info,"title")):L"Test room",title,ink);
     box(dc,x,103,w,height-246,18,surface);
     if(!room.signedIn()) {
@@ -105,41 +149,52 @@ void paintRoom(HDC dc) {
         field(dc,StudentName,x+28,198,w-56,43);
         field(dc,StudentPass,x+28,288,w-56,43);
         label(dc,x+28,365,w-56,76,L"Change the server in Settings. Use your student account. Test transcripts go to your teacher. Audio stays on this computer.",normal,muted,true);
+    } else if(enteringAgain()) {
+        label(dc,x+28,143,w-56,60,L"Reconnecting to your test",brand,ink);
+        label(dc,x+28,209,w-56,105,L"Connection interrupted during entry. Retrying the same assignment automatically. Choose Cancel retry to return to the list.",normal,amber,true);
     } else if(!room.inside()) {
         label(dc,x+28,129,w-56,40,room.account+(room.library?L"    /    Study materials":L"    /    Open tests"),brand,ink);
         int i=selected(RoomList);
         if(room.items.empty()) label(dc,x+28,191,w-56,42,L"No items available. Refresh after your teacher publishes them.",normal,muted);
         else if(!room.library && i>=0 && i<int(room.items.size())) {
             const Json& test=room.items[i];
-            int minutes=test.get("minutes").is<double>()?classroom::number(test,"minutes"):0;
-            wstring limit=minutes?num(minutes)+L" min":L"No time limit";
-            label(dc,x+28,334,w-56,42,limit,bold,accent);
-            label(dc,x+28,380,w-56,94,L"Select a test above and click Enter test. Leave test returns to this list. A running timer continues while you are away.",normal,muted,true);
+            label(dc,x+28,334,w-56,42,scheduleText(test),bold,accent);
+            if(test.get("face_required").is<double>() && classroom::number(test,"face_required"))
+                label(dc,x+28,380,w-56,94,L"Face authentication required. Enter test opens a USB camera preview. Capture and verify a photo before entry.",normal,muted,true);
+            else label(dc,x+28,380,w-56,94,L"Select a test above and click Enter test. Leave test returns to this list. A running timer continues while you are away.",normal,muted,true);
         } else if(room.library && i>=0 && i<int(room.items.size())) {
             label(dc,x+28,332,w-56,93,wide(classroom::str(room.items[i],"sentence")),brand,ink,true);
             label(dc,x+28,430,w-56,height-583,wide(classroom::str(room.items[i],"notes")),normal,muted,true);
         }
     } else {
         int total=int(room.prompts().size());
-        label(dc,x+28,132,w-56,35,room.account+L"    /    "+num(room.index())+L" of "+num(total)+L" saved",bold,accent);
-        if(room.deadline) {
-            int sec=room.remaining();
-            label(dc,x+28,164,w-56,26,L"Time left   "+num(sec/60)+L":"+(sec%60<10?L"0":L"")+num(sec%60),bold,accent);
-        } else if(room.stage()=="received" && room.info.get("minutes").is<double>()) {
-            int limit=classroom::number(room.info,"minutes");
-            if(limit) label(dc,x+28,164,w-56,26,L"Time limit   "+num(limit)+L" minutes",bold,accent);
-        }
+        label(dc,x+28,113,w-56,27,scheduleText(room.info),bold,ink);
+        label(dc,x+28,143,w-56,27,L"Server time  "+displayTime(room.nowMs()/1000)+
+              L"     "+room.account+L"    "+num(room.index())+L" / "+num(total)+L" saved",normal,muted);
+        int sec=room.remaining();
+        wstring timer=room.stage()=="submitted"?L"Finished":room.deadline?
+            L"Time left   "+twoDigits(sec/60)+L":"+twoDigits(sec%60):
+            room.waiting()?L"Waiting for scheduled start":room.stage()=="started"?L"No time limit":L"Ready";
+        label(dc,x+28,174,w-56,32,timer,brand,accent);
         wstring prompt;
-        if(room.stage()=="submitted") prompt=wstring(room.info.get("timed_out").is<bool>()&&room.info.get("timed_out").get<bool>()?L"Time expired. Submitted   ":L"Submitted   ")+num(classroom::number(room.info,"score"))+L" / 100";
+        if(room.stage()=="submitted") prompt=wstring(room.info.get("timed_out").is<bool>()&&room.info.get("timed_out").get<bool>()?L"Test ended. Submitted   ":L"Submitted   ")+num(classroom::number(room.info,"score"))+L" / 100";
         else if(room.stage()=="received") prompt=L"Test received. Read each sentence aloud when prompted.";
         else if(room.complete()) prompt=L"All answers saved. Submit to receive your word-match score.";
         else prompt=wide(room.prompts()[room.index()].get<string>());
-        label(dc,x+28,193,w-56,180,prompt,prompt.size()>140?brand:large,ink,true);
-        if(!room.heard.empty()) label(dc,x+28,386,w-56,115,L"Last response    "+wide(room.heard),normal,muted,true);
+        label(dc,x+28,214,w-56,158,prompt,prompt.size()>140?brand:large,ink,true);
+        if(!room.heard.empty()) label(dc,x+28,377,w-56,max(28,height-611),L"Last response    "+wide(room.heard),normal,muted,true);
     }
-    label(dc,x,height-122,w,48,room.message,normal,muted,true);
+    if(testActive()) {
+        wstring notice=lost?L"Connection lost. Retrying automatically. The timer continues.":
+            monitor.rejoin?L"Connected. Restoring your test...":
+            GetTickCount64()<monitor.noticeUntil?L"Reconnected. Your test has resumed.":L"";
+        if(!notice.empty()) label(dc,x+28,height-216,w-56,31,notice,bold,lost?amber:accent);
+        if(!monitor.alert.empty()) label(dc,x+28,height-181,w-56,30,monitor.alert,bold,amber);
+    }
+    label(dc,x,height-128,w,54,room.message,normal,monitor.error?amber:muted,true);
 }
 void roomStart(const string& action,const function<Json()>& task) {
+    monitor.error=false;
     room.action=action;room.message=action=="finish"?L"Evaluating and submitting...":L"Contacting server...";
     room.work.start(task);sync();
 }
@@ -149,18 +204,23 @@ void roomList(bool library) {
     });
 }
 void roomTimeout() {
+    monitor.retry=GetTickCount64()+3000;
+    room.retrySave=false;
     roomStart("timeout",[this]() -> Json {return room.api.request(L"POST",room.path+L"/result");});
-    room.message=L"Time expired. Submitting saved answers...";
+    room.message=L"Test ended. Submitting saved answers...";
 }
 void roomClock() {
-    int seconds=room.remaining();
+    int seconds=int(room.nowMs()/1000);
     if(seconds!=room.lastSeconds) {
         room.lastSeconds=seconds;
+        if(!room.work.valid() && room.stage()=="received") {
+            caption(RoomAction,roomCaption()); enable(RoomAction,!room.waiting() && !monitor.offline && !monitor.rejoin);
+        }
         InvalidateRect(window,NULL,FALSE);
     }
-    if(!seconds) {
+    if(room.expired()) {
         if(room.recording) control.cancel=true;
-        if(!room.work.valid()) roomTimeout();
+        if(!monitor.offline && !room.work.valid() && GetTickCount64()>=monitor.retry) roomTimeout();
     }
 }
 void roomTick() {
@@ -190,6 +250,10 @@ void roomTick() {
             room.account=wide(classroom::str(result,"username"));
             room.api.token=token;
             roomList(false);return;
+        } else if(room.action=="face") {
+            roomStart("enter",[this]() -> Json {return room.api.enter(room.path);});
+            room.message=L"Face verified. Entering test...";
+            return;
         } else if(room.action=="tests"||room.action=="library") {
             JsonList items=result.get<JsonList>();
             bool library=room.action=="library";
@@ -213,6 +277,7 @@ void roomTick() {
             for(size_t i=0;i<titles.size();++i) item(RoomList,titles[i]);
             SendMessageW(get(RoomList),CB_SETCURSEL,0,0);
         } else if(room.action=="logout") room.clear();
+        else if(room.action=="password") room.message=L"Password changed. Other sessions signed out.";
         else if(room.action=="record") {
             room.heard=result.get<string>();
             int index=room.index();
@@ -226,17 +291,38 @@ void roomTick() {
                 throw runtime_error("Invalid answer count.");
             for(size_t i=0;i<prompts.size();++i) prompts[i].get<string>();
             if(stage=="submitted") classroom::number(result,"score");
-            if(stage=="started" && result.get("remaining_ms").is<double>()) {
-                ULONGLONG due=GetTickCount64()+classroom::number(result,"remaining_ms");
-                if(!room.deadline || due<room.deadline) room.deadline=due;
-            } else room.deadline=0;
+            room.adjust(result);
+            if(stage!="started") room.deadline=0;
+            room.retrySave=room.retryStart=room.retryFinish=false;
             room.info=result;
+            if(room.action=="resume" || stage=="submitted") {
+                if(monitor.offline) incident("connection_restored");
+                monitor.offline=monitor.rejoin=false;
+                if(room.action=="resume") monitor.noticeUntil=GetTickCount64()+6000;
+            }
             if(stage=="started"&&!room.complete()) room.message=L"Record up to 15 seconds. Each transcript is saved when you submit.";
         }
     } catch(const exception& e) {
-        if(room.action=="logout" || string(e.what())=="Sign in again to continue.") room.clear();
-        if(room.action=="save"||room.action=="finish"||room.action=="timeout") room.leave();
-        room.message=wide(e.what());
+        if(!room.path.empty()) incident(room.action=="save"?"save_error":room.action=="record"?"record_error":
+            room.action=="finish"||room.action=="timeout"?"submit_error":"request_error");
+        monitor.error=true;
+        const string failure=e.what();
+        if(room.action=="logout" || failure=="Sign in again to continue.") room.clear();
+        if((testActive() || room.action=="enter" || enteringAgain()) && room.action!="record" &&
+           room.signedIn() && transportFailure(failure)) {
+            if(room.action=="start") room.retryStart=true;
+            if(room.action=="finish") room.retryFinish=true;
+            disconnected();
+        } else if(room.action=="resume" || room.action=="enter") {
+            if(!room.inside()) room.leave();
+            monitor.rejoin=monitor.offline=false;
+        }
+        if(room.action=="face") room.leave();
+        if(room.action=="save" && testActive()) room.retrySave=true;
+        if(room.action=="timeout") monitor.retry=GetTickCount64()+3000;
+        room.message=room.action=="save"?L"Answer not confirmed. ":room.action=="record"?L"Recording failed. ":
+            room.action=="timeout" || room.action=="finish"?L"Submission not confirmed. ":room.action=="resume"?L"Unable to resume. ":L"";
+        room.message+=wide(e.what());
     }
     sync();
 }
@@ -245,9 +331,21 @@ void roomCommand(int id) {
         if(id==RoomAction && room.recording && control.phase==Phase::Listening) control.submit=true;
         return;
     }
-    if(room.expired()) {roomTimeout();return;}
+    if(enteringAgain()) {
+        if(id==RoomBack) {room.leave();resetMonitor();sync();}
+        return;
+    }
+    if(testActive() && (monitor.offline || monitor.rejoin) && id!=RoomBack) return;
+    if(room.expired() && id!=RoomBack) {roomTimeout();return;}
+    if(id==RoomPassword && room.signedIn() && !room.inside()) {
+        classroom::Object body;
+        if(DialogBoxParamW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(IDD_PASSWORD),window,passwordDialog,
+                reinterpret_cast<LPARAM>(&body))==IDOK)
+            roomStart("password",[this,body]() -> Json {return room.api.request(L"PUT",L"/password",body);});
+        return;
+    }
     if(id==RoomBack) {
-        if(room.inside()) {room.leave();roomList(false);}
+        if(room.inside()) {if(testActive()) incident("left");room.leave();roomList(false);}
         else roomStart("logout",[this]() -> Json {return room.api.request(L"DELETE",L"/session");});
         return;
     }
@@ -272,11 +370,31 @@ void roomCommand(int id) {
             });
             room.message=L"Playing example...";
         } else {
-            room.path=L"/attempts/"+num(classroom::number(room.items[index],"id"));
+            resetMonitor();
+            const Json& selectedTest=room.items[index];
+            room.path=L"/attempts/"+num(classroom::number(selectedTest,"id"));
+            if(selectedTest.get("face_required").is<double>() && classroom::number(selectedTest,"face_required")) {
+                string jpeg;
+                if(!captureFace(window,jpeg)) {
+                    room.leave();room.message=L"Face verification cancelled. Enter test to retry.";sync();return;
+                }
+                roomStart("face",[this,jpeg]() -> Json {
+                    classroom::Object body;body["photo"]=Json(jpeg);
+                    return room.api.request(L"POST",room.path+L"/face",body);
+                });
+                room.message=L"Comparing your photo with the enrolled photo...";
+                return;
+            }
             roomStart("enter",[this]() -> Json {return room.api.enter(room.path);});
         }
     } else if(room.stage()=="submitted") {room.leave();roomList(false);}
-    else if(room.stage()=="received") roomStart("start",[this]() -> Json {return room.api.stage(room.path,"started");});
+    else if(room.stage()=="received") {
+        if(!room.waiting() && checkDevices(window,true) && room.inside() && !room.work.valid() && !monitor.offline && !monitor.rejoin) roomStart("start",[this]() -> Json {return room.api.stage(room.path,"started");});
+    }
+    else if(room.retrySave) {
+        int index=room.index();
+        roomStart("save",[this,index]() -> Json {return room.api.answer(room.path,index,room.heard);});
+    }
     else if(room.complete()) roomStart("finish",[this]() -> Json {return room.api.finish(room.path,room.stage());});
     else {
         control.reset();room.recording=true;

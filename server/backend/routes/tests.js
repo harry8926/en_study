@@ -8,9 +8,9 @@ router.get(
   '/tests',
   route((req) =>
     query(
-      'SELECT t.id,t.title,t.is_open,s.class_name,s.minutes,h.archived_at,h.archived_by' +
+      'SELECT t.id,t.title,t.is_open,EXISTS(SELECT 1 FROM face_tests WHERE test_id=t.id) AS face_required,s.class_name,s.minutes,w.start_at,w.end_at,h.archived_at,h.archived_by' +
         (req.user.role === 'viewer' ? '' : ',t.prompts') +
-        ' FROM tests t LEFT JOIN test_settings s ON s.test_id=t.id LEFT JOIN test_archives h ON h.test_id=t.id ORDER BY t.id DESC'
+        ' FROM tests t LEFT JOIN test_schedule w ON w.test_id=t.id LEFT JOIN test_settings s ON s.test_id=t.id LEFT JOIN test_archives h ON h.test_id=t.id ORDER BY t.id DESC'
     )
   )
 );
@@ -32,6 +32,13 @@ router.post(
       const prompts = materials.map((mid) => rows.find((r) => r.id === mid).sentence);
       const minutes = body.minutes === undefined ? 0 : body.minutes;
       ensure(Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440, 'Choose 0 to 1440 minutes.');
+      const start = body.start_at === undefined ? null : body.start_at;
+      let end = body.end_at === undefined ? null : body.end_at;
+      const valid = v => Number.isInteger(v) && v > 0 && v <= 2147483647;
+      ensure(start === null || valid(start), 'Invalid start time.');
+      ensure(end === null || (!minutes && valid(end)), 'Choose an end time or a duration.');
+      if (start && minutes) end = start + minutes * 60;
+      ensure(!end || (valid(end) && end > start), 'End must be after start.');
       const className = body.class_name === undefined ? '' : text(body.class_name, 80, true);
       const [test] = await db.execute('INSERT INTO tests(title,prompts) VALUES(?,?)', [
         text(body.title, 80),
@@ -42,6 +49,12 @@ router.post(
         className,
         minutes,
       ]);
+      if (body.face_required !== undefined && bool(body.face_required)) {
+        const [enrolled] = await db.query('SELECT user_id FROM face_enrollments WHERE user_id IN (?)', [students]);
+        ensure(enrolled.length === students.length, 'Enroll a face photo for every selected student first.');
+        await db.execute('INSERT INTO face_tests(test_id) VALUES(?)', [test.insertId]);
+      }
+      await db.execute('INSERT INTO test_schedule(test_id,start_at,end_at) VALUES(?,?,?)', [test.insertId, start, end]);
       await db.query('INSERT INTO attempts(test_id,user_id,answers) VALUES ?', [
         students.map((uid) => [test.insertId, uid, '[]']),
       ]);
@@ -89,7 +102,13 @@ router.patch(
         return;
       }
       ensure(!state.archived, 'Restore the archived test first.', 409);
-      await db.execute('UPDATE tests SET is_open=? WHERE id=?', [bool(req.body.open), tid]);
+      const open = bool(req.body.open);
+      if (open) {
+        const [past] = await db.execute('SELECT test_id FROM test_schedule WHERE test_id=? AND end_at<=UNIX_TIMESTAMP()', [tid]);
+        ensure(!past.length, 'The scheduled end has passed.', 409);
+      }
+      await db.execute('UPDATE tests SET is_open=? WHERE id=?', [open, tid]);
+      if (!open) await db.execute("UPDATE attempt_clocks c JOIN attempts a ON a.id=c.attempt_id SET c.deadline=LEAST(COALESCE(c.deadline,UTC_TIMESTAMP(3)),UTC_TIMESTAMP(3)) WHERE a.stage<>'submitted' AND a.test_id=?", [tid]);
     })
   )
 );

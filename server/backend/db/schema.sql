@@ -84,3 +84,44 @@ CREATE TABLE IF NOT EXISTS test_archives (
  roster JSON NOT NULL,
  FOREIGN KEY(test_id) REFERENCES tests(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+ user_id INT PRIMARY KEY,
+ avatar TEXT CHARACTER SET ascii NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS test_schedule (
+ test_id INT PRIMARY KEY,
+ start_at INT NULL,
+ end_at INT NULL,
+ INDEX(end_at),
+ FOREIGN KEY(test_id) REFERENCES tests(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS test_presence (
+ attempt_id INT PRIMARY KEY,
+ last_seen DATETIME(3) NOT NULL,
+ notified BOOLEAN NOT NULL DEFAULT FALSE,
+ INDEX(notified,last_seen),
+ FOREIGN KEY(attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS face_enrollments (
+ user_id INT PRIMARY KEY,
+ photo TEXT CHARACTER SET ascii NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS face_tests (
+ test_id INT PRIMARY KEY,
+ FOREIGN KEY(test_id) REFERENCES tests(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS face_passes (
+ attempt_id INT NOT NULL,
+ token_hash CHAR(64) NOT NULL,
+ PRIMARY KEY(attempt_id, token_hash),
+ FOREIGN KEY(attempt_id) REFERENCES attempts(id) ON DELETE CASCADE,
+ FOREIGN KEY(token_hash) REFERENCES sessions(token_hash) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

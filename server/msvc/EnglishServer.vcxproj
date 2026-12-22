@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{CC608F16-4949-4F91-B39A-D234C7E12120}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>EnglishServer</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v100</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\..\bin\server\</OutDir>
+    <IntDir>$(ProjectDir)build\$(Configuration)\</IntDir>
+    <TargetName>EnglishServer</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;NOMINMAX;_WIN32_WINNT=0x0601;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <AdditionalIncludeDirectories>$(ProjectDir)vendor\mysql\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <PreBuildEvent>
+      <Command>"$(VCInstallDir)bin\lib.exe" /nologo /machine:x64 /def:"$(ProjectDir)vendor\sodium\sodium.def" /out:"$(IntDir)sodium.lib"</Command>
+    </PreBuildEvent>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <TargetMachine>MachineX64</TargetMachine>
+      <AdditionalDependencies>httpapi.lib;ws2_32.lib;$(ProjectDir)vendor\mysql\lib\libmysql.lib;$(IntDir)sodium.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\faces.cpp" />
+    <ClCompile Include="..\face\matcher.cpp" />
+    <FaceAssets Include="$(ProjectDir)..\face\*.onnx;$(ProjectDir)..\face\LICENSE-*;$(ProjectDir)..\face\SHA256SUMS" />
+    <Runtime Include="$(ProjectDir)..\face\onnxruntime*.dll" />
+    <ClCompile Include="src\api.cpp" />
+    <ClCompile Include="src\attempts.cpp" />
+    <ClCompile Include="src\auth.cpp" />
+    <ClCompile Include="src\config.cpp" />
+    <None Include="..\server.conf.example" />
+    <ClCompile Include="src\database.cpp" />
+    <ClCompile Include="src\export.cpp" />
+    <ClCompile Include="src\log.cpp" />
+    <ClCompile Include="src\reports.cpp" />
+    <ClInclude Include="src\server.h" />
+    <ClCompile Include="src\tests.cpp" />
+    <ClCompile Include="src\windows.cpp" />
+    <None Include="src\workbook.inc" />
+    <ClInclude Include="..\..\client\include\picojson.h" />
+    <None Include="vendor\sodium\sodium.def" />
+    <Dashboard Include="$(ProjectDir)..\frontend\**\*" />
+    <Runtime Include="$(ProjectDir)vendor\mysql\lib\libmysql.dll;$(ProjectDir)vendor\sodium\libsodium.dll" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="ServerFiles" AfterTargets="Build">
+    <Copy SourceFiles="@(Dashboard)" DestinationFiles="@(Dashboard->'$(OutDir)frontend\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)..\server.conf.example" DestinationFolder="$(OutDir)" />
+    <Copy SourceFiles="$(ProjectDir)README.md" DestinationFolder="$(OutDir)" />
+    <Copy SourceFiles="@(FaceAssets)" DestinationFolder="$(OutDir)face" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(Runtime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)..\backend\db\schema.sql" DestinationFolder="$(OutDir)backend\db" />
+    <Copy SourceFiles="$(ProjectDir)vendor\mysql\COPYING;$(ProjectDir)vendor\mysql\README;$(ProjectDir)vendor\sodium\LICENSE" DestinationFolder="$(OutDir)licenses" />
+  </Target>
+</Project>

@@ -3,10 +3,11 @@ const express = require('express');
 
 const app = express();
 app.disable('x-powered-by');
+app.use(require('./logger').requests);
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
   next();
 });
 app.use(express.static(__dirname + '/../frontend'));

@@ -20,3 +20,13 @@ ipch/
 /server/node_modules/
 /server/.env
 /installer/EnglishPractice-Server-Node12.zip
+/installer/EnglishServer-Windows-x64.zip
+
+# Local database settings
+server.conf
+
+# Local server activity logs
+/server/logs/
+
+# Offline Windows helper used by the Node.js face verification route
+!/server/face/face-match.exe

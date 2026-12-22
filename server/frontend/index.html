@@ -19,12 +19,49 @@
       <button>Sign in</button>
     </form>
     <div id="desk" hidden>
-      <nav>
-        <button data-page="monitor">Live tests</button><button data-page="logs">Test logs</button
-        ><button data-page="reports">Reports</button><button data-page="archive">Archive</button
-        ><button data-page="tests">Tests</button><button data-page="materials">Materials</button
-        ><button data-page="users">Students</button><button data-page="staff">Staff</button>
+      <button id="menuToggle" aria-controls="navigation" aria-expanded="false">☰ Menu</button>
+      <nav id="navigation" aria-label="Dashboard">
+        <div>
+          <h2>Classroom</h2>
+          <a href="#monitor"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Live tests</a>
+          <a href="#tests"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3 M8 3h8v4H8z M8 14l3 3 5-6"/></svg>Tests</a>
+          <a href="#materials"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Materials</a>
+        </div>
+        <div>
+          <h2>Results</h2>
+          <a href="#logs"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2"/></svg>Test logs</a>
+          <a href="#reports"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18 M8 16v-4 M13 16V5 M18 16V9"/></svg>Reports</a>
+          <a href="#archive"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v5H2z M4 9v11h16V9 M10 13h4"/></svg>Archive</a>
+        </div>
+        <div>
+          <h2>People</h2>
+          <a href="#users"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 20v-1a6 5 0 0 0-12 0v1 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 6"/></svg>Students</a>
+          <a href="#staff"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 11l3 3 5-6"/></svg>Staff</a>
+        </div>
+        <div>
+          <h2>Account</h2>
+          <a href="#profile"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-11 14 0"/></svg>My profile</a>
+        </div>
       </nav>
+      <section hidden id="profile">
+        <h1>My profile</h1>
+        <div class="grid">
+          <form id="portrait" class="card">
+            <h2>Profile photo</h2>
+            <button>Save photo</button>
+            <p role="status"></p>
+          </form>
+          <form id="passwordChange" class="card">
+            <h2>Change password</h2>
+            <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>
+            <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required /></label>
+            <label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required /></label>
+            <p>Use 10–128 characters. Other sessions will be signed out.</p>
+            <button>Change password</button>
+            <p role="status"></p>
+          </form>
+        </div>
+      </section>
       <section id="monitor">
         <div class="monitorHeading">
           <h1>Live tests</h1>
@@ -162,7 +199,7 @@
             <h2>Staff account</h2>
             <label>Username<input name="username" required maxlength="40" autocomplete="off" /></label>
             <label
-              >Password<input
+              ><span class="passwordLabel">Password</span><input
                 name="password"
                 type="password"
                 autocomplete="new-password"
@@ -170,7 +207,7 @@
                 maxlength="128"
                 required
             /></label>
-            <p>Use at least 10 characters. Leave blank when editing to keep the current password.</p>
+            <p class="passwordHint">Use 10–128 characters.</p>
             <label
               >Role<select name="privilege">
                 <option value="viewer">Viewer</option>
@@ -197,7 +234,9 @@
             <label>Class name<input name="class_name" required maxlength="80" /></label>
             <label>Test name<input name="title" required maxlength="80" /></label>
             <label
-              >Time limit in minutes (0 for unlimited)<input
+              >Start (local time, optional)<input type="datetime-local" name="start_at" /></label>
+            <label>End (local time, optional)<input type="datetime-local" name="end_at" /></label>
+            <label>Duration in minutes (0 for no duration limit)<input
                 type="number"
                 name="minutes"
                 min="0"
@@ -205,6 +244,9 @@
                 value="0"
                 required
             /></label>
+            <p>Set an end or a duration. With a scheduled start, everyone shares the same deadline. Without one, the duration starts individually. Open the test to make it available.</p>
+            <label><input type="checkbox" name="face_required" /> Require face authentication</label>
+            <p>Every selected student needs an enrolled photo and a USB camera. Verification runs on the classroom server before entry.</p>
             <label>Sentences · select in reading order</label>
             <div class="choices" id="prompts"></div>
             <label>Students</label>
@@ -236,7 +278,7 @@
               >Username<input name="username" pattern="[a-zA-Z0-9._\-]{1,40}" required autocomplete="off"
             /></label>
             <label
-              >Password<input
+              ><span class="passwordLabel">Password</span><input
                 name="password"
                 autocomplete="new-password"
                 type="password"
@@ -244,8 +286,16 @@
                 maxlength="128"
                 required
             /></label>
-            <p>Use at least 10 characters. When editing, leave blank to keep the current password.</p>
+            <p class="passwordHint">Use 10–128 characters.</p>
             <label><input name="active" type="checkbox" checked /> Active</label>
+            <fieldset class="enrollment">
+              <legend>Face authentication</legend>
+              <p id="enrollStatus">No photo enrolled</p>
+              <label>Enroll or replace photo<input id="enrollFile" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+              <img id="enrollPreview" hidden width="96" height="96" alt="New enrollment photo" />
+              <p>Only enroll a verified, authorized photo with one face. Leave blank to keep the current enrollment. The avatar is separate.</p>
+              <label><input type="checkbox" id="removeFace" /> Remove enrollment</label>
+            </fieldset>
             <button>Save account</button> <button class="quiet" type="reset">Clear</button>
           </form>
           <div id="accounts"></div>

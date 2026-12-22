@@ -9,7 +9,7 @@
 #include <cstdint>
 
 namespace practice {
-struct Phase { enum Value { Loading, Listening, Scoring, Playing }; };
+struct Phase { enum Value { Loading, Listening, Scoring, Playing, Finished }; };
 class SharedValue {
     volatile LONG value;
 public:
@@ -20,6 +20,10 @@ public:
 };
 struct Control {
     SharedValue cancel,submit,level,seconds,phase;
+    bool audioActive() const {
+        LONG state=phase.load();
+        return !cancel && (state==Phase::Playing || (state==Phase::Listening && !submit));
+    }
     void reset() {
         cancel=false; submit=false; level=0; seconds=0; phase=Phase::Loading;
     }
@@ -97,6 +101,7 @@ public:
         }
         if(c.cancel) return Audio();
         c.phase=Phase::Scoring;
+        c.level=0;
         if(tooLong) throw std::runtime_error(advanced ? "Use a shorter reply, up to 15 seconds of speech." : "Recording too long. Try one sentence.");
         size_t first=pcm.size(),end=0;
         for(size_t j=0;j<pcm.size();j++) if(std::abs(int(pcm[j]))>300) {
@@ -140,6 +145,8 @@ inline void play(const Audio& a,int volume,Control& c) {
             signal.wait();
         }
     }
+    c.phase=Phase::Finished;
+    c.level=0;
     waveOutReset(device);
     if(ready) waveOutUnprepareHeader(device,&h,sizeof h);
     waveOutClose(device);

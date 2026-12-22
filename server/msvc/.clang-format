@@ -1,0 +1,5 @@
+BasedOnStyle: LLVM
+Standard: Cpp03
+ColumnLimit: 110
+IndentWidth: 4
+SortIncludes: false

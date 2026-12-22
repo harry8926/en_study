@@ -38,18 +38,22 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <TargetMachine>MachineX64</TargetMachine>
-      <AdditionalDependencies>winhttp.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ole32.lib;oleaut32.lib;strmiids.lib;uuid.lib;winhttp.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
       <Command>copy /Y "$(ProjectDir)..\..\desktop\sdk\windows\*.dll" "$(OutDir)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\ui\face.cpp" />
+    <ClCompile Include="src\ui\devices.cpp" />
     <ClCompile Include="src\ui\windows.cpp" />
     <ClCompile Include="src\speech\lesson.cpp" />
     <ClCompile Include="src\speech\basic.cpp" />
     <ClCompile Include="src\speech\speech.cpp" />
     <ClInclude Include="src\classroom\classroom.h" />
+    <ClInclude Include="src\classroom\rejoin.h" />
+    <ClInclude Include="src\classroom\monitor.h" />
     <ClInclude Include="src\classroom\room.h" />
     <ClInclude Include="include\picojson.h" />
     <ClInclude Include="src\speech\audio_win.h" />

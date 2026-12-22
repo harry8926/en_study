@@ -1,12 +1,20 @@
+import { setupProfile, avatarImage } from './js/profile.js';
 import { $, run } from './js/ui.js';
 import { request, state } from './js/api.js';
 import { openMonitor, monitor, closeDetail, clearMonitor } from './js/monitor.js';
 import { refreshLogs, clearLogs } from './js/logs.js';
 import { openReports, clearReport } from './js/reports.js';
 import { setupManagement } from './js/management.js';
+import { setupNavigation } from './js/navigation.js';
+
+const openProfile = setupProfile();
+const navigation = setupNavigation(show);
 const openManagement = setupManagement(show, reset);
 
 function reset() {
+  navigation.close();
+  $('portrait').reset();
+  $('passwordChange').reset();
   state.token = '';
   state.staffUser = null;
   clearMonitor();
@@ -40,12 +48,12 @@ function reset() {
 document.addEventListener('sessionexpired', reset);
 
 async function show(name, selected) {
+  $('passwordChange').reset();
   state.page = name;
   closeDetail();
   document.querySelectorAll('section').forEach((n) => (n.hidden = n.id !== name));
-  document
-    .querySelectorAll('nav button')
-    .forEach((b) => b.classList.toggle('active', b.dataset.page === name));
+  navigation.select(name);
+  if (name === 'profile') return openProfile();
   if (name === 'monitor') return openMonitor();
   if (name === 'logs') return refreshLogs();
   if (name === 'reports') return openReports(selected);
@@ -64,12 +72,9 @@ $('login').onsubmit = run(async () => {
   }
   state.staffUser = user;
   $('identity').textContent = user.username + ' · ' + user.role;
-  for (const b of document.querySelectorAll('nav button')) {
-    b.hidden =
-      b.dataset.page === 'staff'
-        ? user.role !== 'admin'
-        : user.role === 'viewer' && ['users', 'materials', 'tests'].includes(b.dataset.page);
-  }
+  user.avatar = (await request('/profile')).avatar;
+  $('identity').prepend(avatarImage(user.avatar));
+  navigation.setRole(user.role);
   $('login').hidden = true;
   $('desk').hidden = false;
   $('logout').hidden = false;
@@ -82,8 +87,6 @@ $('logout').onclick = run(async () => {
     reset();
   }
 });
-
-for (const b of document.querySelectorAll('nav button')) b.onclick = run(() => show(b.dataset.page));
 
 setInterval(() => {
   if (state.token && !document.hidden) {

@@ -1,7 +1,7 @@
 'use strict';
 const mysql = require('mysql2/promise');
 
-const env = process.env;
+const env = require('./config')();
 const pool = mysql.createPool({
   host: env.DB_HOST || '127.0.0.1',
   port: Number(env.DB_PORT || 3306),
