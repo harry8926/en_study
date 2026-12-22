@@ -19,13 +19,13 @@ public:
     void operator=(LONG v) {InterlockedExchange(&value,v);}
 };
 struct Control {
-    SharedValue cancel,submit,level,seconds,phase;
+    SharedValue cancel,submit,level,seconds,phase,exampleLine;
     bool audioActive() const {
         LONG state=phase.load();
         return !cancel && (state==Phase::Playing || (state==Phase::Listening && !submit));
     }
     void reset() {
-        cancel=false; submit=false; level=0; seconds=0; phase=Phase::Loading;
+        cancel=false; submit=false; exampleLine=0; level=0; seconds=0; phase=Phase::Loading;
     }
 };
 class Signal {

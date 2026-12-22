@@ -1,3 +1,9 @@
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 #include "lesson.h"
 #include <algorithm>
 #include <cmath>
@@ -23,6 +29,8 @@ typedef vector<vector<double> > Matrix;
 const int blank=40;
 const double neg=-numeric_limits<double>::infinity();
 
+#include "english_phones.h"
+
 // Compare Traditional and Simplified forms in the Mandarin lessons.
 map<string,string> lessonVariants() {
     ifstream input((languageDir(Language::Mandarin)+"variants.txt").c_str());
@@ -42,6 +50,7 @@ vector<string> tokens(string text) {
         } else if((c&240)==224 && i+2<text.size()) {
             cp=((c&15)<<12)|((text[i+1]&63)<<6)|(text[i+2]&63); i+=2;
         }
+        if(cp==0x2019 || cp==0x2018) {normalized+=char(39);continue;}
         if(cp==0x401 || cp==0x451) cp=0x435;
         if(cp>=0x410 && cp<=0x42f) cp+=32;
         if(cp>=0x430 && cp<=0x44f) {
@@ -132,8 +141,8 @@ double substitute(const Logits& x,const IDs& p,int k,int q,const Matrix& f,const
     }
     return total;
 }
-void retry() { throw runtime_error("Could not align speech. Read the entire line once in a quiet place."); }
-vector<Phone> alignPhones(const Logits& x,const IDs& p) {
+void retry() { throw AlignmentError(); }
+vector<Phone> phoneTimes(const Logits& x,const IDs& p) {
     int n=int(p.size());
     Path path(x.size(),vector<unsigned char>(2*n+1));
     auto end=trellis(x,p,false,&path).back();
@@ -148,6 +157,11 @@ vector<Phone> alignPhones(const Logits& x,const IDs& p) {
         }
         s-=path[t][s];
     }
+    return out;
+}
+vector<Phone> alignPhones(const Logits& x,const IDs& p) {
+    int n=int(p.size());
+    vector<Phone> out=phoneTimes(x,p);
     auto f=trellis(x,p);
     auto b=trellis(x,p,true);
     for(int k=0;k<n;++k) {
@@ -174,14 +188,41 @@ int Word::score() const {
     return phones.empty()?0:int(rounded(100*sum/phones.size()));
 }
 int autoSeconds(const string& s) { return max(5,3+int(tokens(s).size())); }
+static vector<string> comparisonTokens(string s) {
+    s.erase(remove(s.begin(),s.end(),'\''),s.end());
+    return tokens(s);
+}
+static double matchPercent(size_t count,int edits) {
+    return count?max(0.,100.*(1.-double(edits)/count)):0.;
+}
 double wordMatch(const string& target,const string& heard) {
-    auto normalize=[](string s) -> vector<string> {
-        s.erase(remove(s.begin(),s.end(),'\''),s.end());
-        return tokens(s);
-    };
-    auto a=normalize(target);
-    auto b=normalize(heard);
-    return a.empty()?0:max(0.,100.*(1.-double(distanceOf(a,b))/a.size()));
+    vector<string> a=comparisonTokens(target);
+    return matchPercent(a.size(),distanceOf(a,comparisonTokens(heard)));
+}
+void Report::compare(const string& target,const string& transcript) {
+    heard=transcript;
+    differences.clear();
+    vector<string> a=comparisonTokens(target), b=comparisonTokens(heard);
+    // Keep the edit path so feedback uses exactly the same costs as wordMatch.
+    vector<vector<int> > d(a.size()+1,vector<int>(b.size()+1));
+    for(size_t i=0;i<=a.size();++i) d[i][0]=int(i);
+    for(size_t j=0;j<=b.size();++j) d[0][j]=int(j);
+    for(size_t i=1;i<=a.size();++i)
+        for(size_t j=1;j<=b.size();++j)
+            d[i][j]=min(1+min(d[i-1][j],d[i][j-1]),d[i-1][j-1]+(a[i-1]!=b[j-1]));
+    size_t i=a.size(),j=b.size();
+    match=matchPercent(i,d[i][j]);
+    while(i || j) {
+        if(i && j && a[i-1]==b[j-1]) {--i;--j;continue;}
+        Difference edit;
+        if(i && j && d[i][j]==d[i-1][j-1]+1) {
+            edit.expected=a[--i]; edit.heard=b[--j];
+        } else if(i && d[i][j]==d[i-1][j]+1) edit.expected=a[--i];
+        else edit.heard=b[--j];
+        edit.position=int(i)+1;
+        differences.push_back(edit);
+    }
+    reverse(differences.begin(),differences.end());
 }
 string feedback(int s) {
     return s==10?"Excellent!":s>=8?"Congratulations!":s>=6?"Good work!":
@@ -191,12 +232,50 @@ string languageDir(Language::Value lang) {
     if(lang==Language::English) return assets;
     return lang==Language::Russian?"english/models/ru/":"english/models/zh/";
 }
-vector<Unit> readUnits(Language::Value lang) {
-    string path=languageDir(lang)+"family.txt";
-    ifstream input(path.c_str());
+static string trimField(const string& field) {
+    size_t first=field.find_first_not_of(" \t\r");
+    if(first==string::npos) return "";
+    return field.substr(first,field.find_last_not_of(" \t\r")-first+1);
+}
+Line parseUnitLine(const string& row) {
+    Line line;
+    string s=trimField(row);
+    size_t sep=s.find('|');
+    line.text=trimField(s.substr(0,sep));
+    if(sep==string::npos) {
+        // Original family.txt files prefix a role. A trailing | forces literal text.
+        if(s.size()>=2 && s[0]>='A' && s[0]<='C' && s[1]==' ') {
+            line.role=s[0]-'A';
+            line.text=trimField(s.substr(2));
+        }
+    } else {
+        size_t voiceSep=s.find('|',sep+1);
+        string speaker=trimField(s.substr(sep+1,voiceSep-sep-1));
+        for(int i=0;i<3;++i)
+            if(speaker==names[i] || speaker==string(1,char('A'+i))) line.role=i;
+        string id;
+        if(voiceSep!=string::npos) {
+            if(line.role<0 && !speaker.empty()) throw runtime_error("Expected Anna, Ben, Clara or A/B/C before the Piper ID.");
+            id=trimField(s.substr(voiceSep+1));
+        } else if(line.role<0) id=speaker;
+        if(!id.empty()) {
+            if(id.size()>3 || id.find_first_not_of("0123456789")!=string::npos)
+                throw runtime_error("Expected Anna, Ben, Clara, A/B/C or a Piper ID (0-903).");
+            istringstream input(id);
+            input>>line.voice;
+            if(line.voice>903) throw runtime_error("Piper ID must be 0-903.");
+        }
+    }
+    if(line.text.empty()) throw runtime_error("Missing sentence.");
+    return line;
+}
+static vector<Unit> readUnitFile(istream& input,const string& path,Language::Value lang,map<string,string>& readings) {
     vector<Unit> units;
+    int rowNumber=0;
     for(string s;getline(input,s);) {
-        if(!s.empty() && s[s.size()-1]=='\r') s.resize(s.size()-1);
+        ++rowNumber;
+        if(rowNumber==1 && s.compare(0,3,"\xef\xbb\xbf")==0) s.erase(0,3);
+        s=trimField(s);
         if(s.empty() || s[0]=='#') continue;
         if(s[0]=='@') {
             auto i=s.find('|');
@@ -204,63 +283,167 @@ vector<Unit> readUnits(Language::Value lang) {
             Unit u; u.title=s.substr(1,i-1); u.summary=s.substr(i+1);
             units.push_back(u);
         } else {
-            if(units.empty() || s.size()<3 || s[0]<'A' || s[0]>'C' || s[1]!=' ')
-                throw runtime_error("Invalid script line.");
-            Line line={s[0]-'A',s.substr(2)};
+            if(units.empty()) throw runtime_error("Expected @Title|Description before sentences.");
+            Line line;
+            try {line=parseUnitLine(s);}
+            catch(const runtime_error& error) {
+                ostringstream message;
+                message<<path<<" line "<<rowNumber<<": "<<error.what();
+                throw runtime_error(message.str());
+            }
+            if(lang==Language::Mandarin) line.pinyin=readings[line.text];
             units.back().lines.push_back(line);
         }
     }
     if(units.empty()) throw runtime_error("Missing "+path);
     for(size_t i=0;i<units.size();++i) {
-        const Unit& u=units[i];
-        for(int role=0;role<3;++role)
-        if(u.lines.size()<11 || !any_of(u.lines.begin(),u.lines.end(),[&](const Line& l){return l.role==role;}))
-            throw runtime_error("Each unit needs 11 or more lines and all three roles.");
+        if(units[i].lines.empty()) throw runtime_error("Empty unit: "+units[i].title);
+    }
+    return units;
+}
+vector<Unit> readUnits(Language::Value lang,const string& materials) {
+    string path=languageDir(lang)+"family.txt";
+    ifstream input(path.c_str());
+    map<string,string> readings;
+    if(lang==Language::Mandarin) {
+        ifstream file((languageDir(lang)+"pinyin.txt").c_str());
+        for(string row;getline(file,row);) {
+            if(!row.empty() && row[row.size()-1]=='\r') row.resize(row.size()-1);
+            size_t sep=row.find('|');
+            if(sep!=string::npos) readings[row.substr(0,sep)]=row.substr(sep+1);
+        }
+    }
+    vector<Unit> units=readUnitFile(input,path,lang,readings);
+    if(!materials.empty()) {
+        const char* code=lang==Language::English?"en":lang==Language::Russian?"ru":"zh";
+        for(size_t i=0;i<units.size();++i) {
+            ostringstream file;
+            file<<materials<<"/"<<code<<"/"<<i+1<<".txt";
+            ifstream custom(file.str().c_str());
+            if(!custom) continue;
+            vector<Unit> replacement=readUnitFile(custom,file.str(),lang,readings);
+            if(replacement.size()!=1) throw runtime_error("Expected one unit in "+file.str());
+            units[i]=replacement.front();
+        }
     }
     return units;
 }
 
-struct Lexicon::Data { map<string,Variants> dict; };
+struct Lexicon::Data { map<string,Variants> dict; map<string,string> estimates; };
 Lexicon::Lexicon():data(make_shared<Data>()) {
-    ifstream file(string(assets)+"study/lexicon.txt");
-    if(!file) throw runtime_error("Missing study/lexicon.txt");
-    for(string line;getline(file,line);) {
-        string w,ph;
-        istringstream input(line);
-        if(!(input>>w)) continue;
-        IDs ids;
-        while(input>>ph) {
-            auto i=find(arpa.begin(),arpa.end(),ph);
-            if(i==arpa.end()) throw runtime_error("Unknown phoneme: "+ph);
-            ids.push_back(int(i-arpa.begin()));
+    map<string,int> id;
+    for(size_t n=0;n<arpa.size();++n) id[arpa[n]]=int(n);
+    const string paths[]={string(assets)+"study/lexicon.txt","english/models/en/cmudict.dict"};
+    for(int pass=0;pass<2;++pass) {
+        ifstream file(paths[pass].c_str());
+        if(!file && !pass) throw runtime_error("Missing study/lexicon.txt");
+        for(string line;getline(file,line);) {
+            istringstream input(line);
+            string w,ph;
+            if(!(input>>w) || w[0]=='#') continue;
+            size_t variant=w.find('(');
+            if(variant!=string::npos) w.resize(variant);
+            IDs ids;
+            while(input>>ph && ph[0]!='#') {
+                if(ph[ph.size()-1]>='0' && ph[ph.size()-1]<='2') ph.resize(ph.size()-1);
+                if(!id.count(ph)) throw runtime_error("Unknown phoneme: "+ph);
+                ids.push_back(id[ph]);
+            }
+            if(ids.empty()) continue;
+            Variants& list=data->dict[w];
+            if(find(list.begin(),list.end(),ids)==list.end()) list.push_back(ids);
         }
-        if(!ids.empty()) data->dict[w].push_back(ids);
     }
 }
 void Lexicon::validate(const string& text) const {
     auto words=tokens(text);
     if(words.empty()) throw runtime_error("Empty line.");
-    for(size_t i=0;i<words.size();++i) if(!data->dict.count(words[i])) throw runtime_error("No pronunciation for "+words[i]);
+    for(size_t i=0;i<words.size();++i) if(!data->dict.count(words[i])) {
+        IDs estimate=estimatedPhones(words[i]);
+        if(estimate.empty()) throw AlignmentError();
+        data->dict[words[i]].push_back(estimate);
+        data->estimates[words[i]]=phonemize(words[i],true);
+    }
 }
-string Lexicon::pronunciation(const string& text) const {
+string Lexicon::pronunciation(const string& text,bool useEspeak) const {
+    if(useEspeak) {
+        string spoken=phonemize(text,true);
+        return spoken.empty()?"":"/"+spoken+"/";
+    }
     auto words=tokens(text);
     if(words.empty()) return "";
     string result="/";
     for(size_t i=0;i<words.size();++i) {
         auto found=data->dict.find(words[i]);
-        if(found==data->dict.end()) return "";
         if(i) result+=" ";
+        if(data->estimates.count(words[i])) {result+=data->estimates.at(words[i]);continue;}
+        if(found==data->dict.end()) {
+            string estimate=phonemize(words[i],true);
+            if(estimate.empty()) return pronunciation(text,true);
+            result+=estimate;
+            continue;
+        }
         const IDs& phones=found->second.front();
         for(size_t j=0;j<phones.size();++j) result+=ipa[phones[j]];
     }
     return result+"/";
 }
-Report Lexicon::evaluate(const string& script,const Logits& x) const {
-    validate(script);
-    auto words=tokens(script);
-    vector<IDs> parts;
-    for(size_t i=0;i<words.size();++i) parts.push_back(data->dict.at(words[i]).front());
-    IDs greedy, target=flatten(parts);
+int gradeLength(const Unit& unit,int grade) {
+    int count=int(unit.lines.size());
+    return grade==GradeCount?count:min(count,2*grade);
+}
+
+// Align the uninterrupted reading once. Use boundaries between phones to
+// restrict the expensive alternative-pronunciation and GOP passes to one line.
+Report Lexicon::passage(const vector<Line>& lines,const Logits& x) const {
+    IDs ids;
+    vector<size_t> ends;
+    for(size_t i=0;i<lines.size();++i) {
+        validate(lines[i].text);
+        vector<string> words=tokens(lines[i].text);
+        for(size_t j=0;j<words.size();++j) {
+            const IDs& phones=data->dict.at(words[j]).front();
+            ids.insert(ids.end(),phones.begin(),phones.end());
+        }
+        ends.push_back(ids.size());
+    }
+    if(ids.empty() || x.size()<ids.size()) retry();
+    vector<Phone> times=phoneTimes(x,ids);
+    Report total;
+    size_t start=0;
+    for(size_t i=0;i<lines.size();++i) {
+        size_t k=ends[i];
+        size_t end=k==ids.size()?x.size():(times[k-1].endMs+times[k].startMs)/40;
+        Report part;
+        try {
+            part=evaluate(lines[i].text,Logits(x.begin()+start,x.begin()+end));
+        } catch(const AlignmentError&) {
+            // An unalignable line receives zero rather than disappearing from the average.
+            total.lineScores.push_back(-1);
+            start=end;
+            continue;
+        }
+        total.lineScores.push_back(rounded(part.score));
+        total.score+=part.score;
+        if(!total.heardPhones.empty()) total.heardPhones+="  |  ";
+        total.heardPhones+=part.heardPhones;
+        for(size_t j=0;j<part.words.size();++j) {
+            Word& word=part.words[j];
+            for(size_t q=0;q<word.phones.size();++q) {
+                word.phones[q].startMs+=int(start)*20;
+                word.phones[q].endMs+=int(start)*20;
+            }
+            total.words.push_back(word);
+        }
+        start=end;
+    }
+    if(total.words.empty()) retry();
+    total.pronunciation=total.score=rounded(total.score/lines.size());
+    return total;
+}
+
+static IDs decodedPhones(const Logits& x) {
+    IDs greedy;
     int prev=-1;
     for(size_t i=0;i<x.size();++i) {
         const auto& row=x[i];
@@ -269,6 +452,26 @@ Report Lexicon::evaluate(const string& script,const Logits& x) const {
         if(q!=prev && q<39) greedy.push_back(q);
         prev=q;
     }
+    return greedy;
+}
+static string ipaSequence(const IDs& phones) {
+    string text;
+    for(size_t i=0;i<phones.size();++i) {
+        if(i) text+=' ';
+        text+=ipa[phones[i]];
+    }
+    return text;
+}
+string Report::detectedPhones(const Logits& frames) {
+    return ipaSequence(decodedPhones(frames));
+}
+
+Report Lexicon::evaluate(const string& script,const Logits& x) const {
+    validate(script);
+    auto words=tokens(script);
+    vector<IDs> parts;
+    for(size_t i=0;i<words.size();++i) parts.push_back(data->dict.at(words[i]).front());
+    IDs greedy=decodedPhones(x), target=flatten(parts);
     if(greedy.size()<3 || distanceOf(greedy,target)>0.65*target.size()) retry();
     for(size_t i=0;i<words.size();++i) {
         auto& choices=data->dict.at(words[i]);
@@ -285,6 +488,7 @@ Report Lexicon::evaluate(const string& script,const Logits& x) const {
     }
     auto phones=alignPhones(x,flatten(parts));
     Report result;
+    result.heardPhones=ipaSequence(greedy);
     size_t index=0;
     for(size_t i=0;i<parts.size();++i) {
         Word w; w.text=words[i];
@@ -294,7 +498,7 @@ Report Lexicon::evaluate(const string& script,const Logits& x) const {
         }
         result.words.push_back(w);
     }
-    result.score=rounded(100*result.score/phones.size());
+    result.pronunciation=result.score=rounded(100*result.score/phones.size());
     return result;
 }
 } // namespace practice

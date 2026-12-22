@@ -85,7 +85,12 @@ static void issueModels(const wchar_t* secret,const wchar_t* request,const wchar
     check(ok && n==SignatureSize,"Cannot wrap the model keys. Check the bundle file.");
     issue(secret,id.c_str(),output,mask,&wrapped[0]);
 }
+#include "dialog.inc"
 int wmain(int argc,wchar_t** argv) {
+    if(argc==1) {
+        FreeConsole();
+        return DialogBoxParamW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(ISSUER_DIALOG),NULL,issuerDialog,0)==-1?1:0;
+    }
     try {
         if(argc==4 && std::wstring(argv[1])==L"init") initialize(argv[2],argv[3]);
         else if((argc==5 || argc==6) && std::wstring(argv[1])==L"issue")

@@ -8,6 +8,8 @@ A native Windows C++ application for English, Russian and Mandarin Chinese study
 
 ## Choose a practice language
 
+Click **Home** in the sidebar to return to language selection. Finish the current recording, conversation or test first.
+
 On each launch, select **English**, **Russian** or **Mandarin Chinese** to enter the existing practice screen. The last available selection receives keyboard focus. Use **Settings → Practice language** to switch later. If you launch with a WAV path, the recording opens after language selection.
 
 ![Language chooser with a Russian-only test license](tests/language-picker-wine.png)
@@ -137,15 +139,17 @@ The perpetual license applies to the installation ID in this Windows user profil
 
 ## Russian and Mandarin Chinese practice
 
-Choose **Russian** or **Mandarin Chinese** at startup or through **Settings → Practice language**. Select **Study → Hear example** to hear the current sentence. Use **Record my voice** and **Submit reply** to see the transcript and match score. In **Conversation**, pick a role and start a unit. Each language has five units with 12 lines each. Switching languages resets the current line and keeps separate best scores. The interface and classroom tests remain in English.
+Choose **Russian** or **Mandarin Chinese** at startup or through **Settings → Practice language**. Select **Study → grade → unit → Hear example** to hear the current sentence. Use **Record my voice** and **Submit reply** to see the transcript and match score. In **Conversation**, pick a role and start a unit. Each language has five units with 12 lines each. Switching languages resets the current line and keeps separate best scores. The interface and classroom tests remain in English.
 
 | Practice language | Voice | Recognition | Feedback |
 | --- | --- | --- | --- |
 | English (default) | LibriTTS | Whisper Tiny.en | IPA and English pronunciation scoring |
-| Russian | [Irina](models/ru/) | [Zipformer transducer](models/ru/asr/) | Word match, ignoring case and treating ё like е |
-| Mandarin Chinese | [Huayan](models/zh/) | [Zipformer CTC](models/zh/asr/) | Character match against Simplified Chinese scripts |
+| Russian | [Irina](models/ru/) | [Zipformer transducer](models/ru/asr/) | Word match (ignoring case and treating ё like е) and sound similarity |
+| Mandarin Chinese | [Huayan](models/zh/) | [Zipformer CTC](models/zh/asr/) | Character match, sound similarity and tone-marked pinyin |
 
 The two new languages use one voice for all roles. Speaker IDs and phoneme-level GOP are English-only. Transcript scores measure how closely the recognized text matches the script. Recognition can confuse words and homophones, even in synthesized examples. Mandarin comparison accepts [common Traditional forms in the lessons](models/zh/variants.txt) while showing the original transcript. It does not evaluate tones.
+
+Mandarin prompts, sentence lists and visible conversation turns include tone-marked [pinyin](models/zh/pinyin.txt). Each row pairs the exact script text with its reading, separated by `|`. Update both files when editing a Mandarin script. Hiding a script also hides its pinyin.
 
 The Windows installer and portable export include [Russian Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2) and [Mandarin Zipformer CTC](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2) from sherpa-onnx. Recognition models and their token files are under each language's `asr/` directory. The voice models, speech synthesis tokens and lesson scripts are one level above. Both voices use the existing eSpeak data. The Russian pack occupies about 130 MiB and the Mandarin pack about 120 MiB. Optional encryption still covers only the four English models. The new packs remain unencrypted.
 
@@ -266,33 +270,88 @@ Both Windows build paths compile [EnglishPractice.rc](client/EnglishPractice.rc)
 
 ## Study
 
-English Study shows IPA below the sentence before you speak. For example, **look** appears as /lʊk/. The guide uses the first dictionary pronunciation for each word and omits stress marks. Scoring can select another accepted pronunciation from your recording.
+[Grade selection](tests/grade-portals.png) · [Whole-unit practice](tests/whole-reading.png) · [Speech feedback](tests/study-review.png) · [Mandarin pinyin](tests/study-pinyin.png)
 
-1. Choose a unit in the sidebar. Use the line menu or the arrow buttons to pick a sentence. Click **Hear example** for the selected character’s voice.
-2. Click **Record my voice**, wait for **Listening**, read the full sentence and click **Submit reply**. Study stops automatically at 15 seconds. **Open WAV** accepts a short mono PCM16 recording of the displayed sentence.
-3. Review the sentence score, each word, phoneme scores and approximate times. **My voice** plays the take. Select a word and click **Play word** to hear that part of your recording.
-4. Repeat or select the right arrow. The take stays in memory until you change lines, switch modes, record again or close the app.
+To practice from memory, turn on **Settings → Hide script in Study** and click **Save settings**. Choose a numbered speaker line or **All sentences**, listen to the example and record your response. The sentence, IPA and pinyin stay hidden during practice. The score review shows the original for comparison. This setting is saved separately from the Conversation switches.
 
-For a microphone-free test, select *The red bicycle*, line 1, and open [bride.wav](tests/bride.wav). This synthetic Piper example deliberately says “bride” where the script says “bright”. Look for a low final /t/ score and the competing /d/. You can also pass a WAV path as the first argument. It uses line 1 of the last saved unit.
+Study feedback shows **Original**, **Recognized**, the detected English sounds and a score summary out of 10. The review counts transcript differences separately from pronunciation flags for both single sentences and whole readings. Review missing, extra and substituted words or Mandarin characters against the script. Speech recognition can make mistakes. **Detected sounds** shows an approximate IPA sequence decoded from the English recording. It can contain recognition errors. Compare it with the reference IPA above the script and the individual sound scores below.
+
+### Practice your own English sentence offline
+
+1. Choose **English → Study → My sentence** on the grade or unit selection screen. Type or paste one sentence and choose **Practice**. Try “I would like to improve my English.” The app keeps this practice text in memory for the session.
+2. Select **Settings → English pronunciation** and save. **CMUdict + fallback** uses the first dictionary pronunciation without stress marks and asks eSpeak NG about unknown words. **eSpeak NG** generates US English IPA for the complete sentence, including stress. Turn off **Hide script in Study** to see it before recording.
+3. Choose **Hear example** for Piper audio, then **Record my voice** and **Submit reply**. Use **Show details** for feedback or **Edit sentence** to try new text. The text box accepts 500 characters. Keep recordings within 15 seconds.
+
+The selector controls reference IPA. Piper remains the playback voice. HuBERT scores use dictionary variants where available. For unknown words, the app approximates English model phones from eSpeak NG. If it cannot map or align the sounds, the pronunciation assessment is unavailable. Names, numbers and invented words can produce different spellings or incorrect pronunciations. Whisper recognition errors can affect the word score.
+
+The Windows client reads the shared lesson lexicon first and adds the [full CMU dictionary](models/en/cmudict.dict) ([license](models/en/LICENSE.cmudict), [upstream](https://github.com/cmusphinx/cmudict)). Keep both files in `english/models/en` when copying the project offline. The included `sherpa-onnx-c-api.dll` exports eSpeak NG and uses `app/src/main/assets/voice/espeak-ng-data`. No separate eSpeak executable or internet connection is required. For Linux speech tests, set `TEST_ESPEAK=1` with `libespeak-ng.so.1` on the library path and run `bash tests/run.sh models`.
+
+
+1. Choose **Study**, then **Grade 1** through **Grade 6**. Each grade uses the five Family Album units in the selected language. Grades progressively reveal the first 2, 4, 6, 8, 10 or all 12 sentences. These are reading lengths, not school proficiency ratings.
+2. Open a story from the main view or the numbered sidebar. Click **Back** beside **Home** to return to the unit list. Click **Back** again to choose a grade. **Study** goes directly to grade selection. Conversation always uses the complete story.
+3. Pick a sentence in **Practice this line**, in the line menu or with the arrows. **Hear example** plays that speaker. **Record my voice** starts a single attempt of up to 15 seconds.
+4. Choose **All sentences** for the selected grade and unit. **Play all** plays each role in sequence. Choose **Record all sentences**, wait for **Listening**, then read every role in order. Pause briefly between sentences. Click **Submit reply** when done. The time limit is 15 seconds per sentence combined, up to 3 minutes for Grade 6. **Open WAV** accepts a mono PCM recording within the same limit.
+5. English whole readings use short HuBERT windows joined on the 20 ms frame grid. The app aligns the complete script, then calculates pronunciation scores per sentence. The unit score averages those scores out of 100. An unaligned line counts as zero. If no line aligns, the app still displays the transcript and asks you to retry the pronunciation assessment. Russian and Mandarin use transcript matching for the complete reading.
+6. **My voice** plays the recording. For English, click **Show details**, select a word and click **Play word** to hear that part. Switch between **Sentences** and **Scores** to review. Changing the selected line or unit, starting another take, or leaving Study clears the recording.
+
+For a microphone-free test, select *The red bicycle*, line 1, and open [bride.wav](tests/bride.wav). This synthetic Piper example deliberately says “bride” where the script says “bright”. Click **Show details** and look for a low final /t/ score and the competing /d/. You can also pass a WAV path as the first argument. It uses line 1 of the last saved unit.
 
 ## Conversation
 
 1. Select **Conversation**, a unit and the role you want to speak. Anna, Ben and Clara each have four turns. The computer voices the other two roles.
-2. For English, choose a scoring mode. Open **Settings** to adjust the reply timer, speaker IDs, speed and volume. Click **Save settings** to return. In Settings, use **Listen only** to hide bot scripts and **Hide my script** to practice from memory. The level indicator moves during recording and playback. The recognized reply remains visible. In hidden-script mode detailed pronunciation feedback appears after the last turn.
-3. Click **Start conversation**. When the microphone opens, speak once. Click **Submit reply** or wait for the timer. **Pause** interrupts the current line and **Resume** restarts it. **Skip turn** advances, and **End** leaves the session. Model loading or an inference in progress can delay cancellation.
-4. Review the final score out of 10 and the personal best for your unit, role and scoring mode. Silence and skipped learner turns earn zero. If the audio cannot be aligned, retry the turn or skip it.
+2. For English, choose a scoring mode. Open **Settings** to adjust the reply timer, speaker IDs, speed and volume. Click **Save settings** to return. In Settings, use **Listen only** to hide bot scripts and **Hide my script** to practice from memory. The level indicator moves during recording and playback. The recognized reply remains visible. Use **Show details** after the last turn for pronunciation feedback.
+3. Click **Start conversation**. Each bot’s name appears first. Once playback finishes, the sentence and any Mandarin pinyin appear briefly at the top and stay in the conversation history. **Listen only** keeps them hidden. Skipping playback leaves the sentence hidden. When the microphone opens, speak once. Click **Submit reply** or wait for the timer. **Pause** interrupts the current line and **Resume** restarts it. **Skip turn** advances, and **End** leaves the session. Model loading or an inference in progress can delay cancellation.
+4. Review the final score out of 10 and the personal best for your unit, role and scoring mode. The final review totals only your turns. Scroll through the line numbers to find the original text, microphone transcript and estimated English IPA. **Hide my script** postpones the original text and corrections until the conversation ends. Silence and skipped learner turns earn zero. An unaligned Advanced turn retains the transcript and earns zero for pronunciation.
 
 | Setting | Behavior |
 | --- | --- |
 | Auto | Three preparation seconds plus one per word or Mandarin character, minimum five seconds |
 | Fixed | 1–3600 seconds, initially 60 |
 | No limit | Wait for Submit, even after silence |
-| English speaker IDs | 0–903 per role. Anna, Ben and Clara start at 0, 66 and 4 |
+| Piper voice dropdowns | Select an English voice for each role. Anna, Ben and Clara start at 0, 66 and 4. |
 | Speed / volume | 50–150% speed and 0–100% playback volume for generated voices |
 
 The reply timer controls when capture ends. Advanced scoring accepts one line with up to 15 seconds of speech. The recorder discards extended quiet periods. Word match and Basic scoring have a one-hour retained-audio safety limit. Preferences and best scores are saved under `%LOCALAPPDATA%\VoiceNotes\English.ini`. The app keeps microphone recordings in memory. Online tests send transcripts to the teacher server for MySQL storage and scoring.
 
+The client shows separate **Text** and **Pronunciation** scores for English Advanced mode on each learner turn and at the end of the conversation. Each score uses one decimal place out of 10. The selected evaluation mode still determines the overall score and personal best. Hidden corrections appear after the final turn.
+
+### Writing a unit with optional speakers
+
+For the Windows client, copy [the example unit](materials/en/1.example.txt) to `english/materials/en/1.txt` and restart the app. This replaces only the first English unit. Use slots `1.txt` through `5.txt` under `en`, `ru` or `zh`. Rename the file to restore the bundled unit. The Android assets stay unchanged.
+
+Save the file as UTF-8. Start with one title and summary, then write one sentence per line.
+
+```text
+@The red bicycle|A family photo
+Look at that bright red bicycle!|Anna
+Your aunt learned to ride on that bike.|B
+I remember that yellow helmet!|Clara|66
+Did she ride all the way home?|66
+```
+
+- **Anna, Ben, Clara** or **A, B, C** select the conversation role and its configured voice.
+- For a sentence without a speaker, choose **Settings → Piper voices → Default speaker** and save. Anna is the initial default. A numeric English Piper ID (0–903) alone keeps the default role for Conversation.
+- Use `Sentence|Clara|66` to specify both a role and a suggested voice. Clara remains selectable in Conversation regardless of the voice ID.
+- The original prefix format, such as `B Your aunt learned to ride on that bike.`, still works. For a literal sentence beginning with the article A, use a trailing separator as in `A photo brings back a story.|`.
+- Conversation offers only roles present in the unit. Use Study to hear every line. Mandarin pinyin appears for sentences in `english/models/zh/pinyin.txt`.
+
+### Selecting a Piper voice
+
+[View the Piper dropdowns in Settings](tests/piper-voices.png)
+
+Turn on **Settings → Piper voices → Use my voices** to override voice IDs in English materials. For example, if Clara is set to 4, `Hello!|Clara|66` plays with voice 4 when enabled and voice 66 when disabled. This switch starts off and applies to **Hear example**, **Play all** and bot turns. Lines without an ID always use the selected voice.
+
+In **Settings → Piper voices**, open the dropdown under Anna, Ben or Clara. Each English entry shows the speaker ID (0–903) and its LibriTTS label when the model metadata is available. Choose **Save settings**, then select a line for that role in Study and press **Hear example**. Saved speaker IDs from earlier versions are retained. The Russian and Mandarin packs have a single voice, so their selectors show Irina or Huayan and are disabled.
+
 ## How practice is scored
+
+After a Study recording or the final Conversation turn, click **Show details** to review missing, extra and substituted words, flagged sounds and skipped lines. In English Study you can also select an aligned word and click **Play word** to hear your attempt. **Hide details** returns to the summary without removing the transcript.
+
+**Total** uses the selected scoring mode. **Words** measures transcript accuracy, or **Characters** for Mandarin. **Pronunciation** shows the English acoustic alignment score. All three use a 10-point scale. In English Study and Advanced Conversation the total can equal pronunciation. A skipped reply counts as zero toward the total. The pronunciation average includes only replies with alignment. Russian and Mandarin show sound similarity separately and mark pronunciation unavailable.
+
+Each missing, extra or substituted word counts once. Mandarin uses characters. Each aligned English sound scoring below 60/100 counts as one pronunciation flag, so a word can have multiple flags. These are practice cues and can include recognition errors. Skips and unaligned speech appear separately. A recording without phone alignment shows **not assessed** for pronunciation flags. English Word match and Basic also display supplementary phoneme feedback for takes up to 15 seconds when alignment succeeds. This does not change their scoring formulas.
+
+**Sound similarity** compares the recording with synthesized reference audio. It is an estimate of acoustic resemblance, not a phoneme or Mandarin tone assessment. It appears in Russian, Mandarin and English Word match or Basic modes for recordings up to three minutes. For longer replies, the client displays the text result and omits the sound estimate from the average.
 
 Russian and Mandarin use [transcript matching](#russian-and-mandarin-chinese-practice). The following modes apply to English.
 

@@ -59,6 +59,7 @@
     <ClInclude Include="src\speech\audio_win.h" />
     <ClInclude Include="src\licensing\issuer_public.h" />
     <ClInclude Include="src\speech\lesson.h" />
+    <ClInclude Include="src\speech\english_phones.h" />
     <ClInclude Include="src\speech\model.h" />
     <ClInclude Include="src\licensing\license.h" />
     <ClInclude Include="src\ui\modern.h" />

@@ -124,7 +124,7 @@ struct Speech::Impl {
 };
 Speech::Speech():impl(new Impl) {}
 Speech::~Speech() {}
-string Speech::pronunciation(const string& script) const {return impl->lexicon.pronunciation(script);}
+string Speech::pronunciation(const string& script,bool useEspeak) const {return impl->lexicon.pronunciation(script,useEspeak);}
 
 static Audio resample(const float* samples,int count,int rate) {
     double step=rate/16000.;
@@ -137,7 +137,7 @@ static Audio resample(const float* samples,int count,int rate) {
     return audio;
 }
 
-Audio loadWave(const WavePath& path) {
+Audio loadWave(const WavePath& path,int maxSeconds) {
 #ifdef _WIN32
     FILE* file=_wfopen(path.c_str(),L"rb");
 #else
@@ -147,13 +147,13 @@ Audio loadWave(const WavePath& path) {
     unique_ptr<FILE,int(*)(FILE*)> stream(file,fclose);
     fseek(file,0,SEEK_END);
     long n=ftell(file);
-    if(n<44 || n>4*1024*1024) throw runtime_error("Choose a short mono PCM WAV file (4 MB maximum).");
+    if(n<44 || n>maxSeconds*192000+1048576) throw runtime_error("Choose a smaller mono PCM WAV file.");
     vector<char> bytes(static_cast<size_t>(n));
     rewind(file);
     if(fread(&bytes[0],1,bytes.size(),file)!=bytes.size()) throw runtime_error("Cannot read the WAV file.");
     auto wave=own(SherpaOnnxReadWaveFromBinaryData(&bytes[0],int(bytes.size())),SherpaOnnxFreeWave);
     if(wave->sample_rate<8000 || wave->sample_rate>96000 || wave->num_samples<1 ||
-       wave->num_samples>15*wave->sample_rate) throw runtime_error("Use a mono PCM WAV file of up to 15 seconds.");
+       wave->num_samples>maxSeconds*wave->sample_rate) throw runtime_error("Choose a mono PCM WAV within the displayed time limit.");
     return resample(wave->samples,wave->num_samples,wave->sample_rate);
 }
 
@@ -222,30 +222,81 @@ string Speech::transcribe(const Audio& audio,Language::Value lang) {
     return heard;
 }
 
+Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Value lang) {
+    if(lines.empty() || audio.size()<4800) throw runtime_error("Read the entire unit and submit again.");
+    string script;
+    for(size_t i=0;i<lines.size();++i) script+=(i?" ":"")+lines[i].text;
+    Report result;
+    if(lang!=Language::English) {
+        result.compare(script,transcribe(audio,lang));
+        result.score=result.match;
+        Audio reference;
+        for(size_t i=0;i<lines.size();++i) {
+            Audio part=speak(lines[i].text,0,1.f,lang);
+            reference.insert(reference.end(),part.begin(),part.end());
+        }
+        result.similarity=basicSimilarity(audio,reference);
+        return result;
+    }
+    if(!impl->model) {
+        unique_ptr<Hubert> m(new Hubert);
+        m->open();
+        impl->model=std::move(m);
+    }
+    Logits frames;
+    // Keep windows under 15 seconds. Cut near quiet pauses on the 20 ms
+    // frame grid, with one extra frame of context for the convolution.
+    size_t start=0;
+    while(start<audio.size()) {
+        size_t end=audio.size();
+        if(end-start>240000) {
+            double best=1e100;
+            for(size_t i=start+160000;i<=start+233600;i+=320) {
+                double energy=inner_product(audio.begin()+i-800,audio.begin()+i+800,audio.begin()+i-800,0.);
+                if(energy<=best) {best=energy;end=i+320;}
+            }
+        }
+        if(end-start<4800) break;
+        Logits rows=impl->model->infer(Audio(audio.begin()+start,audio.begin()+end));
+        frames.insert(frames.end(),rows.begin(),rows.end());
+        if(end==audio.size()) break;
+        start+=rows.size()*320;
+    }
+    try {result=impl->lexicon.passage(lines,frames);}
+    catch(const AlignmentError&) {result.lineScores.assign(lines.size(),-1);}
+    if(find(result.lineScores.begin(),result.lineScores.end(),-1)!=result.lineScores.end())
+        result.heardPhones=Report::detectedPhones(frames);
+    result.compare(script,transcribe(audio,lang));
+    return result;
+}
+
 Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study,Language::Value lang) {
     Report r;
     if(audio.size()<3200) throw runtime_error("No speech detected. Try again.");
-    if(lang!=Language::English) {
-        r.heard=transcribe(audio,lang);
-        r.score=r.match=wordMatch(target,r.heard);
-        return r;
-    }
-    if(study || mode==Mode::Advanced) {
-        if(!impl->model) {
-            unique_ptr<Hubert> m(new Hubert);
-            m->open();
-            impl->model=std::move(m);
+    // Word and Basic retain their own score, with supplemental sound feedback
+    // when the take fits HuBERT. Never lose a text result if this extra pass fails.
+    bool required=study || mode==Mode::Advanced;
+    if(lang==Language::English && (required || (audio.size()>=4800 && audio.size()<=240000))) {
+        try {
+            if(!impl->model) {
+                unique_ptr<Hubert> m(new Hubert);
+                m->open();
+                impl->model=std::move(m);
+            }
+            Logits frames=impl->model->infer(audio);
+            try {r=impl->lexicon.evaluate(target,frames);}
+            catch(const AlignmentError&) {r.heardPhones=Report::detectedPhones(frames);}
+        } catch(const runtime_error&) {
+            if(required) throw;
         }
-        r=impl->lexicon.evaluate(target,impl->model->infer(audio));
     }
-    if(!study) {
-        r.heard=transcribe(audio);
-        r.match=wordMatch(target,r.heard);
-        if(mode==Mode::Words) r.score=r.match;
-        if(mode==Mode::Basic) {
-            r.similarity=basicSimilarity(audio,speak(target));
-            r.score=.7*r.similarity+.3*r.match;
-        }
+    r.compare(target,transcribe(audio,lang));
+    if(lang!=Language::English || (!study && mode!=Mode::Advanced)) {
+        // Acoustic comparison is supplemental in text mode. Keep its score independent.
+        if(audio.size()<=180*16000)
+            r.similarity=basicSimilarity(audio,speak(target,0,1.f,lang));
+        r.score=lang==Language::English && mode==Mode::Basic && r.similarity>=0?
+            .7*r.similarity+.3*r.match:r.match;
     }
     return r;
 }

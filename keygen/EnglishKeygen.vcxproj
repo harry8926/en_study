@@ -36,11 +36,14 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <TargetMachine>MachineX64</TargetMachine>
-      <AdditionalDependencies>bcrypt.lib;ncrypt.lib;advapi32.lib;crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>user32.lib;comdlg32.lib;bcrypt.lib;ncrypt.lib;advapi32.lib;crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ResourceCompile Include="gui.rc" />
+    <ClInclude Include="gui.h" />
+    <ClInclude Include="dialog.inc" />
     <ClInclude Include="..\shared\signature.h" />
     <ClInclude Include="..\shared\model_keys.h" />
   </ItemGroup>

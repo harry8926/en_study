@@ -1,10 +1,10 @@
 // Display and input helpers for App. All layout coordinates are in 96-dpi units.
 static const int left=278;
-HFONT small,brand;
+HFONT smallFont,brand;
 bool editing;
 HWND hot;
 int span() const {return width-left-32;}
-int panel() const {return study?352:292;}
+int panel() const {return study?(allLines()?220:352):292;}
 bool preparing() const {return !study&&!running&&!finished;}
 void layout() {
     if(!controls.count(Results)) return;
@@ -15,8 +15,21 @@ void layout() {
     int pw=pickerWidth(),py=pickerTop();
     for(int i=0;i<3;i++) place(PickEnglish+i,(width-pw)/2,py+160+100*i,pw,88);
     place(PickLicense,(width+pw)/2-184,py+471,184,44);
-    place(Study,14,100,218,46); place(Talk,14,152,218,46);
+    place(Home,14,82,study && (grade || customStudy())?108:218,39);
+    place(StudyBack,126,82,106,39);
+    place(Study,14,125,218,39); place(Talk,14,168,218,39);
     for(int i=0;i<int(units.size());i++) place(FirstUnit+i,14,286+i*46,218,42);
+    int col=(w-16)/2, row=min(148,(height-162)/3);
+    for(int i=0;i<GradeCount;++i)
+        place(FirstGrade+i,x+(col+16)*(i%2),126+row*(i/2),col,row-14);
+    int unitRow=min(99,(height-150)/int(units.size()));
+    for(int i=0;i<int(units.size());++i) place(FirstCard+i,x,118+i*unitRow,w,unitRow-10);
+    int rowHeight=bounded((height-panel()-192)/(lineCount()+1),23,40);
+    if(language()==Language::Mandarin) rowHeight=50;
+    int visibleRows=min(lineCount()+1,(height-panel()-192)/rowHeight);
+    SendMessageW(get(SentenceList),LB_SETITEMHEIGHT,0,px(rowHeight));
+    place(SentenceList,x+15,panel()+53,w-30,visibleRows*rowHeight);
+    place(ReviewSwitch,x+w-146,panel()+8,130,36);
     place(LicensePage,14,height-126,218,46);
     place(InstallId,x+41,260,w-212,22);
     place(CopyId,x+w-137,249,110,43);
@@ -27,17 +40,26 @@ void layout() {
     place(LineBox,width-286,33,160,378);
     place(ThemeBox,width-235,32,203,222);
     place(Prev,width-118,33,39,40); place(Next,width-71,33,39,40);
-    place(Example,x,288,161,42); place(Replay,x+168,288,121,42);
-    place(OpenWave,x+296,288,120,42);
-    place(WordBox,x+425,288,w-535,250); place(WordPlay,width-135,288,103,42);
+    int audioY=allLines()?162:288;
+    place(Example,x,audioY,161,42); place(Replay,x+168,audioY,121,42);
+    place(OpenWave,x+296,audioY,120,42);
+    place(WordBox,x+425,audioY,w-535,250); place(WordPlay,width-135,audioY,103,42);
+    int audioControls[]={Example,Replay,OpenWave,WordBox,WordPlay,ReviewSwitch};
+    for(size_t i=0;i<_countof(audioControls);++i) InvalidateRect(get(audioControls[i]),NULL,TRUE);
     for(int i=0;i<3;i++) place(Anna+i,x+26+i*102,386,94,44);
     place(Evaluation,x+334,386,w-354,180);
-    place(Results,x+16,panel()+16,w-32,height-panel()-160);
+    place(Results,x+16,panel()+(study?53:16),w-32,height-panel()-(study?197:160));
     place(MainAction,x,bottom,running?w-293:w,48);
     place(Pause,width-313,bottom,103,48); place(Skip,width-202,bottom,92,48); place(End,width-102,bottom,70,48);
     place(Timer,x+28,186,194,170); place(Seconds,x+264,198,92,20);
+    place(IpaSource,x+w-225,186,197,135);
+    place(CustomSentence,x+w-165,36,165,42);
+    place(CustomText,x+20,panel()+53,w-40,height-panel()-197);
+    place(HideStudy,x+w-252,118,224,26);
     place(HideBots,x+28,246,260,26); place(HideMine,x+312,246,210,26);
-    for(int i=0;i<3;i++) place(VoiceA+i,x+38+i*155,416,97,20);
+    place(UseMyVoices,x+28,348,215,26);
+    place(DefaultRole,x+w-183,335,155,160);
+    for(int i=0;i<3;i++) place(VoiceA+i,x+28+i*((w-44)/3),406,(w-44)/3-12,320);
     place(LanguageBox,x+350,487,w-378,42);
     place(Speed,x+38,498,97,20); place(Volume,x+193,498,97,20);
     place(Devices,x,bottom,181,48); place(Done,x+193,bottom,w-193,48);
@@ -58,8 +80,33 @@ void updatePage(bool idle) {
         return;
     }
     caption(ContinuePractice,L"Continue practice");
+    show(Home,true);
+    show(StudyBack,study && (grade!=0 || customStudy()));
+    enable(StudyBack,idle && !editing && !onLicense && !room.visible);
+    InvalidateRect(get(StudyBack),NULL,FALSE);
+    enable(Home,idle&&!room.work.valid()&&!room.inside()&&!enteringAgain());
+    InvalidateRect(get(Home),NULL,FALSE);
     show(Study,true); show(Talk,true); show(Options,true); show(LicensePage,true);
-    for(int i=0;i<int(units.size());i++) show(FirstUnit+i,true);
+    bool browse=study && catalog && !editing && !onLicense && !room.visible;
+    bool lesson=study && !catalog && !editing && !onLicense && !room.visible;
+    for(int i=0;i<GradeCount;++i) show(FirstGrade+i,browse && !grade);
+    for(int i=0;i<int(units.size());++i) {
+        show(FirstUnit+i,!study || grade!=0);
+        show(FirstCard+i,browse && grade!=0);
+    }
+    show(CustomSentence,english() && (browse || (lesson && customStudy())));
+    enable(CustomSentence,idle);
+    caption(CustomSentence,customStudy()?L"Edit sentence":L"My sentence");
+    show(CustomText,lesson && customStudy() && !review);
+    show(SentenceList,lesson && !review && !customStudy());
+    show(ReviewSwitch,lesson && !take.empty());
+    bool scored=(lesson && review) || (!study && finished && !editing && !onLicense && !room.visible);
+    show(ScoreDetails,scored);
+    if(scored) {
+        place(ScoreDetails,left+span()-(study?298:146),study?panel()+8:34,140,36);
+        caption(ScoreDetails,detailRun?L"Hide details":L"Show details");
+        enable(ScoreDetails,idle);
+    }
     enable(LicensePage,idle);
     wstring state=entitlement.activated()?L"License active":entitlement.protectedModels()?L"Activate models":L"Trial  "+entitlement.status();
     caption(LicensePage,state.c_str());
@@ -86,23 +133,26 @@ void updatePage(bool idle) {
     int navigation[]={Study,Talk,Options,LineBox};
     for(size_t q=0;q<_countof(navigation);++q) {int id=navigation[q]; InvalidateRect(get(id),nullptr,FALSE); }
     show(UnitBox,false);
-    int settingsControls[]={Done,Devices,ThemeBox,LanguageBox,Timer,Seconds,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume};
+    int settingsControls[]={Done,Devices,ThemeBox,LanguageBox,Timer,Seconds,HideBots,HideMine,HideStudy,DefaultRole,UseMyVoices,IpaSource,VoiceA,VoiceB,VoiceC,Speed,Volume};
     for(size_t q=0;q<_countof(settingsControls);++q) {int id=settingsControls[q]; show(id,editing); }
+    enable(IpaSource,english());
+    enable(UseMyVoices,english());
     for(int i=0;i<3;i++) enable(VoiceA+i,english());
     enable(Seconds,selected(Timer)==1);
     int studyControls[]={LineBox,Prev,Next,Example,Replay,OpenWave};
-    for(size_t q=0;q<_countof(studyControls);++q) {int id=studyControls[q]; show(id,!editing&&study); }
+    for(size_t q=0;q<_countof(studyControls);++q) {int id=studyControls[q]; show(id,lesson && (!customStudy() || (id!=LineBox && id!=Prev && id!=Next))); }
     int wordControls[]={WordBox,WordPlay};
-    for(size_t q=0;q<_countof(wordControls);++q) {int id=wordControls[q]; show(id,!editing&&study&&!last.words.empty()); }
+    for(size_t q=0;q<_countof(wordControls);++q) {int id=wordControls[q]; show(id,lesson&&review&&detailRun&&!last.words.empty()); }
     int sessionControls[]={Pause,Skip,End};
     for(size_t q=0;q<_countof(sessionControls);++q) {int id=sessionControls[q]; show(id,!editing&&running); }
     show(Role,false);
+    if(preparing()) for(int i=0;i<3;++i) enable(Anna+i,hasRole(i));
     int setupControls[]={Anna,Ben,Clara,Evaluation};
     for(size_t q=0;q<_countof(setupControls);++q) {int id=setupControls[q];
         show(id,!editing&&preparing()&&(id!=Evaluation||english())); InvalidateRect(get(id),nullptr,FALSE);
     }
-    show(Results,!editing&&(study?!take.empty():!preparing()));
-    show(MainAction,!editing);
+    show(Results,!editing&&(study?lesson&&review:!preparing()));
+    show(MainAction,!editing&&!browse);
     place(MainAction,left,height-72,running?span()-293:span(),48);
 
 }
@@ -154,6 +204,7 @@ void drawOption(DRAWITEMSTRUCT& d) {
     auto old=SelectObject(d.hDC,chosen?bold:normal);
     SetBkMode(d.hDC,TRANSPARENT); SetTextColor(d.hDC,chosen?accent:ink);
     auto text=optionText(d.hwndItem,int(d.itemID));
+    SelectObject(d.hDC,textFont(chosen?bold:normal,text));
     DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
     SelectObject(d.hDC,old);
 }
@@ -176,7 +227,7 @@ void paintCombo(HWND combo,HDC dc) {
     bool focus=GetFocus()==combo, enabled=IsWindowEnabled(combo);
     bool expanded=SendMessageW(combo,CB_GETDROPPEDSTATE,0,0)!=0;
     bool highlighted=enabled&&(focus||hot==combo||expanded);
-    fill(dc,r,id==Timer||id==Evaluation||id==RoomList?surface:paper);
+    fill(dc,r,id==IpaSource||id==DefaultRole||id==Timer||id==Evaluation||id==RoomList||(id>=VoiceA&&id<=VoiceC)?surface:paper);
     int border=focus?2:1;
     box(dc,0,0,w-1,h-1,11,highlighted?accent:outline);
     box(dc,border,border,w-1-2*border,h-1-2*border,11-border,highlighted?tint:surface);
@@ -185,7 +236,9 @@ void paintCombo(HWND combo,HDC dc) {
         box(dc,x,h/2-8,16,16,8,primaryFill);
         x+=24;
     }
-    auto text=id==LineBox?L"Line "+num(index+1)+L" of "+num(int(unit().lines.size())):optionText(combo,index);
+    wstring text=id==LineBox?(index==lineCount()?wstring(L"All sentences"):L"Line "+num(index+1)+L" of "+num(lineCount())):optionText(combo,index);
+    if(id>=VoiceA && id<=VoiceC && !english())
+        text=language()==Language::Russian?L"Irina":L"Huayan";
     label(dc,x,0,w-x-32,h,text,id==Evaluation?normal:bold,enabled?ink:muted);
     Gdiplus::Graphics g(dc); g.ScaleTransform(dpi/96.f,dpi/96.f);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -201,7 +254,7 @@ static LRESULT CALLBACK controlProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR
     if(msg==WM_PAINT||msg==WM_PRINTCLIENT) {
         PAINTSTRUCT ps = {};
         HDC dc=msg==WM_PAINT?BeginPaint(h,&ps):reinterpret_cast<HDC>(wp);
-        if(GetDlgCtrlID(h)==HideBots||GetDlgCtrlID(h)==HideMine) app->paintCheck(h,dc);
+        if(GetDlgCtrlID(h)==HideBots||GetDlgCtrlID(h)==HideMine||GetDlgCtrlID(h)==HideStudy||GetDlgCtrlID(h)==UseMyVoices) app->paintCheck(h,dc);
         else app->paintCombo(h,dc);
         if(msg==WM_PAINT) EndPaint(h,&ps);
         return 0;
@@ -252,7 +305,13 @@ void glyph(HDC dc,int x,int y,int id,COLORREF color) {
     g.TranslateTransform(float(x),float(y)); g.SetSmoothingMode(SmoothingModeAntiAlias);
     Pen pen(rgb(color),1.8f); pen.SetLineCap(LineCapRound,LineCapRound,DashCapRound);
     auto stroke=[&](int a,int b,int c,int d){g.DrawLine(&pen,a,b,c,d);};
-    if(id==Study) {
+    if(id==Home) {
+        stroke(1,9,10,1); stroke(10,1,19,9);
+        stroke(4,7,4,18); stroke(4,18,16,18); stroke(16,18,16,7);
+        stroke(8,18,8,12); stroke(8,12,12,12); stroke(12,12,12,18);
+    } else if(id==StudyBack) {
+        stroke(2,10,18,10); stroke(2,10,9,3); stroke(2,10,9,17);
+    } else if(id==Study) {
         for(int i=1;i<=10;i+=9) g.DrawRectangle(&pen,i,3,9,14);
         stroke(10,17,10,19);
     } else if(id==Talk) {
@@ -273,7 +332,7 @@ void glyph(HDC dc,int x,int y,int id,COLORREF color) {
 }
 void label(HDC dc,int x,int y,int w,int h,const wstring& s,HFONT face,COLORREF color,bool wrap=false) {
     RECT r = {px(x),px(y),px(x+w),px(y+h)};
-    auto old=SelectObject(dc,face); SetTextColor(dc,color); SetBkMode(dc,TRANSPARENT);
+    auto old=SelectObject(dc,textFont(face,s)); SetTextColor(dc,color); SetBkMode(dc,TRANSPARENT);
     DrawTextW(dc,s.c_str(),-1,&r,DT_NOPREFIX|DT_END_ELLIPSIS|(wrap?DT_WORDBREAK:DT_SINGLELINE|DT_VCENTER));
     SelectObject(dc,old);
 }
@@ -282,7 +341,7 @@ int pickerTop() const {return max(14,(height-588)/2);}
 void paintPicker(HDC dc) {
     int w=pickerWidth(),x=(width-w)/2,y=pickerTop();
     box(dc,x,y,w,145,22,blend(primaryFill,navy,27),true);
-    label(dc,x+30,y+19,w-60,24,L"ENGLISH PRACTICE    /    FAMILY ALBUM",small,white);
+    label(dc,x+30,y+19,w-60,24,L"ENGLISH PRACTICE    /    FAMILY ALBUM",smallFont,white);
     label(dc,x+30,y+48,w-60,40,L"Choose a practice language",title,white);
     label(dc,x+30,y+92,w-60,30,L"Select a language to open Study and Conversation.",normal,white);
     wstring state=!licenseError.empty()?L"License unavailable":entitlement.status();
@@ -311,11 +370,40 @@ void drawLanguage(HDC dc,int index,int w,int h,bool over,bool focus) {
     box(dc,w-144,25,121,38,12,allowed?primaryFill:blend(surface,color,12));
     label(dc,w-120,25,92,38,allowed?L"Open     \u2192":L"Locked   \u203a",bold,allowed?white:color);
 }
+void drawSentence(DRAWITEMSTRUCT& d) {
+    if(d.itemID==UINT(-1)) return;
+    int row=int(d.itemID);
+    if(row>lineCount()) return;
+    bool playing=allLines() && job==Task::Sample && row==turn+1;
+    bool chosen=(d.itemState&ODS_SELECTED)!=0 || playing;
+    fill(d.hDC,d.rcItem,chosen?tint:surface);
+    RECT r=d.rcItem;
+    r.left+=px(12); r.right-=px(8);
+    auto old=SelectObject(d.hDC,chosen?bold:normal);
+    SetBkMode(d.hDC,TRANSPARENT); SetTextColor(d.hDC,chosen?accent:ink);
+    bool visible=showScript();
+    wstring text=row?num(row)+L"    "+wide(names[roleOf(unit().lines[row-1])]):
+        L"All sentences     /     "+num(lineCount())+L" lines in one recording";
+    if(row && visible) text+=L"    "+wide(unit().lines[row-1].text);
+    if(row && visible && !unit().lines[row-1].pinyin.empty()) {
+        SelectObject(d.hDC,textFont(chosen?bold:normal,text));
+        RECT sub=r;
+        sub.top=r.bottom=r.top+px(25);
+        DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+        text=wide(unit().lines[row-1].pinyin);
+        SetTextColor(d.hDC,chosen?accent:muted);
+        SelectObject(d.hDC,normal);
+        r=sub;
+    }
+    DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+    SelectObject(d.hDC,old);
+    if(d.itemState&ODS_FOCUS) DrawFocusRect(d.hDC,&d.rcItem);
+}
 void drawButton(DRAWITEMSTRUCT& d) {
     int id=int(d.CtlID),w=MulDiv(d.rcItem.right,96,dpi),h=MulDiv(d.rcItem.bottom,96,dpi);
-    bool unitButton=id>=FirstUnit,nav=unitButton||id==Study||id==Talk||id==Options||id==LicensePage||id==TestRoom;
+    bool unitButton=id>=FirstUnit,nav=unitButton||id==Home||id==StudyBack||id==Study||id==Talk||id==Options||id==LicensePage||id==TestRoom;
     bool role=id>=Anna&&id<=Clara;
-    bool active=role?id-Anna==selected(Role):unitButton?id-FirstUnit==selected(UnitBox):id==(room.visible?TestRoom:onLicense?LicensePage:editing?Options:study?Study:Talk);
+    bool active=role?id-Anna==selected(Role):unitButton?!catalog&&id-FirstUnit==selected(UnitBox):id==(room.visible?TestRoom:onLicense?LicensePage:editing?Options:study?Study:Talk);
     bool primary=id==RoomAction||id==MainAction||id==Activate||id==ContinuePractice||id==Done||(!unitButton&&active);
     bool disabled=d.itemState&ODS_DISABLED,over=!disabled&&(hot==d.hwndItem||d.itemState&ODS_SELECTED);
     COLORREF bg=nav?(active?blend(navy,primaryFill,45):over?blend(navy,white,10):navy):over?tint:surface;
@@ -324,6 +412,30 @@ void drawButton(DRAWITEMSTRUCT& d) {
     if(role&&!active&&!over) bg=paper;
     auto dc=d.hDC; fill(dc,d.rcItem,nav?navy:(role||id==CopyId||id==RoomLibrary||id==RoomRefresh)?surface:paper);
     bool focus=(d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT);
+    if(id>=FirstGrade && id<FirstUnit) {
+        bool level=id<FirstCard;
+        int i=id-(level?FirstGrade:FirstCard);
+        box(dc,0,0,w-1,h-1,15,focus||over?accent:outline);
+        box(dc,2,2,w-5,h-5,13,over?tint:surface);
+        if(level) {
+            label(dc,22,14,w-44,25,L"FAMILY ALBUM",smallFont,accent);
+            label(dc,22,40,w-64,37,L"Grade "+num(i+1),title,ink);
+            int low=gradeLength(units.front(),i+1),high=low;
+            for(size_t j=1;j<units.size();++j) {
+                int count=gradeLength(units[j],i+1);
+                low=min(low,count); high=max(high,count);
+            }
+            wstring range=low==high?num(low):num(low)+L"\u2013"+num(high);
+            label(dc,22,83,w-44,25,num(int(units.size()))+L" units    /    "+range+L" sentences",normal,muted);
+        } else {
+            box(dc,18,(h-42)/2,42,42,12,primaryFill);
+            label(dc,29,(h-42)/2,32,42,L"0"+num(i+1),bold,white);
+            label(dc,78,(h-56)/2,w-142,29,wide(units[i].title),brand,ink);
+            label(dc,78,(h-56)/2+30,w-142,24,wide(units[i].summary),normal,muted);
+        }
+        label(dc,w-42,0,30,h,L"\u203a",title,accent);
+        return;
+    }
     if(id>=PickEnglish && id<=PickChinese) {
         drawLanguage(dc,id-PickEnglish,w,h,over,(d.itemState&ODS_FOCUS)!=0);
         return;
@@ -335,8 +447,8 @@ void drawButton(DRAWITEMSTRUCT& d) {
     if(nav) {
         if(unitButton) {
             box(dc,10,8,29,28,8,active?primaryFill:blend(navy,white,10));
-            label(dc,16,8,25,28,L"0"+num(id-FirstUnit+1),small,fg);
-        } else glyph(dc,14,13,id,fg);
+            label(dc,16,8,25,28,L"0"+num(id-FirstUnit+1),smallFont,fg);
+        } else glyph(dc,14,(h-20)/2,id,fg);
         label(dc,49,0,w-53,h,text,unitButton?normal:bold,fg);
     } else {
         bool icon=id==Example||id==Replay;
@@ -356,7 +468,7 @@ void field(HDC dc,int id,int x,int y,int w,int h) {
 }
 void paintLicense(HDC dc) {
     int x=left,w=span();
-    label(dc,x,20,w,22,L"ENGLISH PRACTICE",small,accent);
+    label(dc,x,20,w,22,L"ENGLISH PRACTICE",smallFont,accent);
     label(dc,x,43,w,40,L"Offline activation",title,ink);
     box(dc,x,100,w,305,18,surface);
     label(dc,x+28,121,w-56,34,licenseError.empty()?entitlement.status():L"License unavailable",large,ink);
@@ -376,76 +488,85 @@ void paintLicense(HDC dc) {
 }
 void paintSettings(HDC dc) {
     int x=left,w=span();
-    label(dc,x,20,w,22,L"PREFERENCES",small,accent);
+    label(dc,x,20,w,22,L"PREFERENCES",smallFont,accent);
     label(dc,x,43,w,40,L"Settings",title,ink);
     label(dc,width-306,32,70,42,L"Theme",bold,muted);
     box(dc,x,100,w,200,18,surface);
-    label(dc,x+28,115,w-56,32,L"Conversation",large,ink);
+    label(dc,x+28,115,w-56,32,L"Practice",large,ink);
     label(dc,x+28,154,200,26,L"Reply timer",bold,muted);
-    label(dc,x+254,154,235,26,L"Fixed time (1\u20133600 s)",bold,muted);
-    box(dc,x,319,w,232,18,surface);
-    label(dc,x+28,337,w-56,32,L"Piper voices",large,ink);
-    label(dc,x+205,340,w-240,30,english()?L"Speaker IDs from 0 to 903":L"One voice for all three roles",normal,muted);
-    for(int i=0;i<3;i++) label(dc,x+28+i*155,378,145,24,wide(names[i]),bold,muted);
+    label(dc,x+w-225,154,197,26,L"English pronunciation",bold,muted);
+    label(dc,x+254,154,155,26,L"Fixed time (1\u20133600 s)",bold,muted);
+    box(dc,x,308,w,243,18,surface);
+    label(dc,x+28,313,w-56,32,L"Piper voices",large,ink);
+    label(dc,x+w-335,338,148,30,L"Default speaker",bold,muted);
+    for(int i=0;i<3;i++) label(dc,x+28+i*((w-44)/3),378,145,24,wide(names[i]),bold,muted);
     label(dc,x+28,460,155,25,L"Speed (50\u2013150%)",bold,muted);
     label(dc,x+183,460,176,25,L"Volume (0\u2013100%)",bold,muted);
     label(dc,x+350,460,w-378,25,L"Practice language",bold,muted);
     field(dc,Seconds,x+254,190,112,36);
-    for(int i=0;i<3;i++) field(dc,VoiceA+i,x+28+i*155,408,117,36);
     field(dc,Speed,x+28,490,117,36); field(dc,Volume,x+183,490,117,36);
     label(dc,x,height-116,132,34,L"Test server",bold,muted);
     field(dc,ServerUrl,x+140,height-119,w-146,39);
 }
 void paintLesson(HDC dc) {
-    int x=left,w=span(),top=panel(),n=int(unit().lines.size());
-    label(dc,x,19,w,23,(study?L"STUDY":wstring(L"CONVERSATION"))+L"    /    UNIT 0"+num(selected(UnitBox)+1),small,accent);
-    label(dc,x,42,w-(study?263:0),40,wide(unit().title),title,ink);
-    box(dc,x,100,w,168,20,blend(primaryFill,navy,23),true);
-    wstring heading=study?L"READ ALOUD    /    "+wide(names[line().role]):finished?L"SESSION COMPLETE":
-        !running?L"FAMILY ALBUM    /    "+num(n)+L" LINES":
-        (mine()?L"YOUR TURN":wide(names[line().role]))+L"    \u00b7    "+num(turn+1)+L" / "+num(n);
-    label(dc,x+26,117,w-56,28,heading,bold,blend(white,gradient,16));
-    wstring prompt;
-    if(finished) {
-        auto elapsed=GetTickCount64()-scoredAt;
-        int value=int(mark*min<ULONGLONG>(elapsed,900)/900);
-        prompt=num(value)+L" / 10    "+wide(feedback(mark))+L"    \u00b7    Best "+num(personal)+L"/10";
-    } else if(study || (running && !hidden())) prompt=wide(line().text);
-    else if(!running) prompt=wide(unit().summary);
-    if(study && !finished) {
-        label(dc,x+26,144,w-182,52,prompt,w>=749?large:bold,white,true);
-        label(dc,x+26,196,w-182,41,english()?wide(speech->pronunciation(line().text)):language()==Language::Russian?L"Russian  /  Irina":L"Mandarin Chinese  /  Huayan",normal,white,true);
-    } else if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,large,white,true);
-    int count=job!=Task::None && control.audioActive() ? (prompt.empty()?36:19) : 0;
-    for(int i=0;i<count;i++) {
-        int a=4+bars[36-count+i]/4;
-        box(dc,(prompt.empty()?x+30:x+w-159)+7*i,181-a,4,2*a,2,blend(white,gradient,24));
+    int x=left,w=span(),top=panel(),n=lineCount();
+    if(study && catalog) {
+        label(dc,x,23,w,24,L"STUDY    /    FAMILY ALBUM",smallFont,accent);
+        label(dc,x,47,w,40,grade?L"Grade "+num(grade)+L"   /   Choose a unit":wstring(L"Choose a grade"),title,ink);
+        label(dc,x,87,w,25,grade?L"Select a story below or use the numbered units on the left.":L"Start with two sentences and progress to the complete story.",normal,muted);
+        return;
     }
-    for(int i=0;i<n;i++) {
-        int step=(w-48)/n;
-        box(dc,x+26+i*step,238,step-5,5,2,i<=turn&&!preparing()?RGB(255,218,122):blend(gradient,white,38));
+    label(dc,x,19,w,23,customStudy()?wstring(L"STUDY    /    ENGLISH"):(study?L"GRADE "+num(grade):wstring(L"CONVERSATION"))+L"    /    UNIT 0"+num(selected(UnitBox)+1),smallFont,accent);
+    label(dc,x,42,w-(study?263:finished?156:0),40,wide(unit().title),title,ink);
+    if(allLines()) {
+        box(dc,x,94,w,54,14,blend(primaryFill,navy,23),true);
+        wstring cue=job==Task::Sample?L"Line "+num(turn+1)+L"   /   "+wide(names[roleOf(line())]):
+            review?L"Choose Sentences to practice again.":!showScript()?L"Listen and repeat every role from memory.":
+            L"Read every role in order. Pause briefly between lines.";
+        label(dc,x+18,94,w-176,54,cue,bold,white);
+        if(control.audioActive()) for(int i=0;i<18;++i) {
+            int a=2+bars[i+18]/6;
+            box(dc,x+w-146+7*i,121-a,4,2*a,2,white);
+        }
+    } else {
+        box(dc,x,100,w,168,20,blend(primaryFill,navy,23),true);
+        wstring heading=study?L"READ ALOUD    /    "+wide(names[roleOf(line())]):finished?L"SESSION COMPLETE":
+            !running?L"FAMILY ALBUM    /    "+num(n)+L" LINES":
+            (mine()?L"YOUR TURN":wide(names[roleOf(line())]))+L"    \u00b7    "+num(turn+1)+L" / "+num(n);
+        label(dc,x+26,117,w-56,28,heading,bold,blend(white,gradient,16));
+        wstring prompt;
+        if(finished) {
+            auto elapsed=GetTickCount64()-scoredAt;
+            int value=int(mark*min<ULONGLONG>(elapsed,900)/900);
+            prompt=points(value)+L"    "+wide(feedback(rounded(mark/10.)))+L"    \u00b7    Best "+points(personal);
+        } else if(showScript()) prompt=wide(line().text);
+        else if(study && !control.audioActive()) prompt=L"Listen and repeat from memory.";
+        else if(!study && !running) prompt=wide(unit().summary);
+        if(!finished && showScript() && (study || language()==Language::Mandarin)) {
+            label(dc,x+26,144,w-182,52,prompt,w>=749?large:bold,white,true);
+            label(dc,x+26,196,w-182,41,english()?ipaGuide:language()==Language::Russian?L"Russian  /  Irina":wide(line().pinyin),normal,white,true);
+        } else if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,large,white,true);
+        int count=job!=Task::None && control.audioActive() ? (prompt.empty()?36:19) : 0;
+        for(int i=0;i<count;i++) {
+            int a=4+bars[36-count+i]/4;
+            box(dc,(prompt.empty()?x+30:x+w-159)+7*i,181-a,4,2*a,2,blend(white,gradient,24));
+        }
+        for(int i=0;i<n;i++) {
+            int step=(w-48)/n;
+            box(dc,x+26+i*step,238,step-5,5,2,i<=turn&&!preparing()?RGB(255,218,122):blend(gradient,white,38));
+        }
     }
     if(IsWindowVisible(get(Results))) {
         box(dc,x,top,w,height-top-128,18,GetFocus()==get(Results)?accent:outline);
         box(dc,x+2,top+2,w-4,height-top-132,16,surface);
     } else box(dc,x,top,w,height-top-128,18,surface);
-    if(study&&take.empty()) {
-        label(dc,x+25,top+13,w-45,35,L"Practice this line",brand,ink);
-        const wchar_t* steps[]={L"Listen",L"Speak",L"Review"};
-        const wchar_t* hints[]={L"Hear the example and follow the rhythm.",L"Read aloud, then submit your recording.",english()?L"Check scores and replay difficult words.":L"Compare the transcript and replay your voice."};
-        int gap=min(62,(height-top-185)/3);
-        for(int i=0;i<3;i++) {
-            int y=top+52+i*gap;
-            box(dc,x+24,y,36,36,11,i==2?blend(surface,amber,14):tint);
-            glyph(dc,x+32,y+8,i==0?Example:i==1?Replay:Done,i==2?amber:accent);
-            label(dc,x+75,y,93,36,steps[i],bold,ink);
-            label(dc,x+166,y,w-180,36,hints[i],normal,muted);
-        }
+    if(study) {
+        label(dc,x+22,top+9,w-(review?330:180),34,review?L"Your scores":customStudy()?L"Sentence and pronunciation":allLines()?L"Practice all sentences":L"Practice this line",brand,ink);
     } else if(preparing()) {
         label(dc,x+26,top+15,w-56,35,L"Set up your conversation",brand,ink);
         label(dc,x+26,top+65,190,25,L"Your role",bold,muted);
         label(dc,x+334,top+65,235,25,L"Evaluation",bold,muted);
-        if(!english()) label(dc,x+334,top+94,w-354,40,language()==Language::Russian?L"Word match":L"Character match",bold,accent);
+        if(!english()) label(dc,x+334,top+94,w-354,40,language()==Language::Russian?L"Word match + sound":L"Character match + sound",bold,accent);
         label(dc,x+26,top+149,w-54,60,L"The microphone opens on your turns. Wait for Listening, then speak. Submit your reply or wait for the timer.",normal,muted,true);
         if(height>702 && mode()==Mode::Advanced)
             label(dc,x+26,top+213,w-54,48,L"Advanced scoring analyzes up to 15 seconds per line.",normal,accent,true);
@@ -469,7 +590,7 @@ void paint() {
     label(dc,76,23,168,26,product,brand,white);
     box(dc,78,57,8,8,4,RGB(82,222,184));
     label(dc,94,50,146,22,room.signedIn()?L"Signed in":L"Offline",normal,lavender);
-    if(!picking) label(dc,27,253,195,30,L"FAMILY ALBUM",small,lavender);
+    if(!picking) label(dc,27,253,210,30,customStudy()?wstring(L"MY SENTENCE"):study?(grade?L"GRADE "+num(grade)+L"   /   UNITS":wstring(L"CHOOSE A GRADE")):wstring(L"FAMILY ALBUM"),smallFont,lavender);
     fill(dc,bounds(px(22),px(height-138),px(224),px(height-137)),blend(navy,white,15));
     if(room.visible&&!onLicense) paintRoom(dc); else if(onLicense) paintLicense(dc); else if(editing) paintSettings(dc); else paintLesson(dc);
     }

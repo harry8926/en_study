@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <stdexcept>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -12,7 +13,18 @@ static const char* const names[] = {"Anna","Ben","Clara"};
 struct Language { enum Value { English, Russian, Mandarin }; };
 std::string languageDir(Language::Value lang);
 struct Mode { enum Value { Words, Basic, Advanced }; };
-struct Line { int role; std::string text; };
+struct Line {
+    int role;
+    std::string text, pinyin;
+    int voice;
+    Line():role(-1),voice(-1) {}
+    int speakerRole(int fallback) const {return role<0?fallback:role;}
+    int speakerVoice(Language::Value lang,int configured,bool useMyVoices=false) const {
+        if(lang!=Language::English) return 0;
+        return useMyVoices || voice<0?configured:voice;
+    }
+};
+Line parseUnitLine(const std::string& row);
 struct Unit { std::string title, summary; std::vector<Line> lines; };
 typedef std::vector<float> Audio;  // mono at 16 kHz, [-1,1]
 typedef std::vector<std::array<float,43> > Logits;
@@ -27,20 +39,34 @@ struct Word {
     std::vector<Phone> phones;
     int score() const;
 };
-struct Report {
-    std::string heard;
-    Report():match(0),score(0),similarity(0) {}
-    double match, score; // 0..100
-    int similarity;
-    std::vector<Word> words;
+struct AlignmentError : std::runtime_error {
+    AlignmentError():std::runtime_error("Could not align speech. Read the entire script once in a quiet place.") {}
 };
-std::vector<Unit> readUnits(Language::Value lang=Language::English);
+struct Difference {
+    std::string expected, heard;
+    int position;
+};
+struct Report {
+    std::string heard, heardPhones;
+    Report():match(0),score(0),pronunciation(-1),similarity(-1) {}
+    double match, score; // 0..100
+    double pronunciation; // English GOP before applying the selected scoring mode, -1 if unavailable
+    int similarity;
+    static std::string detectedPhones(const Logits& frames);
+    std::vector<Difference> differences;
+    void compare(const std::string& target,const std::string& transcript);
+    std::vector<Word> words;
+    std::vector<int> lineScores;
+};
+std::vector<Unit> readUnits(Language::Value lang=Language::English,const std::string& materials="");
 #ifdef _WIN32
 typedef std::wstring WavePath;
 #else
 typedef std::string WavePath;
 #endif
-Audio loadWave(const WavePath& path);
+Audio loadWave(const WavePath& path,int maxSeconds=15);
+enum { GradeCount=6 };
+int gradeLength(const Unit& unit,int grade);
 template<class T> T bounded(T v,T lo,T hi) {return std::max(lo,std::min(v,hi));}
 inline int rounded(double v) {return int(std::floor(v+0.5));}
 int autoSeconds(const std::string& text);
@@ -53,8 +79,9 @@ class Lexicon {
     std::shared_ptr<Data> data;
 public:
     Lexicon();
-    std::string pronunciation(const std::string& script) const;
+    std::string pronunciation(const std::string& script,bool useEspeak=false) const;
     void validate(const std::string& script) const;
+    Report passage(const std::vector<Line>& lines,const Logits& x) const;
     Report evaluate(const std::string& script,const Logits& logits) const;
 };
 class Speech {
@@ -63,9 +90,10 @@ class Speech {
 public:
     Speech();
     ~Speech();
-    std::string pronunciation(const std::string& script) const;
+    std::string pronunciation(const std::string& script,bool useEspeak=false) const;
     Audio speak(const std::string& text,int speaker=0,float speed=1.f,Language::Value lang=Language::English);
     std::string transcribe(const Audio& audio,Language::Value lang=Language::English);
+    Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang);
     Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study,Language::Value lang=Language::English);
 };
 }

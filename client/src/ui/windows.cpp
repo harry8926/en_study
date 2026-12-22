@@ -77,7 +77,7 @@ enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
     MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,FirstUnit=500
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,FirstGrade=300,FirstCard=400,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -96,8 +96,8 @@ void fill(HDC dc,RECT r,COLORREF color) {
 struct App : Palette {
     App():Palette(themes[0]),onLicense(false),picking(true),currentLanguage(Language::English),nextCheck(0),window(NULL),normal(NULL),bold(NULL),large(NULL),title(NULL),
         pale(CreateSolidBrush(paper)),surfaceBrush(CreateSolidBrush(surface)),editBrush(NULL),editColor(surface),dpi(96),width(0),height(0),
-        study(true),running(false),paused(false),finished(false),turn(0),mark(-1),personal(-1),
-        advanceAt(0),scoredAt(0),job(Task::None),small(NULL),brand(NULL),editing(false),hot(NULL),
+        grade(0),catalog(true),review(false),detailRun(0),summaryStart(0),study(true),running(false),paused(false),finished(false),botStage(Waiting),turn(0),mark(-1),personal(-1),
+        advanceAt(0),scoredAt(0),job(Task::None),smallFont(NULL),brand(NULL),editing(false),hot(NULL),
         after(After::None) {std::fill(bars.begin(),bars.end(),0);}
     licensing::License entitlement;
     bool onLicense,picking;
@@ -108,17 +108,29 @@ struct App : Palette {
     HWND window;
     map<int,HWND> controls;
     HFONT normal,bold,large,title;
+    map<HFONT,HFONT> hanFonts;
+    wstring hanFamily;
     HBRUSH pale,surfaceBrush,editBrush;
     COLORREF editColor;
     vector<Unit> units;
     unique_ptr<Speech> speech;
     wstring ini;
     int dpi,width,height;
+    int grade;
+    bool catalog,review;
+    size_t detailRun;
+    int summaryStart;
     bool study,running,paused,finished;
+    enum BotStage { Waiting, Announced, Revealed } botStage;
     int turn,mark,personal;
     ULONGLONG advanceAt,scoredAt;
-    vector<double> scores;
-    vector<pair<int,wstring>> reviews;
+    vector<double> scores,textScores,soundScores;
+    struct Attempt {
+        int index;
+        bool skipped;
+        Report report;
+    };
+    vector<Attempt> reviews;
     wstring status;
     Task::Value job;
     Control control;
@@ -135,7 +147,52 @@ struct App : Palette {
         int n=int(GetDlgItemInt(window,id,&ok,FALSE));
         return ok ? bounded(n,low,high) : low;
     }
-    const Unit& unit() const {return units.at(selected(UnitBox));}
+    Unit personalUnit;
+    wstring ipaGuide;
+    bool customStudy() const {return study && !catalog && grade==0;}
+    const Unit& unit() const {return customStudy()?personalUnit:units.at(selected(UnitBox));}
+    static INT_PTR CALLBACK sentenceProc(HWND dialog,UINT msg,WPARAM wp,LPARAM lp) {
+        if(msg==WM_INITDIALOG) {
+            SetWindowLongPtrW(dialog,DWLP_USER,lp);
+            SendDlgItemMessageW(dialog,IDC_SENTENCE_TEXT,EM_SETLIMITTEXT,500,0);
+            SetDlgItemTextW(dialog,IDC_SENTENCE_TEXT,reinterpret_cast<wstring*>(lp)->c_str());
+            return TRUE;
+        }
+        if(msg!=WM_COMMAND) return FALSE;
+        if(LOWORD(wp)==IDCANCEL) {EndDialog(dialog,IDCANCEL);return TRUE;}
+        if(LOWORD(wp)!=IDOK) return FALSE;
+        wchar_t value[501]={};
+        GetDlgItemTextW(dialog,IDC_SENTENCE_TEXT,value,501);
+        if(!wcspbrk(value,L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")) {
+            MessageBoxW(dialog,L"Enter an English sentence.",L"My sentence",MB_ICONINFORMATION);
+            return TRUE;
+        }
+        *reinterpret_cast<wstring*>(GetWindowLongPtrW(dialog,DWLP_USER))=value;
+        EndDialog(dialog,IDOK);
+        return TRUE;
+    }
+    void practiceText(const wstring& text) {
+        Line entry;
+        entry.text=classroom::utf8(text);
+        personalUnit.title="My sentence";
+        personalUnit.lines.assign(1,entry);
+        grade=0; catalog=false;
+        populateLines(); reset(); SetFocus(get(Example));
+    }
+    void updateGuide() {
+        // Speech workers and Piper share eSpeak's global voice. Compute once
+        // while idle, never from WM_PAINT during playback or alignment.
+        if(!study || catalog || !english() || allLines() || job!=Task::None) return;
+        ipaGuide=wide(speech->pronunciation(line().text,selected(IpaSource)==1));
+        if(ipaGuide.empty()) ipaGuide=L"IPA unavailable. Check the offline speech files.";
+        if(customStudy()) {
+            wstring text=checked(HideStudy)?L"Listen and repeat from memory.":wide(line().text)+L"\r\n\r\n"+ipaGuide;
+            SetWindowTextW(get(CustomText),text.c_str());
+        }
+    }
+    int lineCount() const {return study && grade?gradeLength(unit(),grade):int(unit().lines.size());}
+    bool allLines() const {return study && selected(LineBox)==lineCount();}
+    int studySeconds() const {return allLines()?15*lineCount():15;}
     const Line& line() const {return unit().lines.at(turn);}
     Language::Value language() const { return currentLanguage; }
 
@@ -187,7 +244,7 @@ struct App : Palette {
                     licenseMessage=wide(e.what()); onLicense=true; sync(); SetFocus(get(ModelRequest)); return;
                 }
             }
-            vector<Unit> next=readUnits(target);
+            vector<Unit> next=readUnits(target,"english/materials");
             if(next.size()!=units.size()) throw runtime_error("Incomplete lesson pack.");
             checkPack(target);
             units.swap(next);
@@ -197,15 +254,20 @@ struct App : Palette {
             sync();
             return;
         }
-        for(size_t i=0;i<units.size();++i)
+        for(size_t i=0;i<units.size();++i) {
             caption(FirstUnit+int(i),wide(units[i].title).c_str());
+            caption(FirstCard+int(i),wide(units[i].title).c_str());
+        }
         caption(LanguageBox,(name+L"   \u203a").c_str());
         save(L"Language",index);
         picking=false;
         onLicense=false;
+        study=true;
+        catalog=pendingWave.empty();
+        grade=catalog?0:GradeCount;
         populateLines();
         reset();
-        SetFocus(get(MainAction));
+        SetFocus(get(catalog?FirstGrade:MainAction));
         if(!pendingWave.empty()) {
             wstring path;
             path.swap(pendingWave);
@@ -232,7 +294,18 @@ struct App : Palette {
     }
     bool english() const {return language()==Language::English;}
     Mode::Value mode() const {return !english()?Mode::Words:study?Mode::Advanced:Mode::Value(selected(Evaluation));}
-    bool mine() const {return study || line().role==selected(Role);}
+    int defaultRole() const {return bounded(selected(DefaultRole),0,2);}
+    int roleOf(const Line& entry) const {return entry.speakerRole(defaultRole());}
+    bool hasRole(int role) const {
+        for(size_t i=0;i<unit().lines.size();++i)
+            if(roleOf(unit().lines[i])==role) return true;
+        return false;
+    }
+    void ensureRole() {
+        if(!study && !hasRole(selected(Role)))
+            SendMessageW(get(Role),CB_SETCURSEL,roleOf(unit().lines.front()),0);
+    }
+    bool mine() const {return study || roleOf(line())==selected(Role);}
     bool hidden() const {return !study && checked(mine()?HideMine:HideBots);}
     int pref(const wstring& key,int fallback) const {
         return int(GetPrivateProfileIntW(L"Practice",key.c_str(),fallback,ini.c_str()));
@@ -243,24 +316,55 @@ struct App : Palette {
     wstring bestKey() const {
         return L"Best."+num(selected(UnitBox))+L"."+num(selected(Role))+L"."+num(english()?selected(Evaluation):0)+(english()?wstring():L".Lang"+num(language()));
     }
+    void loadVoices() {
+        // Piper's model metadata maps dataset labels to numeric speaker IDs.
+        // Old installations without the optional JSON can still select every ID.
+        vector<wstring> labels(904);
+        ifstream file((string(assets)+"voice/en_US-libritts-high.onnx.json").c_str());
+        classroom::Json metadata;
+        if(file && picojson::parse(metadata,file).empty() && metadata.is<classroom::Object>()) {
+            const classroom::Json& entries=metadata.get("speaker_id_map");
+            if(entries.is<classroom::Object>()) {
+                const classroom::Object& map=entries.get<classroom::Object>();
+                for(auto it=map.begin();it!=map.end();++it) {
+                    if(!it->second.is<double>()) continue;
+                    double n=it->second.get<double>();
+                    if(n>=0 && n<labels.size() && n==int(n)) labels[int(n)]=wide(it->first);
+                }
+            }
+        }
+        for(int role=0;role<3;++role) {
+            HWND box=get(VoiceA+role);
+            SendMessageW(box,WM_SETREDRAW,FALSE,0);
+            for(size_t i=0;i<labels.size();++i) {
+                wstring label=num(int(i));
+                if(!labels[i].empty()) label+=L"   /   "+labels[i];
+                item(VoiceA+role,label);
+            }
+            SendMessageW(box,WM_SETREDRAW,TRUE,0);
+        }
+    }
+    int speakerId(const Line& entry) const {
+        return entry.speakerVoice(language(),max(0,selected(VoiceA+roleOf(entry))),checked(UseMyVoices));
+    }
     void settings(bool write) {
         serverSetting(write);
-        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds};
+        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource};
         for(size_t q=0;q<_countof(preferences);++q) {int id=preferences[q];
             wstring key=L"Option."+num(id);
-            if(id==HideBots || id==HideMine) {
+            if(id==HideBots || id==HideMine || id==HideStudy || id==UseMyVoices) {
                 if(write) save(key,checked(id));
                 else SendMessageW(get(id),BM_SETCHECK,pref(key,0)?BST_CHECKED:BST_UNCHECKED,0);
-            } else if(id==UnitBox || id==Role || id==Evaluation || id==Timer) {
+            } else if(id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
                 if(write) save(key,selected(id));
                 else {
                     int count=int(SendMessageW(get(id),CB_GETCOUNT,0,0));
-                    SendMessageW(get(id),CB_SETCURSEL,bounded(pref(key,id==Evaluation?2:0),0,count-1),0);
+                    SendMessageW(get(id),CB_SETCURSEL,bounded(pref(key,id==Evaluation?2:id==VoiceB?66:id==VoiceC?4:0),0,count-1),0);
                 }
             } else {
                 int lo=id==Seconds?1:id==Speed?50:0;
-                int hi=id==Seconds?3600:id==Speed?150:id==Volume?100:903;
-                int fallback=id==Seconds?60:id==VoiceB?66:id==VoiceC?4:id==VoiceA?0:100;
+                int hi=id==Seconds?3600:id==Speed?150:100;
+                int fallback=id==Seconds?60:100;
                 int v=write?number(id,lo,hi):bounded(pref(key,fallback),lo,hi);
                 SetDlgItemInt(window,id,v,FALSE);
                 if(write) save(key,v);
@@ -268,8 +372,38 @@ struct App : Palette {
         }
     }
 
-    HFONT font(int size,int weight) {
-        return CreateFontW(-px(size),0,0,0,weight,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+    bool hasHan(const wstring& text) const {
+        for(size_t i=0;i<text.size();++i) if(text[i]>=0x3400 && text[i]<=0x9fff) return true;
+        return false;
+    }
+    HFONT font(int size,int weight,const wchar_t* name=L"Segoe UI") {
+        return CreateFontW(-px(size),0,0,0,weight,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,name);
+    }
+    void setupHanFonts() {
+        const wchar_t* choices[]={L"Microsoft YaHei UI",L"Microsoft YaHei",L"SimSun",L"Noto Sans CJK SC",L"WenQuanYi Micro Hei"};
+        HDC dc=GetDC(window);
+        for(size_t i=0;i<_countof(choices);++i) {
+            HFONT sample=font(15,400,choices[i]);
+            HGDIOBJ old=SelectObject(dc,sample);
+            WORD index=0;
+            bool available=GetGlyphIndicesW(dc,L"\u4e2d",1,&index,GGI_MARK_NONEXISTING_GLYPHS)==1 && index!=0xffff && index!=0;
+            SelectObject(dc,old);
+            DeleteObject(sample);
+            if(available) {hanFamily=choices[i];break;}
+        }
+        ReleaseDC(window,dc);
+        if(hanFamily.empty()) return;
+        HFONT faces[]={normal,bold,large,title,smallFont,brand};
+        for(size_t i=0;i<_countof(faces);++i) {
+            LOGFONTW spec={};
+            GetObjectW(faces[i],sizeof spec,&spec);
+            lstrcpynW(spec.lfFaceName,hanFamily.c_str(),LF_FACESIZE);
+            HFONT replacement=CreateFontIndirectW(&spec);
+            if(replacement) hanFonts[faces[i]]=replacement;
+        }
+    }
+    HFONT textFont(HFONT face,const wstring& text) const {
+        return hasHan(text) && hanFonts.count(face)?hanFonts.at(face):face;
     }
     void add(int id,const wchar_t* type,const wchar_t* label,DWORD style) {
         auto w=CreateWindowExW(0,type,label,WS_CHILD|WS_VISIBLE|WS_TABSTOP|style,0,0,0,0,
@@ -283,8 +417,17 @@ struct App : Palette {
     }
     void populateLines() {
         SendMessageW(get(LineBox),CB_RESETCONTENT,0,0);
-        int i=0;
-        for(size_t k=0;k<unit().lines.size();++k) {const Line& l=unit().lines[k]; item(LineBox,num(++i)+L"   "+wide(names[l.role])+L"   \u00b7   "+wide(l.text));}
+        SendMessageW(get(SentenceList),LB_RESETCONTENT,0,0);
+        const wchar_t* all=L"All sentences";
+        SendMessageW(get(SentenceList),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(all));
+        for(int k=0;k<lineCount();++k) {
+            const Line& l=unit().lines[k];
+            wstring text=num(k+1)+L"   "+wide(names[roleOf(l)]);
+            if(!checked(HideStudy)) text+=L"   \u00b7   "+wide(l.text);
+            item(LineBox,text);
+            SendMessageW(get(SentenceList),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(text.c_str()));
+        }
+        item(LineBox,all);
         SendMessageW(get(LineBox),CB_SETCURSEL,0,0);
     }
     void checkLicense() {
@@ -326,9 +469,10 @@ struct App : Palette {
     void create(HWND h) {
         window=h;
         HDC dc=GetDC(h); dpi=GetDeviceCaps(dc,LOGPIXELSY); ReleaseDC(h,dc);
-        small=font(12,600); brand=font(17,600);
+        smallFont=font(12,600); brand=font(17,600);
         normal=font(15,400); bold=font(15,600); large=font(23,600); title=font(27,600);
-        units=readUnits();
+        setupHanFonts();
+        units=readUnits(Language::English,"english/materials");
         speech.reset(new Speech);
         wchar_t dir[MAX_PATH] = {};
         if(FAILED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,nullptr,0,dir)))
@@ -363,10 +507,17 @@ struct App : Palette {
         button(Anna,L"Anna"); button(Ben,L"Ben"); button(Clara,L"Clara");
         button(Options,L"Settings"); button(Done,L"Save settings");
         for(int i=0;i<int(units.size());++i) button(FirstUnit+i,wide(units[i].title).c_str());
-        button(Study,L"Study"); button(Talk,L"Conversation");
+        for(int i=0;i<GradeCount;++i) button(FirstGrade+i,(L"Grade "+num(i+1)).c_str());
+        for(int i=0;i<int(units.size());++i) button(FirstCard+i,wide(units[i].title).c_str());
+        add(SentenceList,L"LISTBOX",L"",WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS);
+        button(CustomSentence,L"My sentence");
+        add(CustomText,L"EDIT",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL);
+        button(ReviewSwitch,L"Sentences");
+        button(ScoreDetails,L"Show details");
+        button(Home,L"Home"); button(StudyBack,L"Back"); button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -379,14 +530,20 @@ struct App : Palette {
         SendMessageW(get(WordBox),CB_SETDROPPEDWIDTH,px(210),0);
         for(size_t k=0;k<_countof(themes);++k) item(ThemeBox,themes[k].name);
 
-        int numericInputs[]={Seconds,VoiceA,VoiceB,VoiceC,Speed,Volume};
+        for(int i=0;i<3;++i) item(DefaultRole,wide(names[i]));
+        item(IpaSource,L"CMUdict + fallback");
+        item(IpaSource,L"eSpeak NG");
+        loadVoices();
+        int numericInputs[]={Seconds,Speed,Volume};
         for(size_t q=0;q<_countof(numericInputs);++q) {int id=numericInputs[q];
             add(id,L"EDIT",L"",ES_NUMBER|ES_CENTER|ES_AUTOHSCROLL);
             SendMessageW(get(id),EM_SETLIMITTEXT,4,0);
         }
         add(HideBots,L"BUTTON",L"Listen only \u00b7 hide bot script",BS_AUTOCHECKBOX);
         add(HideMine,L"BUTTON",L"Hide my script",BS_AUTOCHECKBOX);
-        int toggles[]={HideBots,HideMine};
+        add(HideStudy,L"BUTTON",L"Hide script in Study",BS_AUTOCHECKBOX);
+        add(UseMyVoices,L"BUTTON",L"Use my voices",BS_AUTOCHECKBOX);
+        int toggles[]={HideBots,HideMine,HideStudy,UseMyVoices};
         for(size_t q=0;q<_countof(toggles);++q) {int id=toggles[q];
             if(!SetWindowSubclass(get(id),controlProc,1,reinterpret_cast<DWORD_PTR>(this)))
                 throw runtime_error("Unable to theme checkbox.");
@@ -426,19 +583,22 @@ struct App : Palette {
     void sync() {
         bool busy=job!=Task::None, idle=!busy&&!running;
         updatePage(idle);
-        enable(Prev,idle && turn>0); enable(Next,idle && turn+1<int(unit().lines.size()));
+        enable(Prev,idle && selected(LineBox)>0); enable(Next,idle && selected(LineBox)<lineCount());
+        caption(Example,allLines()?L"Play all":L"Hear example");
+        caption(ReviewSwitch,review?L"Sentences":L"Scores");
+        enable(ReviewSwitch,idle);
         enable(Replay,idle&&!take.empty());
         enable(WordBox,idle&&!last.words.empty()); enable(WordPlay,idle&&!last.words.empty());
         enable(Pause,running && !control.cancel); enable(Skip,running && !control.cancel); enable(End,running);
         caption(Pause,paused?L"Resume":L"Pause");
         bool listening=job==Task::Record && control.phase==Phase::Listening && !control.submit;
         caption(MainAction,listening?L"Submit reply":busy?(study?L"Stop":L"Working\u2026"):
-            running?(paused?L"Retry turn":L"Next turn\u2026"):study?(take.empty()?L"Record my voice":L"Record again"):
+            running?(paused?L"Retry turn":L"Next turn\u2026"):study?(take.empty()?(allLines()?L"Record all sentences":L"Record my voice"):L"Record again"):
             finished?L"Practice again":L"Start conversation");
         enable(MainAction,!control.cancel && (listening || (busy && study) || (!busy && (!running||paused))));
         InvalidateRect(window,nullptr,FALSE);
     }
-    void clearText() { runs.clear(); SetWindowTextW(get(Results),L""); }
+    void clearText() { detailRun=0; summaryStart=0; runs.clear(); SetWindowTextW(get(Results),L""); }
     void append(wstring text,COLORREF color=CLR_INVALID,int size=11,bool strong=false,bool right=false) {
         auto box=get(Results);
         CHARRANGE end = {-1,-1};
@@ -456,60 +616,149 @@ struct App : Palette {
                         color==amber?&Palette::amber:&Palette::ink};
         runs.push_back(run);
         fmt.crTextColor=color; fmt.yHeight=size*20; fmt.dwEffects=strong?CFE_BOLD:0;
-        lstrcpynW(fmt.szFaceName,L"Segoe UI",LF_FACESIZE);
+        lstrcpynW(fmt.szFaceName,!hanFamily.empty()&&hasHan(text)?hanFamily.c_str():L"Segoe UI",LF_FACESIZE);
         SendMessageW(box,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&fmt));
         text+=L"\r";
         SendMessageW(box,EM_REPLACESEL,0,reinterpret_cast<LPARAM>(text.c_str()));
         SendMessageW(box,EM_SCROLLCARET,0,0);
     }
     void reset() {
-        running=false; paused=false; finished=false; advanceAt=0; turn=study?max(0,selected(LineBox)):0;
-        mark=-1; take.clear(); last=Report(); reviews.clear(); scores.clear(); std::fill(bars.begin(),bars.end(),0);
+        ensureRole();
+        botStage=Waiting;
+        running=false; paused=false; finished=false; advanceAt=0; turn=study&&!allLines()?max(0,selected(LineBox)):0;
+        review=false;
+        SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:turn+1,0);
+        if(turn==0) SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
+        mark=-1; take.clear(); last=Report(); reviews.clear(); scores.clear(); textScores.clear(); soundScores.clear(); std::fill(bars.begin(),bars.end(),0);
         SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
         clearText();
         if(study) {
-            status=L"Record up to 15 seconds. Your audio stays on this computer.";
+            status=customStudy()?L"Listen to the example, then record up to 15 seconds.":allLines()?L"Read every sentence in order. Submit when finished (up to "+num(studySeconds())+L" seconds).":
+                L"Select a sentence or All sentences. Record up to 15 seconds per line.";
         } else {
-            personal=pref(bestKey(),-1);
-            status=personal<0?L"Ready to start.":L"Personal best   "+num(personal)+L" / 10";
+            personal=bestTenths();
+            status=personal<0?L"Ready to start.":L"Personal best   "+points(personal);
         }
+        updateGuide();
         layout(); sync();
         InvalidateRect(get(Study),nullptr,TRUE);
         InvalidateRect(get(Talk),nullptr,TRUE);
     }
-    wstring reportText(const Report& r) {
+    // Store tenths separately so existing integer personal bests still work.
+    int bestTenths() const {return pref(bestKey()+L".Tenths",10*pref(bestKey(),-1));}
+    wstring points(double percent) const {
+        if(percent<0) return L"unavailable";
         wostringstream text;
-        for(size_t j=0;j<r.words.size();++j) {
-            const Word& word=r.words[j];
-            text<<wide(word.text)<<L"  "<<word.score()<<L"    ";
-            for(size_t k=0;k<word.phones.size();++k) {
-                const Phone& p=word.phones[k];
-                text<<L"/"<<wide(p.ipa)<<L"/ "<<p.score();
-                if(p.score()<60) {
-                    if(p.rival.empty()) text<<L" (possibly merged)";
-                    else text<<L" (compare /"<<wide(p.rival)<<L"/)";
-                }
-                text<<L"  ";
-            }
-            text<<L"\r";
-        }
+        text<<fixed<<setprecision(1)<<rounded(percent)/10.0<<L" / 10";
         return text.str();
     }
-    void studyResult(Outcome& out) {
-        take=std::move(out.audio); last=std::move(out.report);
-        clearText(); SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
-        if(!english()) {
-            append((language()==Language::Russian?L"Word match     ":L"Character match     ")+num(rounded(last.match))+L"%",accent,15,true);
-            append(last.heard.empty()?L"No speech recognized":L"Heard: "+wide(last.heard),ink,13);
-            status=L"Transcript comparison only. Replay your recording to check pronunciation.";
+    double average(const vector<double>& values) const {
+        return values.empty()?-1:accumulate(values.begin(),values.end(),0.)/values.size();
+    }
+    wstring scoreSummary(double total,double match,double pronunciation,double similarity) const {
+        wstring text=L"Total   "+points(total);
+        text+=(language()==Language::Mandarin?L"      Characters   ":L"      Words   ")+points(match);
+        text+=L"      Pronunciation   "+points(pronunciation);
+        if(mode()!=Mode::Advanced && similarity>=0) text+=L"      Sound similarity   "+points(similarity);
+        return text;
+    }
+    struct Mistakes {
+        vector<wstring> words,phones,notes;
+        bool assessed;
+        Mistakes():assessed(false) {}
+    };
+    void collect(Mistakes& list,const Report& r,int index,bool skipped=false) const {
+        wstring prefix=index<0?wstring():L"Line "+num(index+1)+L"    ";
+        if(skipped) {
+            list.notes.push_back(prefix+L"Skipped or silent. No recording to assess.");
             return;
         }
-        append(L"Pronunciation     "+num(int(last.score))+L" / 100",accent,15,true);
-        append(L"Select a word above to replay your attempt. Scores below 60 are cues for review.",muted,10);
-        int i=0;
+        for(size_t i=0;i<r.differences.size();++i) {
+            const Difference& d=r.differences[i];
+            wstring text=prefix+(language()==Language::Mandarin?L"Character ":L"Word ")+num(d.position)+L"    ";
+            if(d.expected.empty()) text+=L"Extra  "+wide(d.heard);
+            else if(d.heard.empty()) text+=L"Missing  "+wide(d.expected);
+            else text+=L"Heard  "+wide(d.heard)+L"    \u2192    Expected  "+wide(d.expected);
+            list.words.push_back(text);
+        }
+        if(!english()) return;
+        for(size_t i=0;i<r.lineScores.size();++i)
+            if(r.lineScores[i]<0) list.notes.push_back(L"Line "+num(int(i)+1)+L"    Could not align the recording.");
+        if(r.words.empty() && r.lineScores.empty())
+            list.notes.push_back(prefix+L"No sound alignment. Try a clear reading under 15 seconds.");
+        if(!r.words.empty()) list.assessed=true;
+        for(size_t j=0;j<r.words.size();++j) {
+            const Word& word=r.words[j];
+            for(size_t k=0;k<word.phones.size();++k) {
+                const Phone& p=word.phones[k];
+                if(p.score()>=60) continue;
+                wstring text=prefix+wide(word.text)+L"    /"+wide(p.ipa)+L"/    "+num(p.score())+L"/100    ";
+                text+=p.rival.empty()?wstring(L"Possibly missing or merged"):L"Compare with /"+wide(p.rival)+L"/";
+                list.phones.push_back(text);
+            }
+        }
+    }
+    void showMistakes(const Mistakes& list,bool right=false) {
+        wstring counts=language()==Language::Mandarin?L"Character mistakes   ":L"Word mistakes   ";
+        counts+=num(int(list.words.size()))+L"      Pronunciation flags   ";
+        counts+=list.assessed?num(int(list.phones.size())):wstring(L"not assessed");
+        append(counts,accent,11,true,right);
+        for(size_t i=0;i<list.words.size();++i) append(list.words[i],amber,11,false,right);
+        for(size_t i=0;i<list.phones.size();++i) append(list.phones[i],amber,11,false,right);
+        for(size_t i=0;i<list.notes.size();++i) append(list.notes[i],muted,10,false,right);
+    }
+    void appendOriginal(const Line& l,bool right=false) {
+        append(L"Original    "+wide(l.text),ink,12,true,right);
+        appendReading(l,right);
+    }
+    void scrollReview(int start) {
+        HWND box=get(Results);
+        SendMessageW(box,EM_SETSEL,start,start);
+        int target=int(SendMessageW(box,EM_LINEFROMCHAR,start,0));
+        int first=int(SendMessageW(box,EM_GETFIRSTVISIBLELINE,0,0));
+        SendMessageW(box,EM_LINESCROLL,0,target-first);
+    }
+    void appendReading(const Line& l,bool right=false) {
+        if(!l.pinyin.empty()) append(wide(l.pinyin),muted,11,false,right);
+    }
+    void appendHeard(const Report& r,bool right=false) {
+        append(r.heard.empty()?L"No words recognized":L"Recognized    "+wide(r.heard),ink,12,false,right);
+        if(!r.heardPhones.empty()) append(L"Detected sounds (IPA estimate)    "+wide(r.heardPhones),muted,10,false,right);
+    }
+    void studyResult(Outcome& out) {
+        take=std::move(out.audio); last=std::move(out.report); review=true;
+        clearText(); SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
+        append(scoreSummary(last.score,last.match,last.pronunciation,last.similarity),accent,12,true);
+        if(!allLines()) appendOriginal(line());
+        else {
+            wstring script;
+            for(int i=0;i<lineCount();++i) {
+                if(i) script+=L" ";
+                script+=wide(unit().lines[i].text);
+            }
+            append(L"Original    "+script,ink,11,true);
+        }
+        appendHeard(last);
+        if(!english()) {
+            if(allLines() && language()==Language::Mandarin)
+                for(int i=0;i<lineCount();++i) appendReading(unit().lines[i]);
+            status=L"Sound similarity compares your recording with a model voice. It does not grade individual sounds or tones.";
+        }
+        for(size_t i=0;i<last.words.size();++i)
+            item(WordBox,num(int(i)+1)+L"  "+wide(last.words[i].text));
+        SendMessageW(get(WordBox),CB_SETCURSEL,0,0);
+        SendMessageW(get(Results),EM_SETSEL,0,0);
+        SendMessageW(get(Results),WM_VSCROLL,SB_TOP,0);
+        if(english()) status=L"Practice estimate. Accent, noise and alignment can affect the scores.";
+    }
+    void appendStudyDetails() {
+        for(size_t k=0;k<last.lineScores.size();++k) {
+            int value=last.lineScores[k];
+            append(num(int(k)+1)+L".   "+(value<0?wstring(L"Unaligned (0)"):num(value)+L"/100")+L"    "+wide(unit().lines[k].text),value<60?amber:ink,11);
+        }
+        if(!last.words.empty()) append(L"Select a word above to replay your attempt. Scores below 60 are cues for review.",muted,10);
         for(size_t j=0;j<last.words.size();++j) {
             const Word& w=last.words[j];
-            item(WordBox,num(++i)+L"  "+wide(w.text));
             wostringstream heading;
             heading<<wide(w.text)<<L"      "<<w.score()<<L" / 100       "<<fixed<<setprecision(2)
                    <<w.phones.front().startMs/1000.<<L" \u2013 "<<w.phones.back().endMs/1000.<<L" s";
@@ -517,20 +766,34 @@ struct App : Palette {
             wstring details;
             for(size_t k=0;k<w.phones.size();++k) details+=L"/"+wide(w.phones[k].ipa)+L"/  "+num(w.phones[k].score())+L"      ";
             append(details);
-            for(size_t k=0;k<w.phones.size();++k) {
-                const Phone& p=w.phones[k];
-                if(p.score()<60)
-                append(L"Review /"+wide(p.ipa)+L"/   \u00b7   "+(p.rival.empty()?L"Possibly missing or merged":L"Compare with /"+wide(p.rival)+L"/"),amber,10,true);
-            }
         }
-        SendMessageW(get(WordBox),CB_SETCURSEL,0,0);
-        SendMessageW(get(Results),EM_SETSEL,0,0);
-        SendMessageW(get(Results),WM_VSCROLL,SB_TOP,0);
-        status=L"Practice estimate. Accent, noise and alignment can affect the scores.";
+    }
+    void toggleDetails() {
+        if(detailRun) {
+            // Remove only the appended details, preserving the formatted conversation.
+            HWND box=get(Results);
+            SendMessageW(box,EM_SETSEL,runs[detailRun].start,-1);
+            SendMessageW(box,EM_REPLACESEL,FALSE,reinterpret_cast<LPARAM>(L""));
+            runs.resize(detailRun);
+            detailRun=0;
+            scrollReview(summaryStart);
+        } else {
+            Mistakes list;
+            if(study) collect(list,last,-1);
+            else for(size_t i=0;i<reviews.size();++i) {
+                const Attempt& answer=reviews[i];
+                collect(list,answer.report,answer.index,answer.skipped);
+            }
+            detailRun=runs.size();
+            showMistakes(list);
+            if(study) appendStudyDetails();
+            scrollReview(runs[detailRun].start);
+        }
+        sync();
     }
     void importWave(const wstring& path) {
         try {
-            auto audio=loadWave(path);
+            auto audio=loadWave(path,studySeconds()); review=false;
             clearText(); take.clear(); last=Report();
             SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
             begin(Task::Record,std::move(audio));
@@ -544,24 +807,37 @@ struct App : Palette {
         }
         control.reset(); std::fill(bars.begin(),bars.end(),0); advanceAt=0;
         auto target=line().text;
-        int role=line().role;
         bool single=study;
+        bool whole=allLines();
+        vector<Line> script;
+        vector<int> voices;
+        if(whole) {
+            script.assign(unit().lines.begin(),unit().lines.begin()+lineCount());
+            for(size_t i=0;i<script.size();++i) voices.push_back(speakerId(script[i]));
+        }
         Language::Value lang=language();
         Mode::Value evaluation=mode();
-        int speaker=number(VoiceA+role,0,903);
+        int speaker=speakerId(line());
         float speed=number(Speed,50,150)/100.f;
         int volume=task==Task::Playback?100:number(Volume,0,100);
-        int limit=study?15:selected(Timer)==0?autoSeconds(target):selected(Timer)==1?number(Seconds,1,3600):0;
+        int limit=study?studySeconds():selected(Timer)==0?autoSeconds(target):selected(Timer)==1?number(Seconds,1,3600):0;
         status=task==Task::Record?L"Opening microphone\u2026":L"Preparing audio\u2026";
-        work.start([this,task,target,clip,single,lang,evaluation,speaker,speed,volume,limit]() mutable -> Outcome {
+        work.start([this,task,target,clip,single,lang,evaluation,speaker,speed,volume,limit,whole,script,voices]() mutable -> Outcome {
             Outcome out;
             if(task==Task::Record) {
                 if(!clip.empty()) {
                     control.phase=Phase::Scoring;
                     out.audio=std::move(clip);
-                } else out.audio=Microphone().capture(control,limit,single||evaluation==Mode::Advanced);
+                } else out.audio=Microphone().capture(control,limit,!whole && (single||evaluation==Mode::Advanced));
                 if(!control.cancel && (!out.audio.empty()||single))
-                    out.report=speech->evaluate(target,out.audio,evaluation,single,lang);
+                    out.report=whole?speech->passage(script,out.audio,lang):speech->evaluate(target,out.audio,evaluation,single,lang);
+            } else if(whole && task==Task::Sample) {
+                for(size_t i=0;i<script.size()&&!control.cancel;++i) {
+                    control.phase=Phase::Loading;
+                    clip=speech->speak(script[i].text,voices[i],speed,lang);
+                    control.exampleLine=int(i)+1;
+                    play(clip,volume,control);
+                }
             } else {
                 if(task!=Task::Playback) clip=speech->speak(target,speaker,speed,lang);
                 if(!control.cancel) play(clip,volume,control);
@@ -571,46 +847,83 @@ struct App : Palette {
         job=task;
         sync();
     }
+    bool showScript() const {
+        if(study) return !checked(HideStudy) || review;
+        return (running && !hidden() && (mine() || botStage==Revealed));
+    }
+    void announceBot() {
+        if(botStage!=Waiting) return;
+        append(num(turn+1)+L"    "+wide(names[roleOf(line())]),muted,11,true);
+        botStage=Announced;
+    }
     void beginTurn() {
         paused=false;
+        if(botStage==Revealed) {advanceTurn(); return;}
+        if(!mine()) {
+            announceBot();
+            sync();
+            UpdateWindow(window);
+            UpdateWindow(get(Results));
+        }
         begin(mine()?Task::Record:Task::Bot);
     }
     void complete(const Report& report,bool skipped=false) {
         bool me=mine();
-        append(num(turn+1)+L"    "+wide(names[line().role])+(me?L"   \u00b7   You":L""),me?accent:muted,11,true,me);
-        if(!hidden()) append(wide(line().text),ink,12,false,me);
-        else append(L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582 \u2585 \u2583 \u2586",accent,10,false,me);
+        if(me) append(num(turn+1)+L"    "+wide(names[roleOf(line())])+L"   \u00b7   You",accent,11,true,true);
+        else announceBot();
+        if(me || !skipped) {
+            if(hidden()) append(L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582 \u2585 \u2583 \u2586",accent,10,false,me);
+            else if(me) appendOriginal(line(),true);
+            else {
+                append(wide(line().text),ink,12);
+                appendReading(line());
+                // Keep even the final sentence visible before the score replaces it.
+                botStage=Revealed;
+                advanceAt=GetTickCount64()+1500;
+                status=L"Playback finished.";
+                sync();
+                return;
+            }
+        }
         if(skipped) append(L"Skipped",muted,10,false,me);
         if(me) {
             scores.push_back(skipped?0:report.score);
-            if(!skipped) {
-                append(report.heard.empty()?L"No words recognized":L"Heard   \u00b7   "+wide(report.heard),ink,11,false,true);
-                wstring stats=num(int(rounded(report.match)))+(language()==Language::Mandarin?L"% character match":L"% word match");
-                if(mode()==Mode::Advanced) stats=L"GOP   "+num(int(report.score))+L" / 100     \u00b7     "+stats;
-                if(mode()==Mode::Basic) stats=num(report.similarity)+L"% sound similarity     \u00b7     "+stats;
-                append(stats,accent,10,true,true);
-                if(!report.words.empty()) {
-                    auto detail=reportText(report);
-                    if(checked(HideMine)) reviews.push_back(make_pair(turn,detail));
-                    else append(detail,muted,10,false,true);
-                }
-            }
+            double sound=skipped?0:report.similarity;
+            textScores.push_back(skipped?0:report.match);
+            if(sound>=0) soundScores.push_back(sound);
+            if(!skipped) appendHeard(report,true);
+            append(scoreSummary(scores.back(),textScores.back(),skipped?-1:report.pronunciation,sound),accent,11,true,true);
+            Attempt answer={turn,skipped,report};
+            reviews.push_back(answer);
         }
+        advanceTurn();
+    }
+    void advanceTurn() {
+        bool me=mine();
+        botStage=Waiting;
         if(turn+1==int(unit().lines.size())) {
             running=false; finished=true; paused=false; advanceAt=0;
-            mark=int(rounded(accumulate(scores.begin(),scores.end(),0.)/(10.*scores.size())));
-            personal=max(mark,pref(bestKey(),0)); save(bestKey(),personal); scoredAt=GetTickCount64();
+            mark=rounded(average(scores));
+            personal=max(mark,bestTenths()); save(bestKey()+L".Tenths",personal); scoredAt=GetTickCount64();
+            vector<double> pronunciation;
             for(size_t j=0;j<reviews.size();++j) {
-                const auto& review=reviews[j];
-                append(num(review.first+1)+L"   "+wide(unit().lines[review.first].text),accent,11,true);
-                append(review.second,muted,10);
+                const Attempt& answer=reviews[j];
+                if(answer.report.pronunciation>=0) pronunciation.push_back(answer.report.pronunciation);
+                if(checked(HideMine)) {
+                    append(L"Line "+num(answer.index+1),accent,11,true);
+                    appendOriginal(unit().lines[answer.index]);
+                    if(answer.skipped) append(L"Skipped",muted,10);
+                    else appendHeard(answer.report);
+                }
             }
-            append(L"Complete    \u00b7    "+num(mark)+L" / 10    \u00b7    "+wide(feedback(mark)),accent,15,true);
-            status=L"Scroll up to review your turns. Skipped and silent replies count as zero.";
+            append(scoreSummary(mark,average(textScores),average(pronunciation),average(soundScores)),accent,12,true);
+            summaryStart=runs.back().start;
+            scrollReview(summaryStart);
+            status=L"Scroll up for replies. Skipped turns score zero. Pronunciation averages aligned replies only.";
         } else {
             ++turn;
             paused=false; advanceAt=GetTickCount64()+(me?1200:500);
-            status=mine()?L"Your turn is next. Wait for the microphone.":L"Next   \u00b7   "+wide(names[line().role]);
+            status=mine()?L"Your turn is next. Wait for the microphone.":L"Next   \u00b7   "+wide(names[roleOf(line())]);
         }
         sync();
     }
@@ -624,8 +937,12 @@ struct App : Palette {
         }
         after=After::None; control.reset();
         if(what==After::Quit) { DestroyWindow(window); return; }
-        if(what==After::Pass) { complete(Report(),true); return; }
-        if(what==After::Hold) { paused=true; status=L"Paused. Resume to restart this line."; }
+        if(what==After::Pass) {
+            if(botStage==Revealed) advanceTurn();
+            else complete(Report(),true);
+            return;
+        }
+        if(what==After::Hold) { paused=true; status=botStage==Revealed?L"Paused. Resume to continue.":L"Paused. Resume to restart this line."; }
         if(what==After::Stop) {
             if(running) {reset();return;}
             status=L"Stopped.";
@@ -653,7 +970,17 @@ struct App : Palette {
                 status=control.submit?L"Submitting\u2026":L"\u25cf  Listening    \u00b7    "+(left?num(left)+L" s remaining":L"Submit when ready");
             }
             if(p==Phase::Scoring) status=L"Evaluating your reply on this computer\u2026";
-            if(p==Phase::Playing) status=job==Task::Bot?wide(names[line().role])+L" is speaking\u2026":L"Playing audio\u2026";
+            if(p==Phase::Playing) status=job==Task::Bot?wide(names[roleOf(line())])+L" is speaking\u2026":L"Playing audio\u2026";
+            int playingLine=control.exampleLine.load();
+            if(p==Phase::Playing && allLines() && job==Task::Sample && playingLine>0 && turn!=playingLine-1) {
+                turn=playingLine-1;
+                RECT row,viewport;
+                GetClientRect(get(SentenceList),&viewport);
+                SendMessageW(get(SentenceList),LB_GETITEMRECT,playingLine,reinterpret_cast<LPARAM>(&row));
+                if(row.top<0 || row.bottom>viewport.bottom)
+                    SendMessageW(get(SentenceList),LB_SETTOPINDEX,playingLine,0);
+                InvalidateRect(get(SentenceList),NULL,FALSE);
+            }
             if(control.audioActive()) {
                 rotate(bars.begin(),bars.begin()+1,bars.end());
                 bars.back()=control.level.load();
@@ -666,6 +993,11 @@ struct App : Palette {
             return;
         }
         Task::Value done=job; job=Task::None;
+        if(allLines()) {
+            turn=0;
+            SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
+            InvalidateRect(get(SentenceList),NULL,FALSE);
+        }
         if(after!=After::None) {
             try {work.get();} catch(...) {}
             interrupt(after); return;
@@ -694,6 +1026,15 @@ struct App : Palette {
             }
             if(id==ContinuePractice) {refreshLicense();pickerMessage.clear();openPicker();return;}
             if(id!=Activate && id!=CopyId && id!=ModelRequest) return;
+        }
+        if(id==Home && event==BN_CLICKED) {
+            if(job!=Task::None || running || room.work.valid() || room.inside() || enteringAgain()) return;
+            if(editing) settings(true);
+            SetWindowTextW(get(StudentPass),L"");
+            pickerMessage.clear();
+            refreshLicense();
+            openPicker();
+            return;
         }
         if(event==EN_SETFOCUS || event==EN_KILLFOCUS) {
             InvalidateRect(window,NULL,FALSE);return;
@@ -736,12 +1077,35 @@ struct App : Palette {
             }
         }
         if(onLicense||!entitlement.allowed()) return;
-        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==LineBox))
+        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==IpaSource||id==DefaultRole||id==LineBox||(id>=VoiceA && id<=VoiceC)))
             InvalidateRect(get(id),nullptr,FALSE);
+        if(id==SentenceList && event==LBN_SELCHANGE) {
+            int row=int(SendMessageW(get(SentenceList),LB_GETCURSEL,0,0));
+            if(job!=Task::None || running || row<0) {
+                SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:turn+1,0);
+                return;
+            }
+            int pick=row==0?lineCount():row-1;
+            if(pick!=selected(LineBox)) {
+                SendMessageW(get(LineBox),CB_SETCURSEL,pick,0);
+                reset();
+            }
+            return;
+        }
         if(event==CBN_SELCHANGE && job==Task::None && !running) {
             if(id==ThemeBox) {applyTheme();save(L"Theme",selected(ThemeBox));return;}
             if(id==WordBox) return;
-            if(editing) {sync();return;}
+            if(editing) {
+                if(id==IpaSource) updateGuide();
+                if(id==DefaultRole) {
+                    int pick=selected(LineBox);
+                    ensureRole();
+                    populateLines();
+                    SendMessageW(get(LineBox),CB_SETCURSEL,pick,0);
+                    SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:pick+1,0);
+                }
+                sync();return;
+            }
             if(id==UnitBox) populateLines();
             reset(); return;
         }
@@ -756,11 +1120,47 @@ struct App : Palette {
             }
             return;
         }
+        if(id==HideStudy && editing) {
+            int pick=selected(LineBox);
+            populateLines();
+            SendMessageW(get(LineBox),CB_SETCURSEL,pick,0);
+            SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:pick+1,0);
+            if(study && checked(HideStudy)) review=false;
+            updateGuide();
+            return;
+        }
+        if(id==CustomSentence && study && english() && !editing && !room.visible && !running) {
+            wstring text=personalUnit.lines.empty()?wstring():wide(personalUnit.lines.front().text);
+            if(DialogBoxParamW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(IDD_CUSTOM_SENTENCE),window,
+                               sentenceProc,reinterpret_cast<LPARAM>(&text))==IDOK) practiceText(text);
+            return;
+        }
+        if(id==StudyBack && customStudy()) {
+            catalog=true; populateLines(); reset(); SetFocus(get(CustomSentence)); return;
+        }
+        if(id==StudyBack && event==BN_CLICKED) {
+            if(!study || !grade || editing || room.visible || running || job!=Task::None) return;
+            int focus=catalog?FirstGrade+grade-1:FirstCard+selected(UnitBox);
+            if(catalog) grade=0;
+            catalog=true;
+            populateLines();
+            reset();
+            SetFocus(get(focus));
+            return;
+        }
+        if(id==ScoreDetails && ((study && review) || finished)) {toggleDetails();return;}
+        if(id==ReviewSwitch) {review=!review;sync();return;}
+        if(id>=FirstGrade && id<FirstGrade+GradeCount) {
+            grade=id-FirstGrade+1;
+            populateLines(); reset(); SetFocus(get(FirstCard)); return;
+        }
+        if(id>=FirstCard && id<FirstCard+int(units.size())) id=FirstUnit+id-FirstCard;
         if(id==MainAction) {
             checkLicense(); if(picking || !entitlement.permits(language())) {sync();return;}
             settings(true);
             if(study) {
-                take.clear(); last=Report(); clearText();
+                if(allLines()) SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
+                review=false; take.clear(); last=Report(); clearText();
                 SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
                 begin(Task::Record);
             } else {
@@ -783,13 +1183,19 @@ struct App : Palette {
         if(id>=FirstUnit && id<FirstUnit+int(units.size())) {
             if(editing) settings(true);
             editing=false;
+            catalog=false;
             SendMessageW(get(UnitBox),CB_SETCURSEL,id-FirstUnit,0);
             populateLines(); reset(); return;
         }
-        if(id==Study || id==Talk) {if(editing) settings(true);editing=false;}
-        if(id==Study || id==Talk) {study=id==Study;reset();}
+        if(id==Study || id==Talk) {
+            if(editing) settings(true);
+            editing=false;
+            study=id==Study; catalog=study; grade=0; populateLines(); reset();
+            if(study) SetFocus(get(FirstGrade));
+            return;
+        }
         if(id==Prev || id==Next) {
-            SendMessageW(get(LineBox),CB_SETCURSEL,turn+(id==Next?1:-1),0);reset();
+            SendMessageW(get(LineBox),CB_SETCURSEL,selected(LineBox)+(id==Next?1:-1),0);reset();
         }
         if(id==OpenWave) {
             wchar_t path[32768] = {};
@@ -800,7 +1206,13 @@ struct App : Palette {
             dialog.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_DONTADDTORECENT;
             if(GetOpenFileNameW(&dialog)) importWave(path);
         }
-        if(id==Example) {settings(true); begin(Task::Sample);}
+        if(id==Example) {
+            if(allLines() || checked(HideStudy)) review=false;
+            if(allLines()) {
+                SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
+            }
+            settings(true); begin(Task::Sample);
+        }
         if(id==Replay) begin(Task::Playback,take);
         if(id==WordPlay && selected(WordBox)>=0) {
             auto& w=last.words.at(selected(WordBox));
@@ -813,7 +1225,8 @@ struct App : Palette {
         control.cancel=true;
         room.work.wait();
         if(work.valid()) work.wait();
-        HFONT fonts[]={normal,bold,large,title,small,brand};
+        for(auto it=hanFonts.begin();it!=hanFonts.end();++it) DeleteObject(it->second);
+        HFONT fonts[]={normal,bold,large,title,smallFont,brand};
         for(size_t q=0;q<_countof(fonts);++q) {HFONT h=fonts[q]; DeleteObject(h); }
         DeleteObject(pale); DeleteObject(surfaceBrush); DeleteObject(editBrush);
     }
@@ -837,12 +1250,14 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_COMMAND: app->command(LOWORD(wp),HIWORD(wp)); return 0;
         case WM_MEASUREITEM: {
             auto d=reinterpret_cast<MEASUREITEMSTRUCT*>(lp);
+            if(d->CtlType==ODT_LISTBOX) {d->itemHeight=app->px(40);return TRUE;}
             if(d->CtlType==ODT_COMBOBOX) {d->itemHeight=app->px(34);return TRUE;}
             break;
         }
         case WM_DRAWITEM: {
             auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-            if(d.CtlType==ODT_COMBOBOX) app->drawOption(d);
+            if(d.CtlType==ODT_LISTBOX) app->drawSentence(d);
+            else if(d.CtlType==ODT_COMBOBOX) app->drawOption(d);
             else app->drawButton(d);
             return TRUE;
         }

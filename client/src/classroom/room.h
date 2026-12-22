@@ -83,7 +83,7 @@ void serverSetting(bool write) {
 }
 void roomLayout() {
     int w=span(),x=left;
-    place(TestRoom,14,204,218,43);
+    place(TestRoom,14,211,218,39);
     place(ServerUrl,x+153,height-110,w-172,22);
     place(StudentName,x+41,208,w-82,23);
     place(StudentPass,x+41,298,w-82,23);
@@ -139,7 +139,7 @@ void roomPage(bool idle) {
 void paintRoom(HDC dc) {
     int x=left,w=span();
     bool lost=(testActive() || enteringAgain()) && monitor.offline;
-    label(dc,x,20,w,22,lost?L"TEST ROOM    /    DISCONNECTED":L"ENGLISH PRACTICE    /    ONLINE",small,lost?amber:accent);
+    label(dc,x,20,w,22,lost?L"TEST ROOM    /    DISCONNECTED":L"ENGLISH PRACTICE    /    ONLINE",smallFont,lost?amber:accent);
     label(dc,x,44,w-144,38,room.inside()?wide(classroom::str(room.info,"title")):L"Test room",title,ink);
     box(dc,x,103,w,height-246,18,surface);
     if(!room.signedIn()) {
@@ -363,7 +363,7 @@ void roomCommand(int id) {
         if(room.library) {
             control.reset();
             string target=classroom::str(room.items[index],"sentence");
-            int speaker=number(VoiceA,0,903),volume=number(Volume,0,100);
+            int speaker=max(0,selected(VoiceA+defaultRole())),volume=number(Volume,0,100);
             float speed=number(Speed,50,150)/100.f;
             roomStart("example",[this,target,speaker,volume,speed]() -> Json {
                 play(speech->speak(target,speaker,speed),volume,control);return Json();

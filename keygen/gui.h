@@ -1,0 +1,17 @@
+#define ISSUER_DIALOG 201
+#define OPERATION 202
+#define SECRET 210
+#define DEVICE 211
+#define BUNDLE 212
+#define OUTPUT_PATH 213
+#define PICK_SECRET 220
+#define PICK_DEVICE 221
+#define PICK_BUNDLE 222
+#define PICK_OUTPUT 223
+#define LANG_EN 230
+#define LANG_RU 231
+#define LANG_ZH 232
+#define SECRET_LABEL 240
+#define DEVICE_LABEL 241
+#define OUTPUT_LABEL 242
+#define NOTE 243

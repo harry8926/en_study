@@ -1,6 +1,18 @@
 # English Practice license issuer
 
-This Visual Studio 2010 x64 console project issues perpetual offline licenses for English Practice. Build it with the solution or run `build.cmd` here. Keep this folder and the private key on the issuer's computer.
+This Visual Studio 2010 x64 project issues perpetual offline licenses for English Practice. Build it with the solution or run `build.cmd` here. Keep this folder and the private key on the issuer's computer.
+
+## License issuer window
+
+Launch `EnglishKeygen.exe` without arguments. The command-line forms below remain available.
+
+1. Choose **Issue a license** and select the issuer's private key. The window looks for `../issuer.key` relative to the executable.
+2. Paste the 32-character installation ID from the Windows or Android client. Choose one or more languages. English is initially selected.
+3. Choose a new output path with **Save as** and click **Create license**. Send only the resulting `.lic` to the user.
+
+For an encrypted English installation, choose **Issue with encrypted model keys** and select the Windows device request and matching model bundle. Include English. The request supplies the installation ID.
+
+**Initialize a new issuer** creates a new key and public header after confirmation. Use this only when setting up a new signing identity. Existing files are never overwritten.
 
 ## Language licenses for Windows and Android
 
