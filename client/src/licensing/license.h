@@ -12,10 +12,11 @@ inline int daysLeft(ULONGLONG start,ULONGLONG latest,ULONGLONG now) {
     return elapsed>=Day*TrialDays?0:TrialDays-int(elapsed/Day);
 }
 inline bool valid(const std::wstring& code,const Bytes& signature) {
-        if(signature.size()!=SignatureSize && signature.size()!=2*SignatureSize) return false;
+        if(!languageMask(signature)) return false;
         Crypto crypto;
         crypto.import(issuerKey,sizeof issuerKey);
-        crypto.digest(code,signature.size()>SignatureSize?&signature[SignatureSize]:NULL);
+        crypto.digest(code,hasModelBundle(signature)?&signature[SignatureSize]:NULL,
+                      signature.size()%SignatureSize ? signature.back() : 0);
         return CryptVerifySignatureW(crypto.hash,&signature[0],SignatureSize,crypto.key,NULL,0)!=0;
     }
 class License {
@@ -25,6 +26,7 @@ class License {
     int days;
     bool paid;
     bool encrypted;
+    BYTE mask;
     License(const License&);
     License& operator=(const License&);
     Bytes read(const wchar_t* name) {
@@ -48,11 +50,13 @@ class License {
         store(L"Trial",data);
     }
 public:
-    License():registry(NULL),days(0),paid(false),encrypted(false) {}
+    License():registry(NULL),days(0),paid(false),encrypted(false),mask(0) {}
     ~License() {if(registry) RegCloseKey(registry);}
     const std::wstring& id() const {return code;}
     bool protectedModels() const {return encrypted;}
     bool allowed() const {return paid||(!encrypted && days>0);}
+    BYTE languages() const {return paid?mask:allowed()?AllLanguages:0;}
+    bool permits(int index) const {return index>=0 && index<3 && (languages()&(1<<index))!=0;}
     bool activated() const {return paid;}
     std::wstring status() const {
         if(paid) return L"License active";
@@ -63,7 +67,7 @@ public:
         return s.str();
     }
     void refresh() {
-        days=0;
+        days=0; paid=false; mask=0;
         DWORD disposition=0;
         if(!registry) {
             check(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\VoiceNotes\\EnglishPractice",0,NULL,0,
@@ -86,8 +90,10 @@ public:
         for(size_t i=0;i<bytes.size();++i) {code+=hex[bytes[i]>>4];code+=hex[bytes[i]&15];}
         encrypted=GetFileAttributesW(L"app/src/main/assets/study/hubert.onnx.enc")!=INVALID_FILE_ATTRIBUTES;
         Bytes license=read(L"License");
-        paid=valid(code,license) && (!encrypted || license.size()==2*SignatureSize);
+        mask=languageMask(license);
+        paid=valid(code,license) && (!encrypted || !(mask&1) || hasModelBundle(license));
         if(paid) return;
+        check(license.empty(),"Invalid or incompatible license. Open a valid license for this installation.");
         Bytes data=read(L"Trial");
         if(data.empty()) return;
         DATA_BLOB src={DWORD(data.size()),&data[0]},out={};
@@ -102,18 +108,19 @@ public:
     void modelKeys(KeyBundle& keys) {
         refresh();
         Bytes data=read(L"License");
-        check(data.size()==2*SignatureSize && valid(code,data),"Encrypted models require activation. Export a model request on the License page.");
+        check(hasModelBundle(data) && valid(code,data) && (languageMask(data)&1),"Encrypted models require activation. Export a model request on the License page.");
         DeviceKey().unwrap(code,data,keys);
     }
     void activate(const wchar_t* path) {
         Bytes candidate=readFile(path);
         check(valid(code,candidate),"Invalid license. Check that the file was issued for this installation ID.");
-        check(!encrypted || candidate.size()==2*SignatureSize,"Export a model request and obtain a model license.");
-        if(candidate.size()>SignatureSize) {
+        check(!encrypted || !(languageMask(candidate)&1) || hasModelBundle(candidate),"Export a model request and obtain a model license.");
+        if(hasModelBundle(candidate)) {
             KeyBundle keys;
             DeviceKey().unwrap(code,candidate,keys);
         }
         store(L"License",candidate);
+        mask=languageMask(candidate);
         paid=true;
     }
 };

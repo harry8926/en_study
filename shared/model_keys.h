@@ -41,7 +41,7 @@ struct DeviceKey {
         open(id,false);
         BCRYPT_OAEP_PADDING_INFO padding={BCRYPT_SHA256_ALGORITHM,NULL,0};
         DWORD n=0;
-        check(license.size()==SignatureSize*2 &&
+        check(hasModelBundle(license) &&
               !NCryptDecrypt(key,&license[SignatureSize],SignatureSize,&padding,bundle.bytes,sizeof bundle.bytes,&n,NCRYPT_PAD_OAEP_FLAG)
               && n==BundleSize,"Model license does not match this Windows account.");
     }

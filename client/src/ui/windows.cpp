@@ -77,7 +77,7 @@ enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
     MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,FirstUnit=500
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -94,13 +94,15 @@ void fill(HDC dc,RECT r,COLORREF color) {
     auto b=CreateSolidBrush(color); FillRect(dc,&r,b); DeleteObject(b);
 }
 struct App : Palette {
-    App():Palette(themes[0]),onLicense(false),nextCheck(0),window(NULL),normal(NULL),bold(NULL),large(NULL),title(NULL),
+    App():Palette(themes[0]),onLicense(false),picking(true),currentLanguage(Language::English),nextCheck(0),window(NULL),normal(NULL),bold(NULL),large(NULL),title(NULL),
         pale(CreateSolidBrush(paper)),surfaceBrush(CreateSolidBrush(surface)),editBrush(NULL),editColor(surface),dpi(96),width(0),height(0),
         study(true),running(false),paused(false),finished(false),turn(0),mark(-1),personal(-1),
         advanceAt(0),scoredAt(0),job(Task::None),small(NULL),brand(NULL),editing(false),hot(NULL),
         after(After::None) {std::fill(bars.begin(),bars.end(),0);}
     licensing::License entitlement;
-    bool onLicense;
+    bool onLicense,picking;
+    Language::Value currentLanguage;
+    wstring pickerMessage,licenseError,pendingWave;
     ULONGLONG nextCheck;
     wstring licenseMessage;
     HWND window;
@@ -135,7 +137,99 @@ struct App : Palette {
     }
     const Unit& unit() const {return units.at(selected(UnitBox));}
     const Line& line() const {return unit().lines.at(turn);}
-    Language::Value language() const {return Language::Value(max(0,selected(LanguageBox)));}
+    Language::Value language() const { return currentLanguage; }
+
+    void openPicker() {
+        editing=false;
+        room.visible=false;
+        onLicense=false;
+        picking=true;
+        sync();
+        int preferred=bounded(pref(L"Language",0),0,2);
+        if(!entitlement.permits(preferred))
+            for(int i=0;i<3;i++) if(entitlement.permits(i)) {preferred=i;break;}
+        SetFocus(get(PickEnglish+preferred));
+    }
+
+    bool refreshLicense() {
+        nextCheck=GetTickCount64()+60000;
+        try {
+            entitlement.refresh();
+            licenseError.clear();
+            if(controls.count(InstallId)) caption(InstallId,entitlement.id().c_str());
+            return true;
+        } catch(const exception& e) {
+            licenseError=wide(e.what());
+            return false;
+        }
+    }
+
+    void chooseLanguage(int index) {
+        if(index<0 || index>2) return;
+        const wstring name=licensing::languageNames(BYTE(1<<index));
+        pickerMessage.clear();
+        if(!refreshLicense() || !entitlement.permits(index)) {
+            licenseMessage=!licenseError.empty()?licenseError:entitlement.allowed()?
+                name+L" is not included. Open a license that includes "+name+L".":
+                L"Activate a license that includes "+name+L" to continue.";
+            onLicense=true;
+            sync();
+            SetFocus(get(Activate));
+            return;
+        }
+        try {
+            Language::Value target=Language::Value(index);
+            if(target==Language::English && entitlement.protectedModels()) {
+                try {
+                    licensing::KeyBundle keys;
+                    entitlement.modelKeys(keys);
+                } catch(const exception& e) {
+                    licenseMessage=wide(e.what()); onLicense=true; sync(); SetFocus(get(ModelRequest)); return;
+                }
+            }
+            vector<Unit> next=readUnits(target);
+            if(next.size()!=units.size()) throw runtime_error("Incomplete lesson pack.");
+            checkPack(target);
+            units.swap(next);
+            currentLanguage=target;
+        } catch(const exception& e) {
+            pickerMessage=name+L" could not open. "+wide(e.what());
+            sync();
+            return;
+        }
+        for(size_t i=0;i<units.size();++i)
+            caption(FirstUnit+int(i),wide(units[i].title).c_str());
+        caption(LanguageBox,(name+L"   \u203a").c_str());
+        save(L"Language",index);
+        picking=false;
+        onLicense=false;
+        populateLines();
+        reset();
+        SetFocus(get(MainAction));
+        if(!pendingWave.empty()) {
+            wstring path;
+            path.swap(pendingWave);
+            importWave(path);
+        }
+    }
+
+    void checkPack(Language::Value lang) const {
+        const char* en[]={"voice/en_US-libritts-high.onnx","voice/tokens.txt","study/hubert.onnx",
+            "whisper/tiny.en-encoder.int8.onnx","whisper/tiny.en-decoder.int8.onnx","whisper/tiny.en-tokens.txt",NULL};
+        const char* ru[]={"ru_RU-irina-medium.onnx","tokens.txt","asr/encoder.int8.onnx",
+            "asr/decoder.onnx","asr/joiner.int8.onnx","asr/tokens.txt",NULL};
+        const char* zh[]={"zh_CN-huayan-medium.onnx","tokens.txt","asr/model.int8.onnx","asr/tokens.txt",NULL};
+        const char** files=lang==Language::English?en:lang==Language::Russian?ru:zh;
+        for(int i=0;files[i];i++) {
+            string path=languageDir(lang)+files[i];
+            if(lang==Language::English && entitlement.protectedModels() && path.substr(path.size()-5)==".onnx")
+                path+=".enc";
+            WIN32_FILE_ATTRIBUTE_DATA data;
+            if(!GetFileAttributesExA(path.c_str(),GetFileExInfoStandard,&data) ||
+               (data.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) || (!data.nFileSizeHigh && !data.nFileSizeLow))
+                throw runtime_error("Missing or empty file: "+path);
+        }
+    }
     bool english() const {return language()==Language::English;}
     Mode::Value mode() const {return !english()?Mode::Words:study?Mode::Advanced:Mode::Value(selected(Evaluation));}
     bool mine() const {return study || line().role==selected(Role);}
@@ -187,22 +281,6 @@ struct App : Palette {
     void item(int id,const wstring& text) {
         SendMessageW(get(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(text.c_str()));
     }
-    void changeLanguage(int index) {
-        try {
-            vector<Unit> next=readUnits(Language::Value(index));
-            if(next.size()!=units.size()) throw runtime_error("Incomplete language pack.");
-            units.swap(next);
-            for(size_t i=0;i<units.size();++i)
-                caption(FirstUnit+int(i),wide(units[i].title).c_str());
-            save(L"Language",index);
-        } catch(const exception& e) {
-            index=bounded(pref(L"Language",0),0,2);
-            if(!editing) {index=0;save(L"Language",0);}
-            MessageBoxW(window,wide(e.what()).c_str(),L"Language pack",MB_ICONWARNING);
-        }
-        SendMessageW(get(LanguageBox),CB_SETCURSEL,index,0);
-        populateLines();
-    }
     void populateLines() {
         SendMessageW(get(LineBox),CB_RESETCONTENT,0,0);
         int i=0;
@@ -210,9 +288,11 @@ struct App : Palette {
         SendMessageW(get(LineBox),CB_SETCURSEL,0,0);
     }
     void checkLicense() {
-        nextCheck=GetTickCount64()+60000;
-        entitlement.refresh();
-        if(!entitlement.allowed()) {editing=false;room.visible=false;onLicense=true;}
+        bool ok=refreshLicense();
+        if(!picking && (!ok || !entitlement.permits(room.visible?0:language()))) {
+            editing=false; room.visible=false; picking=true;
+            pickerMessage=ok?L"Your license has changed. Choose an available language.":licenseError;
+        }
     }
     void exportRequest() {
         wchar_t path[MAX_PATH]={};
@@ -238,7 +318,8 @@ struct App : Palette {
         if(!GetOpenFileNameW(&dialog)) return;
         try {
             entitlement.activate(path);
-            licenseMessage=L"Activation complete. You can now practice without a time limit.";
+            licenseError.clear(); picking=true; SetFocus(get(ContinuePractice));
+            licenseMessage=L"Activation complete. Choose a licensed language to continue.";
         } catch(const exception& e) {licenseMessage=wide(e.what());}
         sync();
     }
@@ -259,6 +340,11 @@ struct App : Palette {
         ini+=L"\\English.ini";
         auto button=[&](int id,const wchar_t* text){add(id,L"BUTTON",text,BS_OWNERDRAW);};
         checkLicense();
+        button(PickEnglish,L"English");
+        button(PickRussian,L"Russian");
+        button(PickChinese,L"Mandarin Chinese");
+        button(PickLicense,L"Manage license");
+        button(LanguageBox,L"Choose language");
         button(LicensePage,L"License");
         button(CopyId,L"Copy ID");
         button(ModelRequest,L"Export model request");
@@ -280,7 +366,7 @@ struct App : Palette {
         button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,LanguageBox,RoomList};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -292,8 +378,7 @@ struct App : Palette {
         SendMessageW(get(LineBox),CB_SETDROPPEDWIDTH,px(510),0);
         SendMessageW(get(WordBox),CB_SETDROPPEDWIDTH,px(210),0);
         for(size_t k=0;k<_countof(themes);++k) item(ThemeBox,themes[k].name);
-        item(LanguageBox,L"English"); item(LanguageBox,L"Russian"); item(LanguageBox,L"Mandarin Chinese");
-        SendMessageW(get(LanguageBox),CB_SETCURSEL,0,0);
+
         int numericInputs[]={Seconds,VoiceA,VoiceB,VoiceC,Speed,Volume};
         for(size_t q=0;q<_countof(numericInputs);++q) {int id=numericInputs[q];
             add(id,L"EDIT",L"",ES_NUMBER|ES_CENTER|ES_AUTOHSCROLL);
@@ -322,8 +407,6 @@ struct App : Palette {
         const wchar_t* timers[]={L"Auto",L"Fixed",L"No limit"};
         for(size_t q=0;q<_countof(timers);++q) {const wchar_t* s=timers[q]; item(Timer,s); }
         settings(false);
-        int savedLanguage=bounded(pref(L"Language",0),0,2);
-        if(savedLanguage) changeLanguage(savedLanguage);
         applyTheme();
         populateLines();
         reset();
@@ -457,7 +540,7 @@ struct App : Palette {
         if(job!=Task::None) return;
         if(!running) {
             checkLicense();
-            if(!entitlement.allowed()) {sync();return;}
+            if(picking || !entitlement.permits(language())) {sync();return;}
         }
         control.reset(); std::fill(bars.begin(),bars.end(),0); advanceAt=0;
         auto target=line().text;
@@ -599,6 +682,19 @@ struct App : Palette {
         sync();
     }
     void command(int id,int event) {
+        if(picking) {
+            if(event!=BN_CLICKED) return;
+            if(!onLicense) {
+                if(id>=PickEnglish && id<=PickChinese) chooseLanguage(id-PickEnglish);
+                else if(id==PickLicense) {
+                    refreshLicense();
+                    licenseMessage=licenseError; onLicense=true; sync(); SetFocus(get(Activate));
+                }
+                return;
+            }
+            if(id==ContinuePractice) {refreshLicense();pickerMessage.clear();openPicker();return;}
+            if(id!=Activate && id!=CopyId && id!=ModelRequest) return;
+        }
         if(event==EN_SETFOCUS || event==EN_KILLFOCUS) {
             InvalidateRect(window,NULL,FALSE);return;
         }
@@ -607,8 +703,9 @@ struct App : Palette {
         }
         if(room.work.valid()) {if(event==BN_CLICKED && id==RoomAction)roomCommand(id);return;}
         if(event==BN_CLICKED && !running && job==Task::None) {
+            if(id==LanguageBox && editing) {settings(true);refreshLicense();pickerMessage.clear();openPicker();return;}
             if(id==Devices && editing) {checkDevices(window,false);return;}
-            if(id==TestRoom && entitlement.allowed()) {
+            if(id==TestRoom && entitlement.permits(0)) {
                 if(editing)settings(true);
                 editing=false;onLicense=false;room.visible=true;sync();
                 if(!room.signedIn())SetFocus(get(StudentName));
@@ -616,7 +713,7 @@ struct App : Palette {
             }
             if(room.visible && id>=RoomAction && id<=RoomPassword && !onLicense) {
                 checkLicense();
-                if(entitlement.allowed()) roomCommand(id);else sync();
+                if(entitlement.permits(0)) roomCommand(id);else sync();
                 return;
             }
             if(room.visible) {room.visible=false;SetWindowTextW(get(StudentPass),L"");}
@@ -639,10 +736,9 @@ struct App : Palette {
             }
         }
         if(onLicense||!entitlement.allowed()) return;
-        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==LanguageBox||id==LineBox))
+        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==LineBox))
             InvalidateRect(get(id),nullptr,FALSE);
         if(event==CBN_SELCHANGE && job==Task::None && !running) {
-            if(id==LanguageBox) {changeLanguage(selected(LanguageBox));reset();return;}
             if(id==ThemeBox) {applyTheme();save(L"Theme",selected(ThemeBox));return;}
             if(id==WordBox) return;
             if(editing) {sync();return;}
@@ -661,7 +757,7 @@ struct App : Palette {
             return;
         }
         if(id==MainAction) {
-            checkLicense(); if(!entitlement.allowed()) {sync();return;}
+            checkLicense(); if(picking || !entitlement.permits(language())) {sync();return;}
             settings(true);
             if(study) {
                 take.clear(); last=Report(); clearText();
@@ -835,7 +931,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
             GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
         SendMessageW(h,WM_SETICON,ICON_SMALL,reinterpret_cast<LPARAM>(icon));
         ShowWindow(h,show); UpdateWindow(h);
-        if(!input.empty() && app.entitlement.allowed()) app.importWave(input);
+        app.pendingWave=input; app.openPicker();
         MSG msg = {};
         while(GetMessageW(&msg,nullptr,0,0)>0) {
             if(msg.message==WM_KEYDOWN && msg.wParam==VK_ESCAPE && (app.running||app.job!=Task::None)) {

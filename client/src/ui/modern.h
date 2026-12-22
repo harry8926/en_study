@@ -12,6 +12,9 @@ void layout() {
     width=MulDiv(rc.right,96,dpi); height=MulDiv(rc.bottom,96,dpi);
     int x=left,w=span(),bottom=height-72;
     roomLayout();
+    int pw=pickerWidth(),py=pickerTop();
+    for(int i=0;i<3;i++) place(PickEnglish+i,(width-pw)/2,py+160+100*i,pw,88);
+    place(PickLicense,(width+pw)/2-184,py+471,184,44);
     place(Study,14,100,218,46); place(Talk,14,152,218,46);
     for(int i=0;i<int(units.size());i++) place(FirstUnit+i,14,286+i*46,218,42);
     place(LicensePage,14,height-126,218,46);
@@ -35,12 +38,28 @@ void layout() {
     place(Timer,x+28,186,194,170); place(Seconds,x+264,198,92,20);
     place(HideBots,x+28,246,260,26); place(HideMine,x+312,246,210,26);
     for(int i=0;i<3;i++) place(VoiceA+i,x+38+i*155,416,97,20);
-    place(LanguageBox,x+350,487,w-378,172);
+    place(LanguageBox,x+350,487,w-378,42);
     place(Speed,x+38,498,97,20); place(Volume,x+193,498,97,20);
     place(Devices,x,bottom,181,48); place(Done,x+193,bottom,w-193,48);
     InvalidateRect(window,nullptr,TRUE);
 }
 void updatePage(bool idle) {
+    for(int id=PickEnglish;id<=PickLicense;id++) {
+        show(id,picking&&!onLicense);
+        InvalidateRect(get(id),NULL,FALSE);
+    }
+    if(picking) {
+        for(auto it=controls.begin();it!=controls.end();++it) {
+            int id=it->first;
+            if(id>=PickEnglish && id<=PickLicense) continue;
+            show(id,onLicense && id>=InstallId && id<=ContinuePractice);
+        }
+        caption(ContinuePractice,L"Back to languages");
+        return;
+    }
+    caption(ContinuePractice,L"Continue practice");
+    show(Study,true); show(Talk,true); show(Options,true); show(LicensePage,true);
+    for(int i=0;i<int(units.size());i++) show(FirstUnit+i,true);
     enable(LicensePage,idle);
     wstring state=entitlement.activated()?L"License active":entitlement.protectedModels()?L"Activate models":L"Trial  "+entitlement.status();
     caption(LicensePage,state.c_str());
@@ -258,6 +277,40 @@ void label(HDC dc,int x,int y,int w,int h,const wstring& s,HFONT face,COLORREF c
     DrawTextW(dc,s.c_str(),-1,&r,DT_NOPREFIX|DT_END_ELLIPSIS|(wrap?DT_WORDBREAK:DT_SINGLELINE|DT_VCENTER));
     SelectObject(dc,old);
 }
+int pickerWidth() const {return min(736,width-80);}
+int pickerTop() const {return max(14,(height-588)/2);}
+void paintPicker(HDC dc) {
+    int w=pickerWidth(),x=(width-w)/2,y=pickerTop();
+    box(dc,x,y,w,145,22,blend(primaryFill,navy,27),true);
+    label(dc,x+30,y+19,w-60,24,L"ENGLISH PRACTICE    /    FAMILY ALBUM",small,white);
+    label(dc,x+30,y+48,w-60,40,L"Choose a practice language",title,white);
+    label(dc,x+30,y+92,w-60,30,L"Select a language to open Study and Conversation.",normal,white);
+    wstring state=!licenseError.empty()?L"License unavailable":entitlement.status();
+    if(!entitlement.activated() && entitlement.allowed()) state=L"Trial   /   "+state;
+    label(dc,x+4,y+471,w-206,44,state,bold,ink);
+    wstring message=licenseError.empty()?pickerMessage:licenseError;
+    bool warning=!message.empty();
+    if(!warning) message=entitlement.languages()==licensing::AllLanguages?
+        L"You can switch languages later in Settings.":
+        L"Select a locked language to see activation options.";
+    label(dc,x+4,y+539,w-8,46,message,normal,warning?amber:muted,true);
+}
+void drawLanguage(HDC dc,int index,int w,int h,bool over,bool focus) {
+    const wchar_t* codes[]={L"EN",L"RU",L"ZH"};
+    const wchar_t* details[]={L"LibriTTS   /   Pronunciation and word matching",
+        L"Irina   /   Word matching",L"Huayan   /   Character matching"};
+    bool allowed=entitlement.permits(index);
+    COLORREF color=allowed?accent:amber;
+    int edge=focus?2:1;
+    box(dc,0,0,w-1,h-1,16,focus||over?color:outline);
+    box(dc,edge,edge,w-1-edge*2,h-1-edge*2,16-edge,over?blend(surface,color,7):surface);
+    box(dc,21,17,54,54,15,blend(surface,color,13));
+    label(dc,36,17,40,54,codes[index],brand,color);
+    label(dc,95,11,w-270,34,licensing::languageNames(BYTE(1<<index)),large,ink);
+    label(dc,95,46,w-258,26,details[index],normal,muted);
+    box(dc,w-144,25,121,38,12,allowed?primaryFill:blend(surface,color,12));
+    label(dc,w-120,25,92,38,allowed?L"Open     \u2192":L"Locked   \u203a",bold,allowed?white:color);
+}
 void drawButton(DRAWITEMSTRUCT& d) {
     int id=int(d.CtlID),w=MulDiv(d.rcItem.right,96,dpi),h=MulDiv(d.rcItem.bottom,96,dpi);
     bool unitButton=id>=FirstUnit,nav=unitButton||id==Study||id==Talk||id==Options||id==LicensePage||id==TestRoom;
@@ -271,6 +324,10 @@ void drawButton(DRAWITEMSTRUCT& d) {
     if(role&&!active&&!over) bg=paper;
     auto dc=d.hDC; fill(dc,d.rcItem,nav?navy:(role||id==CopyId||id==RoomLibrary||id==RoomRefresh)?surface:paper);
     bool focus=(d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT);
+    if(id>=PickEnglish && id<=PickChinese) {
+        drawLanguage(dc,id-PickEnglish,w,h,over,(d.itemState&ODS_FOCUS)!=0);
+        return;
+    }
     int edge=focus?2:(!nav&&!primary?1:0);
     if(edge) box(dc,0,0,w-1,h-1,11,focus?(primary||nav?lavender:accent):over?accent:outline);
     box(dc,edge,edge,w-1-edge*2,h-1-edge*2,11-edge,bg);
@@ -302,8 +359,9 @@ void paintLicense(HDC dc) {
     label(dc,x,20,w,22,L"ENGLISH PRACTICE",small,accent);
     label(dc,x,43,w,40,L"Offline activation",title,ink);
     box(dc,x,100,w,305,18,surface);
-    label(dc,x+28,121,w-56,34,entitlement.status(),large,ink);
-    wstring info=entitlement.activated()?L"Your perpetual license is active for this installation.":
+    label(dc,x+28,121,w-56,34,licenseError.empty()?entitlement.status():L"License unavailable",large,ink);
+    wstring info=!licenseError.empty()?L"Check your license or import a replacement for this installation.":
+        entitlement.activated()?L"Licensed: "+licensing::languageNames(entitlement.languages()):
         entitlement.protectedModels()?L"Encrypted models require a license for this Windows account.":
         entitlement.allowed()?L"Your 30-day trial includes every lesson and scoring mode.":
         L"Trial unavailable or expired. Activate to continue practicing.";
@@ -311,8 +369,8 @@ void paintLicense(HDC dc) {
     label(dc,x+28,211,w-56,28,L"Installation ID",bold,ink);
     field(dc,InstallId,x+28,249,w-181,43);
     label(dc,x+28,317,w-56,72,entitlement.protectedModels()?
-        L"Export a model request and send the .req file to your issuer. Open the returned .lic file here.":entitlement.activated()?
-        L"Keep a backup of your license file. It is valid for this installation ID.":
+        L"For encrypted English, export a model request. For Russian or Chinese alone, send the installation ID to your issuer.":entitlement.activated()?
+        L"To add a language, send this ID to your issuer and request a replacement license for all your languages.":
         L"Send this ID to your license issuer. Save the signed .lic file on this computer, then select Open license file.",normal,muted,true);
     label(dc,x,515,w,55,licenseMessage,normal,entitlement.activated()?accent:amber,true);
 }
@@ -401,6 +459,8 @@ void paint() {
     auto bitmap=CreateCompatibleBitmap(dest,rc.right,rc.bottom);
     auto previous=SelectObject(dc,bitmap);
     FillRect(dc,&rc,pale);
+    if(picking&&!onLicense) paintPicker(dc);
+    else {
     fill(dc,bounds(0,0,px(246),rc.bottom),navy);
     auto icon=LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(IDI_ENGLISH),IMAGE_ICON,px(46),px(46),LR_SHARED);
     DrawIconEx(dc,px(20),px(25),static_cast<HICON>(icon),px(46),px(46),0,nullptr,DI_NORMAL);
@@ -409,9 +469,10 @@ void paint() {
     label(dc,76,23,168,26,product,brand,white);
     box(dc,78,57,8,8,4,RGB(82,222,184));
     label(dc,94,50,146,22,room.signedIn()?L"Signed in":L"Offline",normal,lavender);
-    label(dc,27,253,195,30,L"FAMILY ALBUM",small,lavender);
+    if(!picking) label(dc,27,253,195,30,L"FAMILY ALBUM",small,lavender);
     fill(dc,bounds(px(22),px(height-138),px(224),px(height-137)),blend(navy,white,15));
     if(room.visible&&!onLicense) paintRoom(dc); else if(onLicense) paintLicense(dc); else if(editing) paintSettings(dc); else paintLesson(dc);
+    }
     BitBlt(dest,0,0,rc.right,rc.bottom,dc,0,0,SRCCOPY);
     SelectObject(dc,previous); DeleteObject(bitmap); DeleteDC(dc); EndPaint(window,&ps);
 }

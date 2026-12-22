@@ -6,6 +6,17 @@ A native Windows C++ application for English, Russian and Mandarin Chinese study
 
 ![English Practice study screen](tests/home-wine.png)
 
+## Choose a practice language
+
+On each launch, select **English**, **Russian** or **Mandarin Chinese** to enter the existing practice screen. The last available selection receives keyboard focus. Use **Settings → Practice language** to switch later. If you launch with a WAV path, the recording opens after language selection.
+
+![Language chooser with a Russian-only test license](tests/language-picker-wine.png)
+
+- **Open** means the current trial or license permits that language. The app checks permission again when you select it.
+- **Locked** opens the activation page. Use **Copy ID**, request a license for all the languages you need, and choose **Open license file**. Select **Back to languages** to return.
+- If the trial has ended or the stored license is invalid, practice stays locked until activation. An invalid replacement file leaves the previous license intact.
+- If a lesson or required model file is missing, restore the indicated file or reinstall the complete package, then select the language again.
+
 ## Run the classroom server
 
 Choose one backend. For Windows, edit `bin/server/server.conf` beside `EnglishServer.exe`. For Node.js, edit `server/server.conf` beside `server.js`. Copy [server.conf.example](server/server.conf.example) to that location if missing. Enter your MySQL host, port, database name, user and password.
@@ -112,11 +123,13 @@ In the Windows app open **Settings → Test server**. Save the HTTPS server orig
 
 ## Trial and offline activation
 
-The full 30-day trial starts on first launch. Each day is a 24-hour period measured in UTC. Click **Trial** above Settings to view the remaining days and your installation ID. At expiry, new practice and WAV evaluation require activation. An active conversation can finish.
+Use the [language license guide](keygen/README.md#language-licenses-for-windows-and-android) to issue any of the seven combinations of English (`en`), Russian (`ru`) and Mandarin Chinese (`ch`). Both clients verify the signed selection offline. Each installation needs a separate file. Legacy Windows licenses keep all three languages. The Windows test room requires English.
+
+The full 30-day trial starts on first launch. Each day is a 24-hour period measured in UTC. Click **Manage license** on the language chooser or **Trial** above Settings to view the remaining days and your installation ID. At expiry, new practice and WAV evaluation require activation. An active conversation can finish.
 
 1. Click **Copy ID** and give the installation ID to the issuer.
 2. The issuer creates a signed file using the [separate key generator](keygen/README.md).
-3. Click **Open license file** and choose the returned .lic file. Select **Continue practice** after activation.
+3. Click **Open license file** and choose the returned .lic file. Select **Back to languages** after activation and open an available language.
 
 The perpetual license applies to the installation ID in this Windows user profile. Windows stores the trial and activation data under `HKCU\Software\VoiceNotes\EnglishPractice`. The uninstaller keeps these records. Changing Windows profiles or losing the installation record may require a new license. The program checks a local protected timestamp and the system clock. Offline trials cannot reliably prevent a user who controls the computer from resetting local state. No internet connection is required.
 
@@ -124,7 +137,7 @@ The perpetual license applies to the installation ID in this Windows user profil
 
 ## Russian and Mandarin Chinese practice
 
-Open **Settings → Practice language**, choose **Russian** or **Mandarin Chinese**, then select **Save settings**. Select **Study → Hear example** to hear the current sentence. Use **Record my voice** and **Submit reply** to see the transcript and match score. In **Conversation**, pick a role and start a unit. Each language has five units with 12 lines each. Switching languages resets the current line and keeps separate best scores. The interface and classroom tests remain in English.
+Choose **Russian** or **Mandarin Chinese** at startup or through **Settings → Practice language**. Select **Study → Hear example** to hear the current sentence. Use **Record my voice** and **Submit reply** to see the transcript and match score. In **Conversation**, pick a role and start a unit. Each language has five units with 12 lines each. Switching languages resets the current line and keeps separate best scores. The interface and classroom tests remain in English.
 
 | Practice language | Voice | Recognition | Feedback |
 | --- | --- | --- | --- |
@@ -152,7 +165,7 @@ When run from this source tree, the Windows client shares four English ONNX file
 
 ## Optional encryption for Windows models
 
-The default installer keeps the 30-day trial and ordinary licenses. The encrypted installer requires a signed model license before practice. It protects only HuBERT, Piper LibriTTS and the two Whisper Tiny.en ONNX files. Android assets, classroom face models, dictionaries and token files stay unchanged.
+The default installer keeps the 30-day trial and ordinary licenses. The encrypted installer requires a signed model license for English. A standard language license without English enables Russian or Mandarin practice. It protects only HuBERT, Piper LibriTTS and the two Whisper Tiny.en ONNX files. Android assets, classroom face models, dictionaries and token files stay unchanged.
 
 ### Generate and verify encrypted copies on Linux
 
@@ -200,7 +213,7 @@ Distribute only `installer\EnglishPractice-Setup-encrypted-x64.exe`. The pack us
 keygen\EnglishKeygen.exe issue-models E:\Issuer\issuer.key C:\Orders\student.req E:\Issuer\pack01.key C:\Orders\student.lic
 ```
 
-3. Return only the signed `.lic` file. On the original account choose **Open license file**, then **Continue practice**. Test **Hear example**, speech recognition and advanced pronunciation. A different Windows account or lost installation key requires a new request.
+3. Return only the signed `.lic` file. On the original account choose **Open license file**, then **Back to languages → English**. Test **Hear example**, speech recognition and advanced pronunciation. A different Windows account or lost installation key requires a new request.
 
 The request contains the installation ID and an RSA public key. Windows keeps the private key in the user's key store. The issuer wraps the four keys using RSA-OAEP with SHA-256 and signs the installation ID and wrapped keys. Protect the issuer and pack keys from disclosure.
 

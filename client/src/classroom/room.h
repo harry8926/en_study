@@ -112,7 +112,7 @@ void roomPage(bool idle) {
     bool lobby=!login && !inside && !enteringAgain();
     show(ServerUrl,editing&&!onLicense);
     show(TestRoom,true);
-    enable(TestRoom,idle&&!busy&&entitlement.allowed());
+    enable(TestRoom,idle&&!busy&&entitlement.permits(0));
     InvalidateRect(get(TestRoom),NULL,FALSE);
     if(!room.visible || onLicense) {
         for(int i=StudentName;i<=RoomPassword;++i) show(i,false);
