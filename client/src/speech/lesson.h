@@ -12,6 +12,7 @@ static const char assets[] = "app/src/main/assets/";
 static const char* const names[] = {"Anna","Ben","Clara"};
 struct Language { enum Value { English, Russian, Mandarin }; };
 std::string languageDir(Language::Value lang);
+std::string localGuide(Language::Value lang,const std::string& text,bool ipaOnly,const std::string& curated="");
 struct Mode { enum Value { Words, Basic, Advanced }; };
 struct Line {
     int role;

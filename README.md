@@ -276,6 +276,19 @@ To practice from memory, turn on **Settings → Hide script in Study** and click
 
 Study feedback shows **Original**, **Recognized**, the detected English sounds and a score summary out of 10. The review counts transcript differences separately from pronunciation flags for both single sentences and whole readings. Review missing, extra and substituted words or Mandarin characters against the script. Speech recognition can make mistakes. **Detected sounds** shows an approximate IPA sequence decoded from the English recording. It can contain recognition errors. Compare it with the reference IPA above the script and the individual sound scores below.
 
+### Practice your own Mandarin or Russian sentence offline
+
+Select **Russian** or **Mandarin Chinese**, open **Study → My sentence**, enter a short sentence and choose **Practice**. In **Settings**, choose a pronunciation guide for the selected language. You can listen to the example and record your own reading offline.
+
+| Language | Default guide | Example |
+| --- | --- | --- |
+| Mandarin Chinese | Lesson pinyin first, then the longest matching dictionary phrases. Missing readings trigger whole-sentence IPA. | 银行 → yín háng |
+| Russian | Stress marks on known words plus whole-sentence IPA. Words with ё keep that letter. | Молоко → Молоко́ |
+
+Choose **eSpeak NG IPA** for phonetic symbols alone. Names and words with several possible readings can be wrong. Russian feedback compares words and Mandarin feedback compares characters. Both also measure sound similarity. Phoneme-level GOP is available only in English. The app does not score individual Mandarin tones or Russian stress positions.
+
+Keep `models/zh/readings.idx` and `models/ru/readings.idx` in the offline installation. To regenerate both dictionaries from the bundled eSpeak NG sources, run `python3 tools_readings.py` from the English project directory with the sibling Android project present. The Mandarin sources credit Unihan and CC-CEDICT. The generated files are shared with Android.
+
 ### Practice your own English sentence offline
 
 1. Choose **English → Study → My sentence** on the grade or unit selection screen. Type or paste one sentence and choose **Practice**. Try “I would like to improve my English.” The app keeps this practice text in memory for the session.

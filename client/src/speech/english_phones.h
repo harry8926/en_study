@@ -30,8 +30,8 @@ public:
         if((!path || !*path) && init(2,0,"app/src/main/assets/voice/espeak-ng-data",0x8000)<=0) return;
         translate=fn;
     }
-    string convert(const string& text,bool asIPA) const {
-        if(!translate || voice("en-us")!=0) return "";
+    string convert(const string& text,bool asIPA,const char* language) const {
+        if(!translate || voice(language)!=0) return "";
         const void* p=text.c_str();
         string result;
         while(p) {
@@ -46,9 +46,9 @@ public:
         return result;
     }
 };
-string phonemize(const string& text,bool asIPA) {
+string phonemize(const string& text,bool asIPA,const char* language="en-us") {
     static EnglishPhones engine;
-    return engine.convert(text,asIPA);
+    return engine.convert(text,asIPA,language);
 }
 
 // Approximate American English eSpeak mnemonics with HuBERT's 39 ARPAbet

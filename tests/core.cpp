@@ -20,6 +20,9 @@ static Logits fixture(string name) {
     return x;
 }
 int main(int argc,char**) {
+    assert(localGuide(Language::Mandarin,"银行音乐",false)=="yín háng yīn yuè");
+    assert(localGuide(Language::Mandarin,"你好",false,"test")=="test");
+    assert(localGuide(Language::Russian,"Молоко",false).find("Молоко́")==0);
     Line plain=parseUnitLine("Look at that bright red bicycle!");
     assert(plain.speakerRole(2)==2 && plain.speakerVoice(Language::English,66)==66);
     Line legacy=parseUnitLine("B Your aunt learned to ride on that bike.");

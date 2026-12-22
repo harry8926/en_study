@@ -94,7 +94,7 @@ void updatePage(bool idle) {
         show(FirstUnit+i,!study || grade!=0);
         show(FirstCard+i,browse && grade!=0);
     }
-    show(CustomSentence,english() && (browse || (lesson && customStudy())));
+    show(CustomSentence,browse || (lesson && customStudy()));
     enable(CustomSentence,idle);
     caption(CustomSentence,customStudy()?L"Edit sentence":L"My sentence");
     show(CustomText,lesson && customStudy() && !review);
@@ -135,7 +135,6 @@ void updatePage(bool idle) {
     show(UnitBox,false);
     int settingsControls[]={Done,Devices,ThemeBox,LanguageBox,Timer,Seconds,HideBots,HideMine,HideStudy,DefaultRole,UseMyVoices,IpaSource,VoiceA,VoiceB,VoiceC,Speed,Volume};
     for(size_t q=0;q<_countof(settingsControls);++q) {int id=settingsControls[q]; show(id,editing); }
-    enable(IpaSource,english());
     enable(UseMyVoices,english());
     for(int i=0;i<3;i++) enable(VoiceA+i,english());
     enable(Seconds,selected(Timer)==1);
@@ -494,7 +493,7 @@ void paintSettings(HDC dc) {
     box(dc,x,100,w,200,18,surface);
     label(dc,x+28,115,w-56,32,L"Practice",large,ink);
     label(dc,x+28,154,200,26,L"Reply timer",bold,muted);
-    label(dc,x+w-225,154,197,26,L"English pronunciation",bold,muted);
+    label(dc,x+w-225,154,197,26,L"Pronunciation guide",bold,muted);
     label(dc,x+254,154,155,26,L"Fixed time (1\u20133600 s)",bold,muted);
     box(dc,x,308,w,243,18,surface);
     label(dc,x+28,313,w-56,32,L"Piper voices",large,ink);
@@ -516,7 +515,7 @@ void paintLesson(HDC dc) {
         label(dc,x,87,w,25,grade?L"Select a story below or use the numbered units on the left.":L"Start with two sentences and progress to the complete story.",normal,muted);
         return;
     }
-    label(dc,x,19,w,23,customStudy()?wstring(L"STUDY    /    ENGLISH"):(study?L"GRADE "+num(grade):wstring(L"CONVERSATION"))+L"    /    UNIT 0"+num(selected(UnitBox)+1),smallFont,accent);
+    label(dc,x,19,w,23,customStudy()?wstring(L"STUDY    /    CUSTOM"):(study?L"GRADE "+num(grade):wstring(L"CONVERSATION"))+L"    /    UNIT 0"+num(selected(UnitBox)+1),smallFont,accent);
     label(dc,x,42,w-(study?263:finished?156:0),40,wide(unit().title),title,ink);
     if(allLines()) {
         box(dc,x,94,w,54,14,blend(primaryFill,navy,23),true);
@@ -544,7 +543,7 @@ void paintLesson(HDC dc) {
         else if(!study && !running) prompt=wide(unit().summary);
         if(!finished && showScript() && (study || language()==Language::Mandarin)) {
             label(dc,x+26,144,w-182,52,prompt,w>=749?large:bold,white,true);
-            label(dc,x+26,196,w-182,41,english()?ipaGuide:language()==Language::Russian?L"Russian  /  Irina":wide(line().pinyin),normal,white,true);
+            label(dc,x+26,196,w-182,41,study?ipaGuide:wide(line().pinyin),normal,white,true);
         } else if(!prompt.empty()) label(dc,x+26,155,w-200,76,prompt,large,white,true);
         int count=job!=Task::None && control.audioActive() ? (prompt.empty()?36:19) : 0;
         for(int i=0;i<count;i++) {

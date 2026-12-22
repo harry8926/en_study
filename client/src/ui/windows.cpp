@@ -163,8 +163,11 @@ struct App : Palette {
         if(LOWORD(wp)!=IDOK) return FALSE;
         wchar_t value[501]={};
         GetDlgItemTextW(dialog,IDC_SENTENCE_TEXT,value,501);
-        if(!wcspbrk(value,L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")) {
-            MessageBoxW(dialog,L"Enter an English sentence.",L"My sentence",MB_ICONINFORMATION);
+        bool valid=false;
+        for(int i=0;value[i];++i) if(iswalnum(value[i]) || (value[i]>=0x400 && value[i]<=0x4ff) ||
+            (value[i]>=0x3400 && value[i]<=0x9fff)) valid=true;
+        if(!valid) {
+            MessageBoxW(dialog,L"Enter a sentence in the selected language.",L"My sentence",MB_ICONINFORMATION);
             return TRUE;
         }
         *reinterpret_cast<wstring*>(GetWindowLongPtrW(dialog,DWLP_USER))=value;
@@ -182,8 +185,10 @@ struct App : Palette {
     void updateGuide() {
         // Speech workers and Piper share eSpeak's global voice. Compute once
         // while idle, never from WM_PAINT during playback or alignment.
-        if(!study || catalog || !english() || allLines() || job!=Task::None) return;
-        ipaGuide=wide(speech->pronunciation(line().text,selected(IpaSource)==1));
+        if(!study || catalog || allLines() || job!=Task::None) return;
+        bool ipaOnly=selected(IpaSource)==1;
+        ipaGuide=wide(english()?speech->pronunciation(line().text,ipaOnly):
+            localGuide(language(),line().text,ipaOnly,line().pinyin));
         if(ipaGuide.empty()) ipaGuide=L"IPA unavailable. Check the offline speech files.";
         if(customStudy()) {
             wstring text=checked(HideStudy)?L"Listen and repeat from memory.":wide(line().text)+L"\r\n\r\n"+ipaGuide;
@@ -248,7 +253,12 @@ struct App : Palette {
             if(next.size()!=units.size()) throw runtime_error("Incomplete lesson pack.");
             checkPack(target);
             units.swap(next);
+            if(currentLanguage!=target) personalUnit.lines.clear();
             currentLanguage=target;
+            SendMessageW(get(IpaSource),CB_RESETCONTENT,0,0);
+            item(IpaSource,english()?L"CMUdict + fallback":target==Language::Russian?L"Stress + IPA":L"Pinyin + fallback");
+            item(IpaSource,L"eSpeak NG IPA");
+            SendMessageW(get(IpaSource),CB_SETCURSEL,bounded(pref(guideKey(),0),0,1),0);
         } catch(const exception& e) {
             pickerMessage=name+L" could not open. "+wide(e.what());
             sync();
@@ -347,11 +357,14 @@ struct App : Palette {
     int speakerId(const Line& entry) const {
         return entry.speakerVoice(language(),max(0,selected(VoiceA+roleOf(entry))),checked(UseMyVoices));
     }
+    wstring guideKey() const {
+        return english()?L"Option."+num(IpaSource):L"Pronunciation."+num(language());
+    }
     void settings(bool write) {
         serverSetting(write);
         int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource};
         for(size_t q=0;q<_countof(preferences);++q) {int id=preferences[q];
-            wstring key=L"Option."+num(id);
+            wstring key=id==IpaSource?guideKey():L"Option."+num(id);
             if(id==HideBots || id==HideMine || id==HideStudy || id==UseMyVoices) {
                 if(write) save(key,checked(id));
                 else SendMessageW(get(id),BM_SETCHECK,pref(key,0)?BST_CHECKED:BST_UNCHECKED,0);
@@ -1129,7 +1142,7 @@ struct App : Palette {
             updateGuide();
             return;
         }
-        if(id==CustomSentence && study && english() && !editing && !room.visible && !running) {
+        if(id==CustomSentence && study && !editing && !room.visible && !running) {
             wstring text=personalUnit.lines.empty()?wstring():wide(personalUnit.lines.front().text);
             if(DialogBoxParamW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(IDD_CUSTOM_SENTENCE),window,
                                sentenceProc,reinterpret_cast<LPARAM>(&text))==IDOK) practiceText(text);
