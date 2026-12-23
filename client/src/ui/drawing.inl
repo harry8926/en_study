@@ -167,9 +167,11 @@ void glyph(HDC dc, int x, int y, int id, COLORREF color) {
         stroke(8, 12, 12, 12);
         stroke(12, 12, 12, 18);
     } else if (id == StudyBack) {
-        stroke(2, 10, 18, 10);
-        stroke(2, 10, 9, 3);
-        stroke(2, 10, 9, 17);
+        stroke(8, 2, 2, 8);
+        stroke(2, 8, 8, 14);
+        stroke(2, 8, 10, 8);
+        g.DrawArc(&pen, 2, 8, 16, 16, 270, 90);
+        stroke(18, 16, 18, 18);
     } else if (id == Study) {
         for (int i = 1; i <= 10; i += 9)
             g.DrawRectangle(&pen, i, 3, 9, 14);
