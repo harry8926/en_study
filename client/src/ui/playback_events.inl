@@ -76,7 +76,7 @@ void tick() {
         wstring message = control.cancel  ? L"Stopping preparation..."
                           : progress < 35 ? L"Loading speech recognition..."
                           : progress < 65 ? L"Loading the selected voice..."
-                                          : L"Loading English pronunciation...";
+                                          : progress < 90 ? L"Loading English pronunciation..." : L"Generating first example...";
         if (message != status) {
             status = message;
             InvalidateRect(window, NULL, FALSE);

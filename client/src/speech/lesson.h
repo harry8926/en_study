@@ -146,6 +146,8 @@ public:
     std::string pronunciation(const std::string& script,bool useEspeak=false) const;
     Audio speak(const std::string& text,int speaker=0,float speed=1.f,Language::Value lang=Language::English);
     std::string transcribe(const Audio& audio,Language::Value lang=Language::English);
+    void clearExamples();
+    Audio cachedExample(const Line& line,int speaker,float speed,Language::Value lang,int policy);
     Audio example(const Line& line,int speaker,float speed,Language::Value lang,int policy);
     Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang,int policy=Reference::Auto,float speed=1.f,
         std::function<void(const Report&)> scored=std::function<void(const Report&)>());

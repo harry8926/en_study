@@ -18,7 +18,7 @@ void settings(bool write) {
     serverSetting(write);
     int preferences[] = {UnitBox,   Role,          Evaluation, Timer,         HideBots,    HideMine,
                          VoiceA,    VoiceB,        VoiceC,     Speed,         Volume,      Seconds,
-                         HideStudy, BotFirst,      MineFirst,  EnablePrepare, DefaultRole, UseMyVoices,
+                         HideStudy, BotFirst,      MineFirst,  EnablePrepare, GenerateAhead, DefaultRole, UseMyVoices,
                          IpaSource, StudyProgress, StudyDelay, StudyGoal,     AudioSource, ModelA,
                          ModelB,    ModelC};
     for (size_t q = 0; q < _countof(preferences); ++q) {

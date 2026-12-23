@@ -20,11 +20,16 @@ void prepareModels() {
                 break;
             }
     }
-    int speaker = speakerId(unit().lines[first]);
+    Line initial = unit().lines[first];
+    useImported(initial, first);
+    int speaker = speakerId(initial);
+    bool ahead = checked(GenerateAhead);
+    float speed = number(Speed, 50, 150) / 100.f;
+    int policy = selected(AudioSource);
     control.reset();
     preparePercent = 5;
     status = L"Loading speech recognition...";
-    work.start([this, lang, speaker]() -> Outcome {
+    work.start([this, lang, speaker, initial, ahead, speed, policy]() -> Outcome {
         speech->prepareRecognizer(lang);
         if (control.cancel)
             return Outcome();
@@ -34,11 +39,31 @@ void prepareModels() {
             preparePercent = 65;
             speech->preparePronunciation();
         }
+        if (ahead && !control.cancel) {
+            preparePercent = 90;
+            speech->cachedExample(initial, speaker, speed, lang, policy);
+        }
         preparePercent = 100;
         return Outcome();
     });
     job = Task::PrepareModels;
     sync();
+}
+
+// Only the audio device runs concurrently with synthesis. The local worker
+// joins before scoring, changing voices or handing the engine back to the UI.
+void prefetch(Worker<int> &worker, const Line &next, float speed, Language::Value lang, int policy) {
+    if (next.text.empty() || control.cancel)
+        return;
+    try {
+        worker.start([this, next, speed, lang, policy]() -> int {
+            if (!control.cancel)
+                speech->cachedExample(next, next.voice, speed, lang, policy);
+            return 0;
+        });
+    } catch (const std::exception &) {
+        // A missing worker is a cache miss. Normal playback retries on demand.
+    }
 }
 
 void begin(Task::Value task, Audio clip = Audio()) {
@@ -75,6 +100,19 @@ void begin(Task::Value task, Audio clip = Audio()) {
         }
     }
     Language::Value lang = language();
+    bool ahead = checked(GenerateAhead);
+    Line upcoming;
+    if (ahead && !whole && (task == Task::Sample || task == Task::Bot || task == Task::Record)) {
+        for (int i = turn + 1; i < lineCount(); ++i) {
+            const Line &candidate = unit().lines[i];
+            if (!study && roleOf(candidate) == selected(Role))
+                continue;
+            upcoming = candidate;
+            useImported(upcoming, i);
+            upcoming.voice = speakerId(candidate);
+            break;
+        }
+    }
     Mode::Value evaluation = mode();
     int speaker = speakerId(line());
     float speed = number(Speed, 50, 150) / 100.f;
@@ -85,7 +123,7 @@ void begin(Task::Value task, Audio clip = Audio()) {
                                        : 0;
     status = task == Task::Record ? L"Opening microphone\u2026" : L"Preparing audio\u2026";
     work.start([this, task, target, entry, policy, clip, single, lang, evaluation, speaker, speed, volume,
-                limit, whole, script, voices]() mutable -> Outcome {
+                limit, whole, script, voices, ahead, upcoming]() mutable -> Outcome {
         Outcome out;
         if (task == Task::Probe) {
             out.audio = Microphone().capture(control, 3, false);
@@ -105,9 +143,12 @@ void begin(Task::Value task, Audio clip = Audio()) {
             if (!clip.empty()) {
                 control.phase = Phase::Scoring;
                 out.audio = std::move(clip);
-            } else
+            } else {
+                Worker<int> producer;
+                prefetch(producer, upcoming, speed, lang, policy);
                 out.audio =
                     Microphone().capture(control, limit, !whole && (single || evaluation == Mode::Advanced));
+            }
             if (!control.cancel && single && silentTake(out.audio)) {
                 out.audio.clear();
                 return out;
@@ -121,13 +162,20 @@ void begin(Task::Value task, Audio clip = Audio()) {
         } else if (whole && task == Task::Sample) {
             for (size_t i = 0; i < script.size() && !control.cancel; ++i) {
                 control.phase = Phase::Loading;
-                clip = speech->example(script[i], voices[i], speed, lang, policy);
+                clip = ahead ? speech->cachedExample(script[i], voices[i], speed, lang, policy)
+                             : speech->example(script[i], voices[i], speed, lang, policy);
+                Worker<int> producer;
+                if (ahead && i + 1 < script.size())
+                    prefetch(producer, script[i + 1], speed, lang, policy);
                 control.exampleLine = int(i) + 1;
                 play(clip, volume, control);
             }
         } else {
             if (task != Task::Playback)
-                clip = speech->example(entry, speaker, speed, lang, policy);
+                clip = ahead ? speech->cachedExample(entry, speaker, speed, lang, policy)
+                             : speech->example(entry, speaker, speed, lang, policy);
+            Worker<int> producer;
+            prefetch(producer, upcoming, speed, lang, policy);
             if (!control.cancel)
                 play(clip, volume, control);
         }

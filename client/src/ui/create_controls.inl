@@ -135,10 +135,11 @@ void create(HWND h) {
     add(BotFirst, L"BUTTON", L"Show bot script first", BS_AUTOCHECKBOX);
     add(MineFirst, L"BUTTON", L"Show my script first", BS_AUTOCHECKBOX);
     add(EnablePrepare, L"BUTTON", L"Preparing", BS_AUTOCHECKBOX);
+    add(GenerateAhead, L"BUTTON", L"Generate audio ahead", BS_AUTOCHECKBOX);
     button(Prepare, L"Prepare");
     add(FullScreen, L"BUTTON", L"Full screen", BS_AUTOCHECKBOX);
     int toggles[] = {HideBots, HideMine,  HideStudy,     UseMyVoices,
-                     BotFirst, MineFirst, EnablePrepare, FullScreen};
+                     BotFirst, MineFirst, EnablePrepare, FullScreen, GenerateAhead};
     for (size_t q = 0; q < _countof(toggles); ++q) {
         int id = toggles[q];
         if (!SetWindowSubclass(get(id), controlProc, 1, reinterpret_cast<DWORD_PTR>(this)))

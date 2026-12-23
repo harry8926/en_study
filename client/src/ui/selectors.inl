@@ -60,7 +60,7 @@ void drawOption(DRAWITEMSTRUCT &d) {
 
 static bool settingsSwitch(int id) {
     return id == HideBots || id == HideMine || id == HideStudy || id == UseMyVoices || id == BotFirst ||
-           id == MineFirst || id == EnablePrepare || id == FullScreen;
+           id == MineFirst || id == EnablePrepare || id == FullScreen || id == GenerateAhead;
 }
 
 void updateScriptSwitches() {

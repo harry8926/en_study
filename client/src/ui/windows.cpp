@@ -176,6 +176,7 @@ enum Id {
     EnablePrepare,
     Prepare,
     FullScreen,
+    GenerateAhead,
     FirstGrade = 300,
     FirstCard = 400,
     FirstUnit = 500

@@ -119,6 +119,14 @@ struct Speech::Impl {
     Impl():tts(NULL,SherpaOnnxDestroyOfflineTts),rec(NULL,SherpaOnnxDestroyOfflineRecognizer) {}
     Language::Value voiceLanguage, recognitionLanguage;
     int voiceModel;
+    struct Example {
+        string text;
+        int speaker;
+        float speed;
+        Language::Value language;
+        Audio audio;
+    };
+    vector<Example> examples;
     unique_ptr<Lexicon> dictionary;
     Lexicon& lexicon() {
         if(!dictionary) dictionary.reset(new Lexicon);
@@ -278,6 +286,30 @@ Audio recordedExample(const string& path,int policy) {
     int n=decode_reference(&data[0],int(size),&audio[0]);
     if(!n) throw runtime_error("Invalid, silent or too long MP3 (0.2-30 s): "+path);
     audio.resize(n);
+    return audio;
+}
+
+void Speech::clearExamples() {
+    impl->examples.clear();
+}
+
+// Only generated clips are cached. Always check the current MP3 first so a
+// recording added or replaced during a lesson takes precedence immediately.
+Audio Speech::cachedExample(const Line& line,int speaker,float speed,Language::Value lang,int policy) {
+    Audio recorded=recordedExample(line.reference,policy);
+    if(!recorded.empty()) return recorded;
+    vector<Impl::Example>& cache=impl->examples;
+    for(size_t i=0;i<cache.size();++i) {
+        const Impl::Example& clip=cache[i];
+        if(clip.language==lang && clip.speaker==speaker && clip.speed==speed && clip.text==line.text)
+            return clip.audio;
+    }
+    Audio audio=speak(line.text,speaker,speed,lang);
+    if(audio.size()<=30*16000) {
+        Impl::Example entry={line.text,speaker,speed,lang,audio};
+        if(cache.size()>=3) cache.erase(cache.begin());
+        cache.push_back(std::move(entry));
+    }
     return audio;
 }
 

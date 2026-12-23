@@ -3,6 +3,8 @@
 
 void command(int id, int event) {
     if (editing && event == BN_CLICKED && settingsSwitch(id)) {
+        if (id == GenerateAhead && !checked(id))
+            speech->clearExamples();
         if (id == FullScreen)
             setFullScreen(checked(FullScreen));
         // BS_AUTOCHECKBOX has committed the new state for both mouse and keyboard.

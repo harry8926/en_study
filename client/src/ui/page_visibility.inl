@@ -130,7 +130,7 @@ void updatePage(bool idle) {
     show(UnitBox, false);
     int settingsControls[] = {Done,       Devices,     ThemeBox,    LanguageBox, Timer,     Seconds,
                               HideBots,   HideMine,    HideStudy,   BotFirst,    MineFirst, EnablePrepare,
-                              FullScreen, DefaultRole, UseMyVoices, IpaSource,   VoiceA,    VoiceB,
+                              FullScreen, GenerateAhead, DefaultRole, UseMyVoices, IpaSource,   VoiceA,    VoiceB,
                               VoiceC,     Speed,       Volume};
     for (size_t q = 0; q < _countof(settingsControls); ++q) {
         int id = settingsControls[q];

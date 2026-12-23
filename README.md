@@ -263,6 +263,18 @@ The client reuses loaded models in memory. Study prepares the selected sentence�
 
 Switches show **ON** or **OFF**. **Disabled** means the option is unavailable. For example, turn off **Hide my script** to enable **Show my script first**. The app remembers the preview choice while it is disabled.
 
+### Generate audio ahead
+
+Enable **Settings → Generate audio ahead** and click **Save settings**. This option starts off and works independently of **Preparing**.
+
+- In **Study**, the app generates the next sentence while the current example plays. **Play all** uses the prepared audio in order. A single-sentence recording can also prepare the following sentence.
+- In **Conversation**, the app looks ahead to the next bot line during playback or your microphone turn. It never plays the next line early.
+- With both options enabled, **Prepare** also generates the first example. Otherwise the first uncached line loads on demand.
+
+The app keeps up to three generated clips in RAM, each at most 30 seconds. Text, language, speaker and speed must match. Changing volume does not require regeneration. In Automatic mode an available MP3 takes priority, even when generated speech is cached. Switching the option off clears the cache. No generated audio files are written to disk.
+
+Generation shares the speech engine with scoring. If generation takes longer than playback or recording, the next operation waits for it to finish. On slower computers, compare both settings for your chosen voices.
+
 ## Full screen
 
 The Windows client starts in borderless full screen by default. Press **F11** on the language picker or any main screen to toggle windowed mode. You can also use **Settings → Full screen**. Both controls save your choice immediately under `[Practice]` in `%LOCALAPPDATA%\VoiceNotes\English.ini` as `FullScreen=1` or `FullScreen=0`. Returning to windowed mode restores the previous window placement during the same session.

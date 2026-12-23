@@ -35,9 +35,9 @@ void paintSettings(HDC dc) {
     label(dc, width - 306, 32, 70, 42, L"Theme", bold, muted);
     box(dc, x, 100, w, 200, 18, surface);
     label(dc, x + 28, 115, w - 56, 32, L"Practice", large, ink);
-    label(dc, x + 28, 154, 200, 26, L"Reply timer", bold, muted);
-    label(dc, x + w - 225, 154, 197, 26, L"Pronunciation guide", bold, muted);
-    label(dc, x + 254, 154, 155, 26, L"Fixed time (1\u20133600 s)", bold, muted);
+    label(dc, x + 28, 146, 200, 26, L"Reply timer", bold, muted);
+    label(dc, x + w - 225, 146, 197, 26, L"Pronunciation guide", bold, muted);
+    label(dc, x + 254, 146, 155, 26, L"Fixed time (1\u20133600 s)", bold, muted);
     box(dc, x, 308, w, 243, 18, surface);
     label(dc, x + 28, 313, w - 56, 32, english() ? L"Piper voices" : L"Speech voices", large, ink);
     if (english())
@@ -54,7 +54,7 @@ void paintSettings(HDC dc) {
     label(dc, x + 28, 474, 155, 25, L"Speed (50\u2013150%)", bold, muted);
     label(dc, x + 183, 474, 176, 25, L"Volume (0\u2013100%)", bold, muted);
     label(dc, x + 350, 474, w - 378, 25, L"Practice language", bold, muted);
-    field(dc, Seconds, x + 254, 190, 112, 36);
+    field(dc, Seconds, x + 254, 179, 112, 36);
     field(dc, Speed, x + 28, 504, 117, 36);
     field(dc, Volume, x + 183, 504, 117, 36);
     label(dc, x, height - 116, 132, 34, L"Test server", bold, muted);

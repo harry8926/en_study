@@ -77,17 +77,18 @@ void layout() {
     place(StudyProgress, 22, 286, 202, 165);
     place(StudyDelay, 22, 363, 202, 210);
     place(StudyGoal, 22, 440, 202, 210);
-    place(Timer, x + 28, 186, 194, 170);
-    place(Seconds, x + 264, 198, 92, 20);
-    place(IpaSource, x + w - 225, 186, 197, 135);
+    place(Timer, x + 28, 175, 194, 170);
+    place(Seconds, x + 264, 187, 92, 20);
+    place(IpaSource, x + w - 225, 175, 197, 135);
     place(CustomSentence, x + w - 165, 36, 165, 42);
     place(CustomText, x + 20, panel() + 53, w - 40, height - panel() - 197);
+    place(GenerateAhead, x + 28, 272, 270, 26);
     place(EnablePrepare, x + 150, 118, 160, 26);
     place(HideStudy, x + w - 265, 118, 244, 26);
-    place(HideBots, x + 28, 231, 275, 26);
-    place(HideMine, x + 312, 231, 210, 26);
-    place(BotFirst, x + 28, 263, 260, 26);
-    place(MineFirst, x + 312, 263, 230, 26);
+    place(HideBots, x + 28, 218, 275, 26);
+    place(HideMine, x + 312, 218, 210, 26);
+    place(BotFirst, x + 28, 245, 260, 26);
+    place(MineFirst, x + 312, 245, 230, 26);
     place(UseMyVoices, x + 28, 338, 215, 26);
     place(DefaultRole, x + w - 183, 327, 155, 160);
     for (int i = 0; i < 3; i++) {
