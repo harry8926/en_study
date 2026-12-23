@@ -25,6 +25,9 @@ void create(HWND h) {
     loadIncidents(ini);
     ini += L"\\English.ini";
     auto button = [&](int id, const wchar_t *text) { add(id, L"BUTTON", text, BS_OWNERDRAW); };
+    compact = pref(L"CompactSidebar", 0) != 0;
+    left = compact ? 96 : 278;
+    button(SidebarToggle, compact ? L"Expand sidebar" : L"Collapse sidebar");
     startup.step(48, L"Checking license...");
     checkLicense();
     startup.step(62, L"Creating controls...");
@@ -93,6 +96,9 @@ void create(HWND h) {
         int id = selectors[q];
         add(id, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | CBS_HASSTRINGS | CBS_OWNERDRAWFIXED);
         auto combo = get(id);
+        COMBOBOXINFO popup = {sizeof(popup)};
+        if (GetComboBoxInfo(combo, &popup) && popup.hwndList)
+            attachScrollBar(popup.hwndList);
         SendMessageW(combo, CB_SETITEMHEIGHT, 0, px(34));
         SendMessageW(combo, CB_SETITEMHEIGHT, WPARAM(-1), px(36));
         if (!SetWindowSubclass(combo, controlProc, 1, reinterpret_cast<DWORD_PTR>(this)))
@@ -184,6 +190,10 @@ void create(HWND h) {
         item(Timer, s);
     }
     startup.step(85, L"Applying preferences...");
+    const int scrolling[] = {RoomReport, SentenceList, CustomText, ReviewChat, ReviewScores, Results};
+    for (size_t i = 0; i < _countof(scrolling); ++i)
+        attachScrollBar(get(scrolling[i]));
+    loadDesigns();
     settings(false);
     applyTheme();
     populateLines();

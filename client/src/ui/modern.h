@@ -1,5 +1,7 @@
 // Display and input helpers for App. All layout coordinates are in 96-dpi units.
-static const int left = 278;
+int left;
+bool compact;
+#include "designer.inl"
 HFONT smallFont, brand;
 bool editing;
 HWND hot;
@@ -61,6 +63,7 @@ void applyTheme() {
 #include "selectors.inl"
 
 #include "drawing.inl"
+#include "scrollbars.inl"
 
 #include "language_view.inl"
 
@@ -95,27 +98,29 @@ void paint() {
     if (picking && !onLicense)
         paintPicker(dc);
     else {
-        fill(dc, bounds(0, 0, px(246), rc.bottom), navy);
-        auto icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON, px(46),
-                               px(46), LR_SHARED);
-        DrawIconEx(dc, px(20), px(25), static_cast<HICON>(icon), px(46), px(46), 0, nullptr, DI_NORMAL);
-        wchar_t product[64] = {};
-        LoadStringW(GetModuleHandleW(nullptr), IDS_PRODUCT, product, 64);
-        label(dc, 76, 23, 168, 26, product, brand, white);
-        box(dc, 78, 57, 8, 8, 4, RGB(82, 222, 184));
-        label(dc, 94, 50, 146, 22, room.signedIn() ? L"Signed in" : L"Offline", normal, lavender);
-        if (editing && !picking && !onLicense && !room.visible) {
-            label(dc, 22, 253, 216, 30, L"Sentence progression", bold, white);
-            label(dc, 22, 332, 210, 26, L"Delay after scoring", normal, lavender);
-            label(dc, 22, 409, 210, 26, L"Minimum total", normal, lavender);
-            label(dc, 22, 487, 212, 26, L"Reference audio", normal, lavender);
-        } else if (!picking)
-            label(dc, 27, 253, 210, 30,
-                  customStudy() ? wstring(L"MY SENTENCE")
-                  : study ? (grade ? L"GRADE " + num(grade) + L"   /   UNITS" : wstring(L"CHOOSE A GRADE"))
-                          : wstring(L"FAMILY ALBUM"),
-                  smallFont, lavender);
-        fill(dc, bounds(px(22), px(height - 138), px(224), px(height - 137)), blend(navy, white, 15));
+        fill(dc, bounds(0, 0, px(compact ? 76 : 246), rc.bottom), navy);
+        if (!compact) {
+            auto icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON, px(46),
+                                   px(46), LR_SHARED);
+            DrawIconEx(dc, px(20), px(25), static_cast<HICON>(icon), px(46), px(46), 0, nullptr, DI_NORMAL);
+            wchar_t product[64] = {};
+            LoadStringW(GetModuleHandleW(nullptr), IDS_PRODUCT, product, 64);
+            label(dc, 72, 23, 130, 26, product, bold, white);
+            box(dc, 78, 57, 8, 8, 4, RGB(82, 222, 184));
+            label(dc, 94, 50, 146, 22, room.signedIn() ? L"Signed in" : L"Offline", normal, lavender);
+            if (editing && !picking && !onLicense && !room.visible) {
+                label(dc, 22, 253, 216, 30, L"Sentence progression", bold, white);
+                label(dc, 22, 332, 210, 26, L"Delay after scoring", normal, lavender);
+                label(dc, 22, 409, 210, 26, L"Minimum total", normal, lavender);
+                label(dc, 22, 487, 212, 26, L"Reference audio", normal, lavender);
+            } else if (!picking)
+                label(dc, 27, 253, 210, 30,
+                      customStudy() ? wstring(L"MY SENTENCE")
+                      : study ? (grade ? L"GRADE " + num(grade) + L"   /   UNITS" : wstring(L"CHOOSE A GRADE"))
+                              : wstring(L"FAMILY ALBUM"),
+                      smallFont, lavender);
+            fill(dc, bounds(px(22), px(height - 138), px(224), px(height - 137)), blend(navy, white, 15));
+        }
         if (room.visible && !onLicense)
             paintRoom(dc);
         else if (onLicense)

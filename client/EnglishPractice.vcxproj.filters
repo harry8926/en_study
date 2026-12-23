@@ -43,6 +43,8 @@
     <ClInclude Include="src\ui\language_selection.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\language_view.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\layout.inl"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\designer.inl"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\scrollbars.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\lesson_view.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\page_visibility.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\playback_events.inl"><Filter>Interface</Filter></ClInclude>

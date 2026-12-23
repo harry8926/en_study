@@ -3,7 +3,7 @@
 
 void drawButton(DRAWITEMSTRUCT &d) {
     int id = int(d.CtlID), w = MulDiv(d.rcItem.right, 96, dpi), h = MulDiv(d.rcItem.bottom, 96, dpi);
-    bool unitButton = id >= FirstUnit, nav = unitButton || id == Home || id == StudyBack || id == Study ||
+    bool unitButton = id >= FirstUnit, nav = id == SidebarToggle || unitButton || id == Home || id == StudyBack || id == Study ||
                                              id == Talk || id == Options || id == LicensePage ||
                                              id == TestRoom;
     bool role = id >= Anna && id <= Clara;
@@ -104,6 +104,23 @@ void drawButton(DRAWITEMSTRUCT &d) {
     wchar_t text[128] = {};
     GetWindowTextW(d.hwndItem, text, 128);
     if (nav) {
+        if (id == SidebarToggle) {
+            glyph(dc, (w - 20) / 2, (h - 20) / 2, compact ? Next : Prev, fg);
+            return;
+        }
+        if (compact) {
+            if (unitButton) {
+                RECT r = d.rcItem;
+                HGDIOBJ old = SelectObject(dc, bold);
+                SetTextColor(dc, fg);
+                SetBkMode(dc, TRANSPARENT);
+                DrawTextW(dc, num(id - FirstUnit + 1).c_str(), -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                SelectObject(dc, old);
+            } else {
+                glyph(dc, (w - 20) / 2, (h - 20) / 2, id, fg);
+            }
+            return;
+        }
         if (unitButton) {
             box(dc, 10, 8, 29, 28, 8, active ? primaryFill : blend(navy, white, 10));
             label(dc, 16, 8, 25, 28, L"0" + num(id - FirstUnit + 1), smallFont, fg);

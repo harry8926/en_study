@@ -177,6 +177,7 @@ enum Id {
     Prepare,
     FullScreen,
     GenerateAhead,
+    SidebarToggle,
     FirstGrade = 300,
     FirstCard = 400,
     FirstUnit = 500

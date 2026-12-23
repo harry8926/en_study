@@ -279,6 +279,33 @@ Generation shares the speech engine with scoring. If generation takes longer tha
 
 The Windows client starts in borderless full screen by default. Press **F11** on the language picker or any main screen to toggle windowed mode. You can also use **Settings → Full screen**. Both controls save your choice immediately under `[Practice]` in `%LOCALAPPDATA%\VoiceNotes\English.ini` as `FullScreen=1` or `FullScreen=0`. Returning to windowed mode restores the previous window placement during the same session.
 
+## Sidebar and scrollbars
+
+After choosing a language, use the arrow at the top of the left sidebar to collapse or expand it. The compact view keeps navigation icons and unit numbers visible. Expand the sidebar to read unit names or change the progression and reference audio options in Settings. The app remembers the sidebar state in `English.ini`.
+
+The selected theme colors the scrollbar tracks, arrows and thumbs in the sentence list, conversation, review, custom text, test reports and dropdown lists. Scrolling still uses the Windows controls for keyboard, mouse wheel and dragging. Windows manages the appearance of system dialogs such as Open File.
+
+## Edit the interface in Visual Studio 2010
+
+1. Open [EnglishPractice.sln](EnglishPractice.sln) and select **View → Other Windows → Resource View**.
+2. Expand the client project, **EnglishPractice.rc → Dialog**. Open an `IDD_LAYOUT_*` template.
+3. Drag a control to move it, resize its rectangle or press **F4** to edit a static button or switch caption. Keep the existing `IDC_LAYOUT_*` IDs.
+4. Save the resource and rebuild the client. Check the expanded and compact views at the target screen resolution.
+
+| Template | Editable controls |
+| --- | --- |
+| `IDD_LAYOUT_SIDEBAR` | Expanded navigation buttons and positions of the sidebar dropdowns |
+| `IDD_LAYOUT_LANGUAGES` | Language cards and license button |
+| `IDD_LAYOUT_SETTINGS` | Switches, theme, timer, pronunciation, default speaker and action buttons |
+| `IDD_LAYOUT_STUDY` | Sentence navigation, playback, Prepare and the shared practice button |
+| `IDD_LAYOUT_CONVERSATION` | Participants, evaluation and session controls |
+| `IDD_LAYOUT_CLASSROOM` | Test actions, reports and navigation |
+| `IDD_LAYOUT_LICENSE` | Activation and license actions |
+
+The editor uses button rectangles as layout guides. At startup [designer.inl](client/src/ui/designer.inl) reads their positions and sizes and applies them to the live controls. One dialog unit corresponds to two logical pixels. Dropdowns use the template width and position, with their height set by the client. Right and bottom anchors are applied in [layout.inl](client/src/ui/layout.inl) and [room.h](client/src/classroom/room.h).
+
+The Resource Editor previews the layout. The running app draws the themed controls, section labels, dynamic captions, lesson cards, compact sidebar, message bubbles and score graphics in C++. For new controls, add a resource ID in [resource.h](client/resource.h), create the live control in [create_controls.inl](client/src/ui/create_controls.inl), map it in `loadDesigns()` and place it with `placeDesigned()`.
+
 ## Choose a theme
 
 Open **Settings → Theme** in the upper right. Choose **Light** (default), **Dark**, **Ocean**, **Forest** or **Rose**. The app applies and remembers the selection immediately in `%LOCALAPPDATA%\VoiceNotes\English.ini`. Click **Save settings** to return to practice. Changing colors keeps your current recording and scores.
@@ -540,7 +567,7 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | Startup and full screen | `startup.h`, `window_mode.h`, `preferences.inl` |
 | Language selection and licensing | `language_selection.inl`, `language_view.inl`, `activation.inl` |
 | Settings, themes and controls | `settings_view.inl`, `themes.h`, `selectors.inl`, `buttons.inl` |
-| Control creation and positioning | `create_controls.inl`, `layout.inl`, `page_visibility.inl` |
+| Control creation and positioning | `create_controls.inl`, `designer.inl`, `layout.inl`, `page_visibility.inl`, `scrollbars.inl` |
 | Drawing and fonts | `drawing.inl`, `fonts.inl`, `rich_text.inl` |
 | Input and session state | `commands.inl`, `session.inl` |
 | Study | `lesson_view.inl`, `sentence_dialog.inl`, `sentence_list.inl`, `pronunciation_guides.inl` |

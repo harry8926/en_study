@@ -2,6 +2,16 @@
 // Member definitions included inside App.
 
 void command(int id, int event) {
+    if (id == SidebarToggle && event == BN_CLICKED && !picking) {
+        compact = !compact;
+        left = compact ? 96 : 278;
+        save(L"CompactSidebar", compact);
+        caption(SidebarToggle, compact ? L"Expand sidebar" : L"Collapse sidebar");
+        layout();
+        sync();
+        RedrawWindow(window, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        return;
+    }
     if (editing && event == BN_CLICKED && settingsSwitch(id)) {
         if (id == GenerateAhead && !checked(id))
             speech->clearExamples();

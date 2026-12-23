@@ -109,20 +109,19 @@ void drawRoomRole(HDC dc,int role,int x,int y,int size) {
 }
 void roomLayout() {
     int w=span(),x=left;
-    place(TestRoom,14,211,218,39);
     place(ServerUrl,x+153,height-110,w-172,22);
     place(StudentName,x+41,208,w-82,23);
     place(StudentPass,x+41,298,w-82,23);
     place(RoomList,x+28,192,w-56,316);
-    place(RoomAction,x,height-72,w,48);
-    place(RoomDetails,x+w-180,124,154,40);
-    place(RoomPrevious,x+w-252,184,114,36);
-    place(RoomNext,x+w-126,184,100,36);
+    placeDesigned(RoomAction, x, height - 780, w - 800);
+    placeDesigned(RoomDetails, x + w - 800);
+    placeDesigned(RoomPrevious, x + w - 800);
+    placeDesigned(RoomNext, x + w - 800);
     place(RoomReport,x+26,237,w-52,height-400);
-    place(RoomBack,x+w-131,31,131,42);
-    place(RoomLibrary,x+28,266,180,42);
-    place(RoomRefresh,x+222,266,125,42);
-    place(RoomPassword,x+361,266,190,42);
+    placeDesigned(RoomBack, x + w - 800, 0);
+    placeDesigned(RoomLibrary, x, 0);
+    placeDesigned(RoomRefresh, x, 0);
+    placeDesigned(RoomPassword, x, 0);
 }
 const wchar_t* roomCaption() const {
     if(room.work.valid()) return room.recording && control.phase==Phase::Listening?L"Submit recording":L"Working...";

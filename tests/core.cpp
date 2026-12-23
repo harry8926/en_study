@@ -202,7 +202,14 @@ int main(int argc,char** argv) {
             speech.prepareRecognizer(lang);
             speech.prepareVoice(0,lang);
             if(lang==Language::English) speech.preparePronunciation();
-            Audio clip=speech.speak(phrase,0,1.f,lang);
+            Line example;
+            example.text=phrase;
+            Audio clip=speech.cachedExample(example,0,1.f,lang,Reference::Auto);
+            assert(speech.cachedExample(example,0,1.f,lang,Reference::Piper)==clip);
+            example.reference=mp3;
+            assert(speech.cachedExample(example,0,1.f,lang,Reference::Auto)==decoded);
+            assert(speech.cachedExample(example,0,1.f,lang,Reference::Piper)==clip);
+            speech.clearExamples();
             assert(!clip.empty() && !speech.transcribe(clip,lang).empty());
             if(lang==Language::English) assert(speech.assessPhones(phrase,clip).pronunciation>=0);
             cout<<"Prepared speech and recognition passed for language "<<k<<endl;

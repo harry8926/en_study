@@ -20,16 +20,31 @@ void layout() {
     if ((finished && !study) || silentReview())
         reviewLayout();
     int pw = pickerWidth(), py = pickerTop();
-    for (int i = 0; i < 3; i++)
-        place(PickEnglish + i, (width - pw) / 2, py + 160 + 100 * i, pw, 88);
-    place(PickLicense, (width + pw) / 2 - 184, py + 471, 184, 44);
-    place(Home, 14, 82, study && (grade || customStudy()) ? 108 : 218, 39);
-    place(StudyBack, 126, 82, 106, 39);
-    place(Study, 14, 125, 218, 39);
-    place(Talk, 14, 168, 218, 39);
+    for (int i = PickEnglish; i <= PickLicense; ++i)
+        placeDesigned(i, (width - pw) / 2, py);
+    const bool back = study && (grade || customStudy());
+    if (compact) {
+        place(SidebarToggle, 10, 22, 56, 42);
+        place(Home, back ? 3 : 10, 82, back ? 34 : 56, 39);
+        place(StudyBack, 39, 82, 34, 39);
+        place(Study, 10, 125, 56, 39);
+        place(Talk, 10, 168, 56, 39);
+        place(TestRoom, 10, 211, 56, 39);
+        place(LicensePage, 10, height - 126, 56, 46);
+        place(Options, 10, height - 73, 56, 46);
+    } else {
+        placeDesigned(SidebarToggle);
+        placeDesigned(Home, 0, 0, back ? 0 : 110);
+        placeDesigned(StudyBack);
+        placeDesigned(Study);
+        placeDesigned(Talk);
+        placeDesigned(TestRoom);
+        placeDesigned(LicensePage, 0, height - 780);
+        placeDesigned(Options, 0, height - 780);
+    }
     int step = min(46, (height - 426) / int(units.size()));
     for (int i = 0; i < int(units.size()); i++)
-        place(FirstUnit + i, 14, 286 + i * step, 218, step - 4);
+        place(FirstUnit + i, compact ? 10 : 14, 286 + i * step, compact ? 56 : 218, step - 4);
     place(PersonScore, x + w - (finished ? 334 : 184), 34, 178, 36);
     int col = (w - 16) / 2, row = min(148, (height - 162) / 3);
     for (int i = 0; i < GradeCount; ++i)
@@ -41,66 +56,64 @@ void layout() {
     place(ReviewSwitch, x + w - 146, silentReview() ? 34 : panel() + 8, 130, 36);
     if (silentReview())
         place(ScoreDetails, x + w - 298, 34, 140, 36);
-    place(LicensePage, 14, height - 126, 218, 46);
     place(InstallId, x + 41, 260, w - 212, 22);
-    place(CopyId, x + w - 137, 249, 110, 43);
-    place(Activate, x, 442, w / 2 - 6, 48);
-    place(ModelRequest, x + w / 2 + 6, 442, w / 2 - 6, 48);
-    place(ContinuePractice, x, bottom, w, 48);
-    place(Options, 14, height - 73, 218, 46);
-    place(LineBox, width - 286, 33, 160, 378);
-    place(FullScreen, x + 146, 42, 170, 26);
-    place(ThemeBox, width - 235, 32, 203, 222);
-    place(Prev, width - 118, 33, 39, 40);
-    place(Next, width - 71, 33, 39, 40);
+    placeDesigned(CopyId, x + w - 800, 0);
+    placeDesigned(Activate, x, 0, w / 2 - 400);
+    placeDesigned(ModelRequest, x + w / 2 - 400, 0, w / 2 - 400);
+    placeDesigned(ContinuePractice, x, height - 780, w - 800);
+    placeDesigned(LineBox, x + w - 800, 0);
+    placeDesigned(FullScreen, x, 0);
+    placeDesigned(ThemeBox, x + w - 800, 0);
+    placeDesigned(Prev, x + w - 800, 0);
+    placeDesigned(Next, x + w - 800, 0);
     int audioY = 288;
-    place(CueBack, x + w - 280, 107, 134, 36);
-    place(CueNext, x + w - 138, 107, 118, 36);
-    place(Example, x, audioY, 161, 42);
-    place(Replay, x + 168, audioY, 121, 42);
-    place(OpenWave, x + 296, audioY, 120, 42);
-    place(PickMP3, x + 425, audioY, 160, 42);
+    placeDesigned(CueBack, x + w - 800, 0);
+    placeDesigned(CueNext, x + w - 800, 0);
+    placeDesigned(Example, x, 0);
+    placeDesigned(Replay, x, 0);
+    placeDesigned(OpenWave, x, 0);
+    placeDesigned(PickMP3, x, 0);
     place(WordBox, x + 425, audioY, w - 535, 250);
     place(WordPlay, width - 135, audioY, 103, 42);
     int audioControls[] = {Example, Replay, OpenWave, WordBox, WordPlay, ReviewSwitch};
     for (size_t i = 0; i < _countof(audioControls); ++i)
         InvalidateRect(get(audioControls[i]), NULL, TRUE);
     for (int i = 0; i < 3; i++)
-        place(Anna + i, x + 26 + i * 102, 386, 94, 44);
-    place(Evaluation, x + 334, 386, w - 354, 180);
+        placeDesigned(Anna + i, x);
+    placeDesigned(Evaluation, x, 0, w - 800);
     layoutTranscript();
     studyActions();
-    place(Pause, width - 313, bottom, 103, 48);
-    place(Skip, width - 202, bottom, 92, 48);
-    place(End, width - 102, bottom, 70, 48);
-    place(AudioSource, 22, 518, 202, 165);
-    place(StudyProgress, 22, 286, 202, 165);
-    place(StudyDelay, 22, 363, 202, 210);
-    place(StudyGoal, 22, 440, 202, 210);
-    place(Timer, x + 28, 175, 194, 170);
+    placeDesigned(Pause, x + w - 800, height - 780);
+    placeDesigned(Skip, x + w - 800, height - 780);
+    placeDesigned(End, x + w - 800, height - 780);
+    placeDesigned(AudioSource, 0, 0);
+    placeDesigned(StudyProgress, 0, 0);
+    placeDesigned(StudyDelay, 0, 0);
+    placeDesigned(StudyGoal, 0, 0);
+    placeDesigned(Timer, x, 0);
     place(Seconds, x + 264, 187, 92, 20);
-    place(IpaSource, x + w - 225, 175, 197, 135);
+    placeDesigned(IpaSource, x + w - 800, 0);
     place(CustomSentence, x + w - 165, 36, 165, 42);
     place(CustomText, x + 20, panel() + 53, w - 40, height - panel() - 197);
-    place(GenerateAhead, x + 28, 272, 270, 26);
-    place(EnablePrepare, x + 150, 118, 160, 26);
-    place(HideStudy, x + w - 265, 118, 244, 26);
-    place(HideBots, x + 28, 218, 275, 26);
-    place(HideMine, x + 312, 218, 210, 26);
-    place(BotFirst, x + 28, 245, 260, 26);
-    place(MineFirst, x + 312, 245, 230, 26);
-    place(UseMyVoices, x + 28, 338, 215, 26);
-    place(DefaultRole, x + w - 183, 327, 155, 160);
+    placeDesigned(GenerateAhead, x, 0);
+    placeDesigned(EnablePrepare, x, 0);
+    placeDesigned(HideStudy, x + w - 800, 0);
+    placeDesigned(HideBots, x, 0);
+    placeDesigned(HideMine, x, 0);
+    placeDesigned(BotFirst, x, 0);
+    placeDesigned(MineFirst, x, 0);
+    placeDesigned(UseMyVoices, x, 0);
+    placeDesigned(DefaultRole, x + w - 800, 0);
     for (int i = 0; i < 3; i++) {
         int col = x + 28 + i * ((w - 44) / 3);
         place(ModelA + i, col, 389, (w - 44) / 3 - 12, 170);
         place(VoiceA + i, col, 432, (w - 44) / 3 - 12, 320);
     }
-    place(LanguageBox, x + 350, 501, w - 378, 42);
+    placeDesigned(LanguageBox, x, 0, w - 800);
     place(Speed, x + 38, 512, 97, 20);
     place(Volume, x + 193, 512, 97, 20);
-    place(Devices, x, bottom, 181, 48);
-    place(Done, x + 193, bottom, w - 193, 48);
+    placeDesigned(Devices, x, height - 780);
+    placeDesigned(Done, x, height - 780, w - 800);
     InvalidateRect(window, nullptr, TRUE);
 }
 
@@ -123,8 +136,10 @@ void studyActions() {
     int inset = silentReview() ? 204 : 0;
     place(CheckMic, left, height - 72, 192, 48);
     if (!running && checked(EnablePrepare) && !silentReview() && !finished) {
-        place(Prepare, left, height - 72, 166, 48);
+        placeDesigned(Prepare, left, height - 780);
         inset = 178;
     }
-    place(MainAction, left + inset, height - 72, running ? span() - 293 : span() - inset, 48);
+    // The Study template shows the optional Prepare button beside the action.
+    int actionWidth = running ? span() - 293 : span() - inset;
+    placeDesigned(MainAction, left + inset - 178, height - 780, actionWidth - 622);
 }

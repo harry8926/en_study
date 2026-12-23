@@ -17,6 +17,7 @@ void updatePage(bool idle) {
         return;
     }
     caption(ContinuePractice, L"Continue practice");
+    show(SidebarToggle, true);
     show(Home, true);
     show(StudyBack, study && (grade != 0 || customStudy()));
     enable(StudyBack, idle && !editing && !onLicense && !room.visible);
@@ -30,7 +31,7 @@ void updatePage(bool idle) {
     show(Prepare, checked(EnablePrepare) && !editing && !room.visible && !onLicense && !running &&
                       !finished && !silentReview() && (!study || !catalog));
     enable(Prepare, idle);
-    bool progressSettings = editing && !onLicense && !room.visible;
+    bool progressSettings = !compact && editing && !onLicense && !room.visible;
     show(AudioSource, progressSettings);
     show(StudyProgress, progressSettings);
     show(StudyDelay, progressSettings);
