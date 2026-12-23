@@ -119,14 +119,18 @@ struct Speech::Impl {
     Impl():tts(NULL,SherpaOnnxDestroyOfflineTts),rec(NULL,SherpaOnnxDestroyOfflineRecognizer) {}
     Language::Value voiceLanguage, recognitionLanguage;
     int voiceModel;
-    Lexicon lexicon;
+    unique_ptr<Lexicon> dictionary;
+    Lexicon& lexicon() {
+        if(!dictionary) dictionary.reset(new Lexicon);
+        return *dictionary;
+    }
     unique_ptr<Hubert> model;
     unique_ptr<const SherpaOnnxOfflineTts,decltype(&SherpaOnnxDestroyOfflineTts)> tts;
     unique_ptr<const SherpaOnnxOfflineRecognizer,decltype(&SherpaOnnxDestroyOfflineRecognizer)> rec;
 };
 Speech::Speech():impl(new Impl) {}
 Speech::~Speech() {}
-string Speech::pronunciation(const string& script,bool useEspeak) const {return impl->lexicon.pronunciation(script,useEspeak);}
+string Speech::pronunciation(const string& script,bool useEspeak) const {return impl->lexicon().pronunciation(script,useEspeak);}
 
 static Audio resample(const float* samples,int count,int rate) {
     double step=rate/16000.;
@@ -159,7 +163,7 @@ Audio loadWave(const WavePath& path,int maxSeconds) {
     return resample(wave->samples,wave->num_samples,wave->sample_rate);
 }
 
-Audio Speech::speak(const string& text,int speaker,float speed,Language::Value lang) {
+int Speech::prepareVoice(int speaker,Language::Value lang) {
     const char* extra=lang==Language::Russian?RussianVoice::folder(speaker):NULL;
     const bool multi=lang!=Language::English && !extra && speaker>0;
     const bool single=lang==Language::English && speaker>=EnglishVoice::Lessac;
@@ -194,13 +198,18 @@ Audio Speech::speak(const string& text,int speaker,float speed,Language::Value l
         impl->voiceLanguage=lang;
         impl->tts=own(SherpaOnnxCreateOfflineTts(&cfg),SherpaOnnxDestroyOfflineTts);
     }
-    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),(single || extra)?0:multi?speaker-1:speaker,speed),
+    return (single || extra)?0:multi?speaker-1:speaker;
+}
+
+Audio Speech::speak(const string& text,int speaker,float speed,Language::Value lang) {
+    int voice=prepareVoice(speaker,lang);
+    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),voice,speed),
                SherpaOnnxDestroyOfflineTtsGeneratedAudio);
     if(p->n<1 || p->sample_rate<=0) throw runtime_error("No audio from the selected voice.");
     return resample(p->samples,p->n,p->sample_rate);
 }
 
-string Speech::transcribe(const Audio& audio,Language::Value lang) {
+void Speech::prepareRecognizer(Language::Value lang) {
     if(impl->rec && impl->recognitionLanguage!=lang) impl->rec.reset();
     if(!impl->rec) {
         SherpaOnnxOfflineRecognizerConfig cfg = {};
@@ -229,6 +238,10 @@ string Speech::transcribe(const Audio& audio,Language::Value lang) {
             impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
         }
     }
+}
+
+string Speech::transcribe(const Audio& audio,Language::Value lang) {
+    prepareRecognizer(lang);
     string heard;
     for(size_t i=0;i<audio.size();i+=384000) {
         auto stream=own(SherpaOnnxCreateOfflineStream(impl->rec.get()),SherpaOnnxDestroyOfflineStream);
@@ -283,11 +296,7 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
     // Recognition, forced alignment and reference comparison can fail independently.
     const string transcript=transcribe(audio,lang);
     if(lang==Language::English) try {
-        if(!impl->model) {
-            unique_ptr<Hubert> m(new Hubert);
-            m->open();
-            impl->model=std::move(m);
-        }
+        preparePronunciation();
         Logits frames;
         // Keep windows under 15 seconds. Cut near quiet pauses on the 20 ms
         // frame grid, with one extra frame of context for the convolution.
@@ -307,7 +316,7 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
             if(end==audio.size()) break;
             start+=rows.size()*320;
         }
-        try {result=impl->lexicon.passage(lines,frames);}
+        try {result=impl->lexicon().passage(lines,frames);}
         catch(const AlignmentError&) {result.lineScores.assign(lines.size(),-1);}
         if(find(result.lineScores.begin(),result.lineScores.end(),-1)!=result.lineScores.end())
             result.heardPhones=Report::detectedPhones(frames);
@@ -337,14 +346,19 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
 }
 
 // A submitted test already has a transcript. Only run acoustic alignment here.
-Report Speech::assessPhones(const string& target,const Audio& audio) {
+void Speech::preparePronunciation() {
+    impl->lexicon();
     if(!impl->model) {
         unique_ptr<Hubert> m(new Hubert);
         m->open();
         impl->model=std::move(m);
     }
+}
+
+Report Speech::assessPhones(const string& target,const Audio& audio) {
+    preparePronunciation();
     Logits frames=impl->model->infer(audio);
-    try {return impl->lexicon.evaluate(target,frames);}
+    try {return impl->lexicon().evaluate(target,frames);}
     catch(const AlignmentError&) {
         Report r;
         r.heardPhones=Report::detectedPhones(frames);

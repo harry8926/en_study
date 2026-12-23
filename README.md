@@ -250,6 +250,23 @@ The request contains the installation ID and an RSA public key. Windows keeps th
 
 HuBERT loads from memory. The bundled Sherpa C API reads Piper and Whisper from owner-restricted temporary files. The app attempts to delete them immediately after loading. A crash or failed deletion can leave a plaintext copy in `%TEMP%`. Encryption protects distributed files at rest. A user controlling the running computer can still access decrypted data.
 
+## Startup and optional preparation
+
+The Windows splash screen shows progress through startup, then opens the language picker. The client loads the voice lists for the selected language. It reads the English dictionary when a pronunciation guide or scoring needs it.
+
+1. Choose a language and open **Settings**. Switch **Preparing** on and click **Save settings**. The default is off.
+2. Open a Study unit, **My sentence**, or the Conversation setup screen. Choose your role before preparing a conversation.
+3. Click **Prepare** beside the record or start button. The bar advances as the recognizer, voice and English pronunciation model load. These percentages mark stages, so a large model can take a while at one percentage. Press **Esc** to stop after the current loading step.
+4. When the status says **Ready**, play an example or start practicing. Preparation does not start the microphone or play audio.
+
+The client reuses loaded models in memory. Study prepares the selected sentence’s voice or the first voice in **All sentences**. Conversation prepares the first bot voice. A different voice model or language loads on demand. Closing the program releases the models. You can also skip **Prepare** and practice directly.
+
+Switches show **ON** or **OFF**. **Disabled** means the option is unavailable. For example, turn off **Hide my script** to enable **Show my script first**. The app remembers the preview choice while it is disabled.
+
+## Full screen
+
+The Windows client starts in borderless full screen by default. Press **F11** on the language picker or any main screen to toggle windowed mode. You can also use **Settings → Full screen**. Both controls save your choice immediately under `[Practice]` in `%LOCALAPPDATA%\VoiceNotes\English.ini` as `FullScreen=1` or `FullScreen=0`. Returning to windowed mode restores the previous window placement during the same session.
+
 ## Choose a theme
 
 Open **Settings → Theme** in the upper right. Choose **Light** (default), **Dark**, **Ocean**, **Forest** or **Rose**. The app applies and remembers the selection immediately in `%LOCALAPPDATA%\VoiceNotes\English.ini`. Click **Save settings** to return to practice. Changing colors keeps your current recording and scores.
@@ -386,7 +403,11 @@ For a microphone-free test, select *The red bicycle*, line 1, and open [bride.wa
 
 ## Conversation
 
-Each sentence header shows the line number, avatar and speaker name, in that order. When your turn starts, your avatar and name appear before your reply. In script mode, a separate reading prompt appears above the chat while the microphone is listening. After you submit, the message shows the original line, your transcript and available scores. **Hide my script** keeps the original line hidden until the final review. Bot messages reveal the text after playback unless you selected listen mode. Select **Score** during Conversation to review your completed replies. The conversation timer keeps running. Each reply lists missing, extra and substituted words, or characters for Mandarin. Skipped and silent replies count as zero, with the script counted as missing. If you hide your own script, corrections appear at the end. Bot lines and upcoming turns do not count.
+During practice, each turn appears in the same message bubble style as the left side of the final review. Bot messages appear on the left and yours on the right. Each header shows the line number, avatar and name. The chat scrolls to the latest turn. After you submit, your bubble updates with the transcript and available scores.
+
+In **Settings**, choose **Show bot script first** to display the line before playback or **Show my script first** to display yours before the microphone opens. Click **Save settings**. Both switches start off. With previews off, bot lines appear after playback and your reading prompt appears above the chat while listening. Your original line joins the chat after your reply. **Listen only** and **Hide my script** override the corresponding previews and replace scripts with waveforms. The final review reveals your original lines.
+
+Select **Score** during Conversation to review your completed replies. The conversation timer keeps running. Each reply lists missing, extra and substituted words, or characters for Mandarin. Skipped and silent replies count as zero, with the script counted as missing. If you hide your own script, corrections appear at the end. Bot lines and upcoming turns do not count.
 
 Choose **Advanced pronunciation** for English sound feedback. Each aligned reply shows a pronunciation score out of 10. Each word shows its expected IPA and a score out of 100. For sounds below 60, the review highlights the sound and suggests a contrast when available. For example, if the transcript says “bride” for “bright”, check the final /t/ tile and compare it with /d/. Word differences come from recognition and sound scores come from the recording.
 
@@ -498,9 +519,26 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | [server](server/) | Shared dashboard and MySQL API with Node.js and [native C++](server/msvc/) backends |
 | [tests](tests/) | Client checks, sample audio and screenshots |
 
-[windows.cpp](client/src/ui/windows.cpp) defines the main window's `App` class. It includes [room.h](client/src/classroom/room.h) and [modern.h](client/src/ui/modern.h) inside the class definition.
+### Windows interface source map
+
+[windows.cpp](client/src/ui/windows.cpp) contains the Win32 entry point, message loop and shared `App` state. [modern.h](client/src/ui/modern.h) coordinates painting. The `.inl` files contain related `App` member definitions and compile through `windows.cpp`. Open the **Interface** filter in Visual Studio to browse them.
+
+| Task | Files in [client/src/ui](client/src/ui/) |
+| --- | --- |
+| Startup and full screen | `startup.h`, `window_mode.h`, `preferences.inl` |
+| Language selection and licensing | `language_selection.inl`, `language_view.inl`, `activation.inl` |
+| Settings, themes and controls | `settings_view.inl`, `themes.h`, `selectors.inl`, `buttons.inl` |
+| Control creation and positioning | `create_controls.inl`, `layout.inl`, `page_visibility.inl` |
+| Drawing and fonts | `drawing.inl`, `fonts.inl`, `rich_text.inl` |
+| Input and session state | `commands.inl`, `session.inl` |
+| Study | `lesson_view.inl`, `sentence_dialog.inl`, `sentence_list.inl`, `pronunciation_guides.inl` |
+| Conversation | `conversation.inl`, `voices.inl`, `avatars.inl` |
+| Scores and feedback | `scoring.inl`, `study_review.inl`, `conversation_review.h` |
+| Preparation, recording and playback | `audio_files.inl`, `speech_jobs.inl`, `playback_events.inl`, `worker.h` |
 
 ## Code and verification
+
+Run `bash tests/run.sh prepare` from the Windows project directory on Linux to test preparation, playback generation and recognition in all three languages and pronunciation scoring in English.
 
 - [modern.h](client/src/ui/modern.h) draws the sidebar, lesson cards, waveforms and controls with GDI+. [windows.cpp](client/src/ui/windows.cpp) handles the native interface, session state, asynchronous jobs and settings. [audio_win.h](client/src/speech/audio_win.h) uses WinMM.
 - [speech.cpp](client/src/speech/speech.cpp) runs the offline models. [lesson.cpp](client/src/speech/lesson.cpp) implements script loading, alignment and GOP. [basic.cpp](client/src/speech/basic.cpp) implements MFCC/DTW.

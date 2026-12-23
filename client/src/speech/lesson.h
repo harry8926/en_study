@@ -140,6 +140,9 @@ class Speech {
 public:
     Speech();
     ~Speech();
+    int prepareVoice(int speaker,Language::Value lang);
+    void prepareRecognizer(Language::Value lang);
+    void preparePronunciation();
     std::string pronunciation(const std::string& script,bool useEspeak=false) const;
     Audio speak(const std::string& text,int speaker=0,float speed=1.f,Language::Value lang=Language::English);
     std::string transcribe(const Audio& audio,Language::Value lang=Language::English);

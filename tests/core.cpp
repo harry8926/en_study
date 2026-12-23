@@ -194,6 +194,21 @@ int main(int argc,char** argv) {
     catch(const runtime_error&) { rejected=true; }
     assert(rejected);
     cout<<"204 scripts and English GOP fixtures passed"<<endl;
+    if(argc>1 && string(argv[1])=="prepare") {
+        Speech speech;
+        for(int k: {0,1,2,0}) {
+            auto lang=Language::Value(k);
+            const string phrase=readUnits(lang).front().lines.front().text;
+            speech.prepareRecognizer(lang);
+            speech.prepareVoice(0,lang);
+            if(lang==Language::English) speech.preparePronunciation();
+            Audio clip=speech.speak(phrase,0,1.f,lang);
+            assert(!clip.empty() && !speech.transcribe(clip,lang).empty());
+            if(lang==Language::English) assert(speech.assessPhones(phrase,clip).pronunciation>=0);
+            cout<<"Prepared speech and recognition passed for language "<<k<<endl;
+        }
+        return 0;
+    }
     if(argc>1 && string(argv[1])=="test-review") {
         Speech speech;
         Report answer=speech.assessPhones(text,loadWave(projectDir()+"tests/bride.wav"));

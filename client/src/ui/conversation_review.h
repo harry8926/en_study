@@ -48,54 +48,81 @@ int silentTranscript(HDC dc,int w,int y) {
 }
 int reviewChat(HDC dc,int w,int y) {
     if(silentReview()) return silentTranscript(dc,w,y);
-    label(dc,6,y,w-108,32,L"Conversation",brand,ink);
-    box(dc,w-96,y+2,91,28,14,tint);
-    label(dc,w-84,y+2,76,28,L"Complete",bold,accent);
-    y+=46;
-    label(dc,6,y,w-12,22,L"Jump to your reply",smallFont,muted);
-    y+=26;
-    int linkX=6;
-    for(size_t j=0;j<reviews.size();++j) {
-        if(linkX+48>w) {y+=36; linkX=6;}
-        int line=reviews[j].index;
-        box(dc,linkX,y,44,30,9,tint);
-        label(dc,linkX+(line<9?17:12),y,30,30,num(line+1),bold,accent);
-        ReviewHit jump={y,y+30,line,false,linkX,linkX+44};
-        hits[0].push_back(jump);
-        linkX+=52;
+    if(!running) {
+        label(dc,6,y,w-108,32,L"Conversation",brand,ink);
+        box(dc,w-96,y+2,91,28,14,tint);
+        label(dc,w-84,y+2,76,28,L"Complete",bold,accent);
+        y+=46;
+        label(dc,6,y,w-12,22,L"Jump to your reply",smallFont,muted);
+        y+=26;
+        int linkX=6;
+        for(size_t j=0;j<reviews.size();++j) {
+            if(linkX+48>w) {y+=36; linkX=6;}
+            int line=reviews[j].index;
+            box(dc,linkX,y,44,30,9,tint);
+            label(dc,linkX+(line<9?17:12),y,30,30,num(line+1),bold,accent);
+            ReviewHit jump={y,y+30,line,false,linkX,linkX+44};
+            hits[0].push_back(jump);
+            linkX+=52;
+        }
+        y+=44;
     }
-    y+=44;
     lineOffsets.clear();
     size_t next=0;
-    for(int i=0;i<lineCount();++i) {
+    // Between turns the next line is still private, even when previews are enabled.
+    int count=running?turn+(turnStage!=Waiting):lineCount();
+    for(int i=0;i<count;++i) {
         const Line& l=unit().lines[i];
         const Attempt* a=next<reviews.size() && reviews[next].index==i?&reviews[next++]:NULL;
         bool skip=a?a->skipped:find(skippedBots.begin(),skippedBots.end(),i)!=skippedBots.end();
         lineOffsets.push_back(y);
-        int x=a?max(6,w-190):6;
+        bool pending=running && i==turn && turnStage==Announced;
+        bool learner=a!=NULL || (pending && mine());
+        int x=learner?max(6,w-190):6;
         label(dc,x,y,32,34,num(i+1),bold,muted);
         drawLineSpeaker(dc,l,px(x+32),px(y),px(34));
-        label(dc,x+74,y,w-x-74,34,wide(names[roleOf(l)])+(a?L"   / You":L""),bold,a?accent:ink);
+        label(dc,x+74,y,w-x-74,34,wide(names[roleOf(l)])+(learner?L"   / You":L""),bold,learner?accent:ink);
         y+=41;
         int pad=min(56,w/8),width=w-pad-30;
-        x=a?pad+14:16;
-        wstring original=(!a && skip)?L"Skipped":(!a && checked(HideBots))?L"Script hidden":wide(l.text);
-        if(!l.pinyin.empty() && (a || (!skip && !checked(HideBots)))) original+=L"\n"+wide(l.pinyin);
+        x=learner?pad+14:16;
+        bool hide=learner?(running && checked(HideMine)):checked(HideBots);
+        wstring original;
+        if(!learner && skip) original=L"Skipped";
+        else if(hide) original=running?L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582":L"Script hidden";
+        else if(pending && !checked(learner?MineFirst:BotFirst))
+            original=learner?L"Your turn":L"Listen...";
+        else {
+            original=wide(l.text);
+            if(!l.pinyin.empty()) original+=L"\n"+wide(l.pinyin);
+        }
         wstring heard;
         if(a) {
             heard=skip?L"Skipped":a->report.heard.empty()?L"No words recognized":wide(a->report.heard);
             if(!a->report.heardPhones.empty()) heard+=L"\n/"+wide(a->report.heardPhones)+L"/";
         }
         int h=reviewHeight(dc,width,original)+24+(a?reviewHeight(dc,width,heard)+82:0);
-        box(dc,x-12,y,width+24,h,13,a?tint:paper);
+        wstring summary;
+        if(running && a) {
+            const Report& r=a->report;
+            if(!r.source.empty()) summary=L"Reference    "+wide(r.source)+L"\n";
+            summary+=scoreSummary(skip?0:r.score,skip?0:r.match,skip?-1:r.pronunciation,skip?-1:r.similarity);
+            h+=reviewHeight(dc,width,summary)+4-34;
+        }
+        box(dc,x-12,y,width+24,h,13,learner?tint:paper);
         y+=10;
         if(a) {label(dc,x,y,width,21,L"ORIGINAL",smallFont,muted); y+=22;}
         reviewText(dc,x,y,width,original,ink);
         if(a) {
             label(dc,x,y,width,21,L"RECOGNIZED",smallFont,muted); y+=22;
             reviewText(dc,x,y,width,heard,a->report.differences.empty()?ink:amber);
+            if(running) {
+                reviewText(dc,x,y,width,summary,accent);
+                y+=31;
+                continue;
+            }
             if(!a->audio.empty()) {
-                label(dc,x,y,width-83,30,L"\u25b6  Play reply",bold,accent);
+                glyph(dc,x,y+5,WordPlay,accent);
+                label(dc,x+24,y,width-107,30,L"Play reply",bold,accent);
                 ReviewHit play={y,y+30,int(next)-1,true,x,x+width-83}; hits[0].push_back(play);
             }
             label(dc,x+width-80,y,80,30,points(skip?0:a->report.score),bold,accent);
@@ -233,7 +260,7 @@ void drawReview(HWND pane) {
     PAINTSTRUCT ps;
     HDC dest=BeginPaint(pane,&ps);
     RECT r; GetClientRect(pane,&r);
-    if((silentReview() || (finished && !study) || (running && GetDlgCtrlID(pane)==ReviewScores)) && r.right>0 && r.bottom>0) {
+    if((silentReview() || (finished && !study) || running) && r.right>0 && r.bottom>0) {
         HDC dc=CreateCompatibleDC(dest);
         HBITMAP buffer=CreateCompatibleBitmap(dest,r.right,r.bottom);
         HGDIOBJ old=SelectObject(dc,buffer);
@@ -244,6 +271,16 @@ void drawReview(HWND pane) {
         int size=pos+(side?reviewScores(dc,w,-pos):reviewChat(dc,w,-pos));
         SCROLLINFO info={sizeof(info),SIF_RANGE|SIF_PAGE|SIF_DISABLENOSCROLL,0,size-1,UINT(MulDiv(r.bottom,96,dpi))};
         SetScrollInfo(pane,SB_VERT,&info,TRUE);
+        if(!side && running && followChat) {
+            followChat=false;
+            int bottom=max(0,size-int(info.nPage));
+            if(bottom!=pos) {
+                SetScrollPos(pane,SB_VERT,bottom,TRUE);
+                pos=GetScrollPos(pane,SB_VERT);
+                fill(dc,r,surface);
+                reviewChat(dc,w,-pos);
+            }
+        }
         BitBlt(dest,0,0,r.right,r.bottom,dc,0,0,SRCCOPY);
         SelectObject(dc,old); DeleteObject(buffer); DeleteDC(dc);
         if(GetScrollPos(pane,SB_VERT)!=pos) InvalidateRect(pane,NULL,FALSE);
