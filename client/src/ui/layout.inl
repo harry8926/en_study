@@ -24,12 +24,15 @@ void layout() {
         placeDesigned(i, (width - pw) / 2, py);
     const bool back = study && (grade || customStudy());
     if (compact) {
-        place(SidebarToggle, 10, 22, 56, 42);
-        place(Home, back ? 3 : 10, 82, back ? 34 : 56, 39);
-        place(StudyBack, 39, 82, 34, 39);
-        place(Study, 10, 125, 56, 39);
-        place(Talk, 10, 168, 56, 39);
-        place(TestRoom, 10, 211, 56, 39);
+        // Keep one button per row between the app icon and the unit numbers.
+        const int navigation[] = {SidebarToggle, Home, StudyBack, Study, Talk, TestRoom};
+        int y = 54;
+        for (size_t i = 0; i < _countof(navigation); ++i) {
+            if (navigation[i] == StudyBack && !back)
+                continue;
+            place(navigation[i], 10, y, 56, 34);
+            y += 38;
+        }
         place(LicensePage, 10, height - 126, 56, 46);
         place(Options, 10, height - 73, 56, 46);
     } else {

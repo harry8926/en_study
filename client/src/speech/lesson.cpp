@@ -7,6 +7,8 @@
 #include "lesson.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <set>
 #include <fstream>
 #include <iomanip>
 #include <limits>
@@ -469,36 +471,86 @@ vector<Unit> readUnits(Language::Value lang,const string& materials) {
     return units;
 }
 
-struct Lexicon::Data { map<string,Variants> dict; map<string,string> estimates; };
-Lexicon::Lexicon():data(make_shared<Data>()) {
+struct Lexicon::Data {
+    map<string,Variants> dict;
+    map<string,string> estimates;
     map<string,int> id;
-    for(size_t n=0;n<arpa.size();++n) id[arpa[n]]=int(n);
-    const string paths[]={string(assets)+"study/lexicon.txt",projectDir()+"models/en/cmudict.dict"};
-    for(int pass=0;pass<2;++pass) {
-        ifstream file(paths[pass].c_str());
-        if(!file && !pass) throw runtime_error("Missing study/lexicon.txt");
-        for(string line;getline(file,line);) {
-            istringstream input(line);
-            string w,ph;
-            if(!(input>>w) || w[0]=='#') continue;
-            size_t variant=w.find('(');
-            if(variant!=string::npos) w.resize(variant);
-            IDs ids;
-            while(input>>ph && ph[0]!='#') {
-                if(ph[ph.size()-1]>='0' && ph[ph.size()-1]<='2') ph.resize(ph.size()-1);
-                if(!id.count(ph)) throw runtime_error("Unknown phoneme: "+ph);
-                ids.push_back(id[ph]);
-            }
-            if(ids.empty()) continue;
-            Variants& list=data->dict[w];
-            if(find(list.begin(),list.end(),ids)==list.end()) list.push_back(ids);
+    set<string> checkedWords;
+    string cmu;
+    vector<vector<size_t> > offsets;
+    bool indexed;
+
+    Data():indexed(false) {
+        for(size_t n=0;n<arpa.size();++n) id[arpa[n]]=int(n);
+    }
+    void add(const string& line) {
+        istringstream input(line);
+        string w,ph;
+        if(!(input>>w) || w[0]=='#') return;
+        size_t variant=w.find('(');
+        if(variant!=string::npos) w.resize(variant);
+        IDs ids;
+        while(input>>ph && ph[0]!='#') {
+            if(ph[ph.size()-1]>='0' && ph[ph.size()-1]<='2') ph.resize(ph.size()-1);
+            if(!id.count(ph)) throw runtime_error("Unknown phoneme: "+ph);
+            ids.push_back(id[ph]);
+        }
+        if(ids.empty()) return;
+        Variants& list=dict[w];
+        if(find(list.begin(),list.end(),ids)==list.end()) list.push_back(ids);
+    }
+
+    // Index byte offsets only. CMUdict contains out-of-order words and numbered
+    // alternatives, so retain file order and compare the complete headword.
+    static unsigned bucket(const char* word) {
+        unsigned hash=0;
+        while(*word && *word!='(' && *word!=' ' && *word!='\t' && *word!='\n' && *word!='\r')
+            hash=hash*31+static_cast<unsigned char>(*word++);
+        return hash%4096;
+    }
+    void indexCmu() {
+        offsets.resize(4096);
+        indexed=true;
+        ifstream file((projectDir()+"models/en/cmudict.dict").c_str(),ios::binary);
+        if(!file) return;
+        ostringstream bytes;
+        bytes<<file.rdbuf();
+        cmu=bytes.str();
+        const char* base=cmu.c_str();
+        for(const char* row=base;*row;) {
+            offsets[bucket(row)].push_back(row-base);
+            const char* end=strchr(row,'\n');
+            if(!end) break;
+            row=end+1;
         }
     }
+    void lookup(const string& word) {
+        if(checkedWords.count(word)) return;
+        if(!indexed) indexCmu();
+        const vector<size_t>& entries=offsets[bucket(word.c_str())];
+        for(size_t i=0;i<entries.size();++i) {
+            const char* row=cmu.c_str()+entries[i];
+            if(strncmp(row,word.c_str(),word.size())!=0) continue;
+            char next=row[word.size()];
+            if(next!=' ' && next!='(' && next!='\t') continue;
+            const char* end=strchr(row,'\n');
+            add(string(row,end ? end-row : strlen(row)));
+        }
+        checkedWords.insert(word);
+    }
+};
+Lexicon::Lexicon():data(make_shared<Data>()) {
+    ifstream file((string(assets)+"study/lexicon.txt").c_str());
+    if(!file) throw runtime_error("Missing study/lexicon.txt");
+    for(string line;getline(file,line);) data->add(line);
 }
 void Lexicon::validate(const string& text) const {
     auto words=tokens(text);
     if(words.empty()) throw runtime_error("Empty line.");
-    for(size_t i=0;i<words.size();++i) if(!data->dict.count(words[i])) {
+    for(size_t i=0;i<words.size();++i) {
+        // Scoring needs all alternatives, including those for lesson words.
+        data->lookup(words[i]);
+        if(data->dict.count(words[i])) continue;
         IDs estimate=estimatedPhones(words[i]);
         if(estimate.empty()) throw AlignmentError();
         data->dict[words[i]].push_back(estimate);
@@ -514,6 +566,9 @@ string Lexicon::pronunciation(const string& text,bool useEspeak) const {
     if(words.empty()) return "";
     string result="/";
     for(size_t i=0;i<words.size();++i) {
+        // The bundled lesson pronunciation has priority. Opening a standard
+        // unit needs only the small lesson lexicon, even on a Debug build.
+        if(!data->dict.count(words[i])) data->lookup(words[i]);
         auto found=data->dict.find(words[i]);
         if(i) result+=" ";
         if(data->estimates.count(words[i])) {result+=data->estimates.at(words[i]);continue;}

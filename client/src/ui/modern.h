@@ -99,10 +99,12 @@ void paint() {
         paintPicker(dc);
     else {
         fill(dc, bounds(0, 0, px(compact ? 76 : 246), rc.bottom), navy);
+        const int iconSize = px(compact ? 38 : 46);
+        auto icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON,
+                               iconSize, iconSize, LR_SHARED);
+        DrawIconEx(dc, px(compact ? 19 : 20), px(compact ? 8 : 25), static_cast<HICON>(icon),
+                   iconSize, iconSize, 0, nullptr, DI_NORMAL);
         if (!compact) {
-            auto icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON, px(46),
-                                   px(46), LR_SHARED);
-            DrawIconEx(dc, px(20), px(25), static_cast<HICON>(icon), px(46), px(46), 0, nullptr, DI_NORMAL);
             wchar_t product[64] = {};
             LoadStringW(GetModuleHandleW(nullptr), IDS_PRODUCT, product, 64);
             label(dc, 72, 23, 130, 26, product, bold, white);

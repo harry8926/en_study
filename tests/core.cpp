@@ -150,7 +150,16 @@ int main(int argc,char** argv) {
             }
         }
     }
+    // Open each Study unit before initializing the larger scoring dictionary.
     Lexicon dict;
+    for(const auto& u:units) for(const auto& l:u.lines)
+        assert(!dict.pronunciation(l.text).empty());
+    // Distinguish shared prefixes, alternate pronunciations and unsorted CMU entries.
+    assert(dict.pronunciation("Read") == "/\xc9\xb9\xc9\x9b" "d/");
+    assert(dict.pronunciation("Reader") == "/\xc9\xb9id\xc9\x9d/");
+    assert(dict.pronunciation("Stilted") == "/st\xc9\xaa" "lt\xc9\xaa" "d/");
+    dict.validate("Read reader stilted");
+    assert(dict.pronunciation("Read") == "/\xc9\xb9\xc9\x9b" "d/");
     dict.validate("I would like to improve my English.");
     assert(!dict.pronunciation("The software engineer built a telescope.").empty());
     if(getenv("TEST_ESPEAK")) {
