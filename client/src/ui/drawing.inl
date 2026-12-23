@@ -30,7 +30,7 @@ void box(HDC dc, int x, int y, int w, int h, int radius, COLORREF color, bool he
     }
 }
 
-enum ActionIcon { SendIcon = -1, LockIcon = -2, SaveIcon = -3, ListIcon = -4 };
+static const int SendIcon = -1, LockIcon = -2, SaveIcon = -3, ListIcon = -4;
 
 int actionIcon(int id, const wchar_t *caption) const {
     if (id == MainAction) {

@@ -122,7 +122,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
             SIZE extent = {};
             GetTextExtentPoint32W(dc, text, lstrlenW(text), &extent);
             // Keep the caption readable when a button is narrow or the font is enlarged.
-            if (extent.cx + px(36) <= r.right) {
+            if (extent.cx + px(30) <= r.right) {
                 int start = (w - MulDiv(extent.cx, 96, dpi) - 26) / 2;
                 glyph(dc, start, (h - 20) / 2, icon, fg);
                 r.left += px(26);
