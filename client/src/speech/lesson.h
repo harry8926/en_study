@@ -11,6 +11,7 @@ namespace practice {
 static const char assets[] = "app/src/main/assets/";
 static const char* const names[] = {"Anna","Ben","Clara"};
 struct Language { enum Value { English, Russian, Mandarin }; };
+std::string projectDir();
 std::string languageDir(Language::Value lang);
 std::string localGuide(Language::Value lang,const std::string& text,bool ipaOnly,const std::string& curated="");
 struct Progression {
@@ -26,6 +27,22 @@ struct Reference {
     // A previous release stored MP3-only as 2. Prefer MP3 with fallback for that value.
     static Value saved(int value) {return value==Piper?Piper:Auto;}
 };
+// Internal voice selections following the 904 LibriTTS IDs. Dedicated
+// models always receive speaker zero and never appear as numeric TXT IDs.
+struct EnglishVoice {
+    enum { Lessac=904, Ryan=905 };
+    static int choice(int model,int id) {
+        return model==1?Lessac:model==2?Ryan:id;
+    }
+};
+struct RussianVoice {
+    // Preserve the saved Irina, Dmitri and Denis choices at positions 0–2.
+    enum { FirstSingle=3, Last=6 };
+    static const char* folder(int choice) {
+        static const char* const dirs[]={"ruslan","kat580","nara426","sova200"};
+        return choice>=FirstSingle && choice<=Last?dirs[choice-FirstSingle]:NULL;
+    }
+};
 struct Line {
     int role;
     std::string text, pinyin, reference;
@@ -33,8 +50,10 @@ struct Line {
     Line():role(-1),voice(-1) {}
     int speakerRole(int fallback) const {return role<0?fallback:role;}
     int speakerVoice(Language::Value lang,int configured,bool useMyVoices=false) const {
-        if(lang!=Language::English) return 0;
-        return useMyVoices || voice<0?configured:voice;
+        // Non-English roles use the saved selection, never an English TXT ID.
+        if(lang!=Language::English)
+            return configured>=0 && configured<=(lang==Language::Russian?RussianVoice::Last:174)?configured:0;
+        return configured>=EnglishVoice::Lessac || useMyVoices || voice<0?configured:voice;
     }
 };
 Line parseUnitLine(const std::string& row);
@@ -124,6 +143,7 @@ public:
     std::string transcribe(const Audio& audio,Language::Value lang=Language::English);
     Audio example(const Line& line,int speaker,float speed,Language::Value lang,int policy);
     Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang,int policy=Reference::Auto,float speed=1.f);
+    Report assessPhones(const std::string& script,const Audio& audio);
     Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study,Language::Value lang=Language::English,const Audio* recorded=NULL,int speaker=0,float speed=1.f);
 };
 }

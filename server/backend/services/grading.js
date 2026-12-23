@@ -1,10 +1,16 @@
 'use strict';
+function readingLanguage(text) {
+  if (/[㐀-鿿]/.test(text)) return 'zh';
+  if (/[А-Яа-яЁё]/.test(text)) return 'ru';
+  return /[a-z]/i.test(text) ? 'en' : '';
+}
+
+function words(s) {
+  return s.toLowerCase().replace(/ё/g, 'е').replace(/['’\u0301]/g, '')
+    .match(/[a-zа-я0-9]+|[㐀-鿿]/g) || [];
+}
+
 function grade(prompt, transcript) {
-  const words = (s) =>
-    s
-      .toLowerCase()
-      .replace(/['’]/g, '')
-      .match(/[a-z0-9]+/g) || [];
   const target = words(prompt),
     heard = words(transcript);
   let row = heard.map((_, i) => i + 1);
@@ -26,4 +32,4 @@ function evaluate(prompts, answers) {
   return { details, score };
 }
 
-module.exports = { evaluate };
+module.exports = { evaluate, readingLanguage };

@@ -19,7 +19,7 @@ static Logits fixture(string name) {
     for(auto& row:x) for(auto& v:row) { auto bits=next(); memcpy(&v,&bits,4); }
     return x;
 }
-int main(int argc,char**) {
+int main(int argc,char** argv) {
     {
         vector<Unit> cards(2);
         cards[0].lines.push_back(parseUnitLine("B Good morning."));
@@ -44,14 +44,14 @@ int main(int argc,char**) {
     for(const char* bad:{"Hi|||../bad.mp3","Hi|||voice.wav","Hi|||a/b.mp3","Hi|||x.mp3|b.mp3"}) {
         try {parseUnitLine(bad);assert(false);} catch(const runtime_error&) {}
     }
-    const string mp3="english/tests/bride.mp3";
+    const string mp3=projectDir()+"tests/bride.mp3";
     const Audio decoded=recordedExample(mp3,Reference::Auto);
     assert(decoded.size()>16000 && basicSimilarity(decoded,decoded)==100);
     assert(recordedExample(mp3,Reference::Piper).empty());
     assert(recordedExample(mp3+".missing",Reference::Auto).empty());
     assert(Reference::saved(2)==Reference::Auto && Reference::saved(1)==Reference::Piper);
     assert(recordedExample(mp3+".missing",2).empty());
-    for(const char* bad:{"english/README.md"}) {
+    for(const string& bad:{projectDir()+"README.md"}) {
         try {recordedExample(bad,Reference::Auto);assert(false);} catch(const runtime_error&) {}
     }
     for(int k=0;k<3;++k) {
@@ -84,10 +84,13 @@ int main(int argc,char**) {
     assert(named.text=="Hello" && named.speakerRole(2)==1);
     assert(named.speakerVoice(Language::English,0)==903);
     assert(named.speakerVoice(Language::English,0,true)==0);
-    assert(named.speakerVoice(Language::Mandarin,66,true)==0);
+    assert(named.speakerVoice(Language::Mandarin,66,true)==66);
     assert(parseUnitLine("Hello|C|").speakerVoice(Language::English,42)==42);
     assert(parseUnitLine("Hello|903").speakerVoice(Language::English,4)==903);
-    assert(parseUnitLine("Hello|66").speakerVoice(Language::Russian,4)==0);
+    assert(parseUnitLine("Hello|66").speakerVoice(Language::Russian,7)==0);
+    assert(parseUnitLine("Hello|66").speakerVoice(Language::Russian,2)==2);
+    assert(named.speakerVoice(Language::Mandarin,174)==174);
+    assert(named.speakerVoice(Language::Mandarin,175)==0);
     for(const char* bad:{"|Ben","Hello|904","Hello|-1","Hello|Ben|Clara","Hello|Unknown","Hi|C|904","Hi|D|12"}) {
         try {parseUnitLine(bad);assert(false);} catch(const runtime_error&) {}
     }
@@ -130,7 +133,7 @@ int main(int argc,char**) {
     assert(wordMatch("你好", "你们")==50);
     for(int k=1;k<=2;++k) {
         auto units=readUnits(Language::Value(k));
-        assert(units.size()==5);
+        assert(units.size()==6);
         for(auto& unit:units) {
             assert(unit.lines.size()==12);
             for(auto& line:unit.lines) {
@@ -182,9 +185,74 @@ int main(int argc,char**) {
     try { dict.evaluate("Was she scared?",fixture("bright")); }
     catch(const runtime_error&) { rejected=true; }
     assert(rejected);
-    cout<<"180 scripts and English GOP fixtures passed"<<endl;
+    cout<<"204 scripts and English GOP fixtures passed"<<endl;
+    if(argc>1 && string(argv[1])=="test-review") {
+        Speech speech;
+        Report answer=speech.assessPhones(text,loadWave(projectDir()+"tests/bride.wav"));
+        answer.compare(text,"Look at that bride red bicycle!");
+        assert(rounded(answer.match)==83 && answer.differences.size()==1);
+        assert(answer.differences.front().expected=="bright");
+        assert(answer.pronunciation>=0 && answer.words.size()==6);
+        const Phone& ending=answer.words[3].phones.back();
+        assert(ending.score()<60 && ending.ipa=="t" && ending.rival=="d");
+        cout<<"Test review: word match "<<rounded(answer.match)<<", GOP "<<answer.pronunciation
+            <<", /t/ vs /d/ "<<ending.score()<<endl;
+        return 0;
+    }
+    if(argc>1 && string(argv[1])=="russian-voices") {
+        Speech speech;
+        Line row=parseUnitLine("Доброе утро! Сегодня прекрасная погода.|Anna|66");
+        row.reference=mp3+".missing";
+        Audio previous;
+        for(int id:{0,1,2,3,4,5,6,0}) {
+            int speaker=row.speakerVoice(Language::Russian,id);
+            assert(speaker==id);
+            Audio clip=speech.example(row,speaker,1.f,Language::Russian,Reference::Auto);
+            double energy=0;
+            for(float v:clip) energy+=v*v;
+            assert(isfinite(energy) && energy>.01 && clip.size()>1600 && clip!=previous);
+            if(const char* dir=getenv("PREVIEW_DIR")) {
+                ofstream out(string(dir)+"/"+to_string(id)+".f32",ios::binary);
+                out.write(reinterpret_cast<const char*>(clip.data()),clip.size()*sizeof(float));
+            }
+            string heard=speech.transcribe(clip,Language::Russian);
+            cout<<"Russian option "<<id<<" -> "<<heard<<endl;
+            assert(!heard.empty());
+            previous.swap(clip);
+        }
+        return 0;
+    }
     if(argc>1) {
         Speech speech;
+        Line example=parseUnitLine("Good morning! It is a beautiful day.|Anna|66");
+        example.reference=mp3+".missing";
+        Audio previous;
+        for(int model:{1,2,0,1}) {
+            int configured=EnglishVoice::choice(model,4);
+            int speaker=example.speakerVoice(Language::English,configured);
+            assert(speaker==(model==1?EnglishVoice::Lessac:model==2?EnglishVoice::Ryan:66));
+            Audio clip=speech.example(example,speaker,1.f,Language::English,Reference::Auto);
+            double energy=0;
+            for(float v:clip) energy+=v*v;
+            assert(isfinite(energy) && energy>.01 && clip.size()>1600 && clip!=previous);
+            if(model) assert(example.speakerVoice(Language::English,configured,true)==speaker);
+            cout<<"English model "<<model<<" generated "<<clip.size()<<" samples"<<endl;
+            if(const char* dir=getenv("PREVIEW_DIR")) {
+                ofstream out(string(dir)+"/"+to_string(model)+".f32",ios::binary);
+                out.write(reinterpret_cast<const char*>(clip.data()),clip.size()*sizeof(float));
+            }
+            previous.swap(clip);
+        }
+        if(string(argv[1])=="english-voices") return 0;
+        for(int k=1;k<=2;++k) {
+            auto lang=Language::Value(k);
+            string phrase=readUnits(lang)[0].lines[0].text;
+            for(int choice:{0,1,k==1?2:174,0}) {
+                auto audio=speech.speak(phrase,choice,1.f,lang);
+                assert(audio.size()>1600);
+                cout<<"Language "<<k<<" voice option "<<choice<<" samples "<<audio.size()<<endl;
+            }
+        }
         if(getenv("TEST_ESPEAK")) {
             string custom="Hello Zorbax, please open the window.";
             Audio sample=speech.speak(custom,4,1.f);
@@ -196,7 +264,7 @@ int main(int argc,char**) {
             auto lang=Language::Value(k);
             for(auto& unit:readUnits(lang)) {
                 auto text=unit.lines.front().text;
-                auto clip=speech.speak(text,66,1.f,lang);
+                auto clip=speech.speak(text,0,1.f,lang);
                 auto direct=speech.evaluate(text,clip,Mode::Words,true,lang,&clip);
                 assert(direct.similarity==100 && direct.source=="MP3" && direct.score==direct.match);
                 auto result=speech.evaluate(text,clip,Mode::Words,true,lang);
@@ -204,7 +272,7 @@ int main(int argc,char**) {
                 assert(!result.heard.empty() && result.words.empty() && result.similarity>0 && result.source=="Piper");
             }
         }
-        auto recorded=speech.evaluate(text,loadWave("english/tests/bride.wav"),Mode::Advanced,true,Language::English,&decoded);
+        auto recorded=speech.evaluate(text,loadWave(projectDir()+"tests/bride.wav"),Mode::Advanced,true,Language::English,&decoded);
         cout<<"WAV vs MP3 similarity "<<recorded.similarity<<endl;
         assert(recorded.similarity>60 && recorded.source=="MP3" && recorded.score==recorded.pronunciation);
         const auto& finalT=recorded.words[3].phones.back();

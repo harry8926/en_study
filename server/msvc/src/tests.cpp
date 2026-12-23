@@ -1,4 +1,4 @@
-#include "server.h"
+#include "reading.h"
 namespace ep {
 J Context::materials() {
     bool create = method == "POST" && path.size() == 2;
@@ -8,8 +8,7 @@ J Context::materials() {
     else {
         check(create || method == "PUT");
         string title = sql(text(body.get("title"), 80)), sentence = text(body.get("sentence"), 240);
-        check(sentence.find_first_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") != string::npos,
-              "Enter an English sentence.");
+        check(!readingLanguage(sentence).empty(), "Enter an English, Russian or Mandarin sentence.");
         string notes = sql(body.contains("notes") ? text(body.get("notes"), 600, true) : "");
         string fields = "title=" + title + ",sentence=" + sql(sentence) + ",notes=" + notes;
         if (create) {
@@ -69,6 +68,9 @@ static J assign(DB &db, const J &b) {
     A prompts;
     for (size_t i = 0; i < cards.size(); ++i)
         prompts.push_back(lookup[cards[i]]);
+    const string language = readingLanguage(s(prompts.front()));
+    for (size_t i = 1; i < prompts.size(); ++i)
+        check(readingLanguage(s(prompts[i])) == language, "Select one language per test.");
     db.query("INSERT INTO tests(title,prompts) VALUES(" + sql(title) + "," + sql(J(prompts).serialize()) +
              ")");
     int id = db.last;

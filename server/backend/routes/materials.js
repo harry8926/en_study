@@ -1,4 +1,5 @@
 'use strict';
+const { readingLanguage } = require('../services/grading');
 const router = require('express').Router();
 const { route } = require('../http');
 const { query } = require('../db');
@@ -6,7 +7,7 @@ const { ensure, id, text } = require('../validation');
 
 function material(b) {
   const sentence = text(b.sentence, 240);
-  ensure(/[a-z]/i.test(sentence), 'Enter an English sentence.');
+  ensure(readingLanguage(sentence), 'Enter an English, Russian or Mandarin sentence.');
   return [text(b.title, 80), sentence, text(b.notes || '', 600, true)];
 }
 router.post(

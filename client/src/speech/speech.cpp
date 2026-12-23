@@ -118,6 +118,7 @@ public:
 struct Speech::Impl {
     Impl():tts(NULL,SherpaOnnxDestroyOfflineTts),rec(NULL,SherpaOnnxDestroyOfflineRecognizer) {}
     Language::Value voiceLanguage, recognitionLanguage;
+    int voiceModel;
     Lexicon lexicon;
     unique_ptr<Hubert> model;
     unique_ptr<const SherpaOnnxOfflineTts,decltype(&SherpaOnnxDestroyOfflineTts)> tts;
@@ -159,25 +160,43 @@ Audio loadWave(const WavePath& path,int maxSeconds) {
 }
 
 Audio Speech::speak(const string& text,int speaker,float speed,Language::Value lang) {
-    if(impl->tts && impl->voiceLanguage!=lang) impl->tts.reset();
+    const char* extra=lang==Language::Russian?RussianVoice::folder(speaker):NULL;
+    const bool multi=lang!=Language::English && !extra && speaker>0;
+    const bool single=lang==Language::English && speaker>=EnglishVoice::Lessac;
+    const int voiceModel=(single || extra)?speaker:multi?1:0;
+    const bool aishell=multi && lang==Language::Mandarin;
+    if(speaker<0 || speaker>(lang==Language::English?int(EnglishVoice::Ryan):lang==Language::Russian?RussianVoice::Last:174))
+        throw runtime_error("Invalid speech voice selection.");
+    if(impl->tts && (impl->voiceLanguage!=lang || impl->voiceModel!=voiceModel)) impl->tts.reset();
     if(!impl->tts) {
         SherpaOnnxOfflineTtsConfig cfg = {};
         cfg.model.num_threads=2;
         auto& v=cfg.model.vits;
-        const string folder=languageDir(lang);
-        const string model=folder+(lang==Language::English?"voice/en_US-libritts-high.onnx":
+        const string name=speaker==EnglishVoice::Lessac?"lessac":"ryan";
+        const string folder=single?projectDir()+"models/en/"+name+"/":
+            languageDir(lang)+(extra?string(extra)+"/":multi?"multi/":lang==Language::English?"voice/":"");
+        const string model=folder+(single?"en_US-"+name+"-medium.onnx":
+            (multi || extra)?"model.onnx":lang==Language::English?"en_US-libritts-high.onnx":
             lang==Language::Russian?"ru_RU-irina-medium.onnx":"zh_CN-huayan-medium.onnx");
-        const string tokens=folder+(lang==Language::English?"voice/tokens.txt":"tokens.txt");
+        const string tokens=folder+"tokens.txt";
+        if((single || extra) && (!ifstream(model.c_str()).good() || !ifstream(tokens.c_str()).good()))
+            throw runtime_error("Missing voice files in "+folder+". Choose another voice in Settings.");
         Model piper(model.c_str(),1);
         v.model=piper.file();
         v.tokens=tokens.c_str();
-        v.data_dir="app/src/main/assets/voice/espeak-ng-data";
+        const string lexicon=folder+"lexicon.txt";
+        const string rules=folder+"phone.fst,"+folder+"date.fst,"+folder+"number.fst";
+        if(aishell) {
+            v.lexicon=lexicon.c_str();
+            cfg.rule_fsts=rules.c_str();
+        } else v.data_dir="app/src/main/assets/voice/espeak-ng-data";
+        impl->voiceModel=voiceModel;
         impl->voiceLanguage=lang;
         impl->tts=own(SherpaOnnxCreateOfflineTts(&cfg),SherpaOnnxDestroyOfflineTts);
     }
-    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),lang==Language::English?speaker:0,speed),
+    auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),(single || extra)?0:multi?speaker-1:speaker,speed),
                SherpaOnnxDestroyOfflineTtsGeneratedAudio);
-    if(p->n<1 || p->sample_rate<=0) throw runtime_error("No audio from Piper.");
+    if(p->n<1 || p->sample_rate<=0) throw runtime_error("No audio from the selected voice.");
     return resample(p->samples,p->n,p->sample_rate);
 }
 
@@ -198,15 +217,15 @@ string Speech::transcribe(const Audio& audio,Language::Value lang) {
             m.tokens="app/src/main/assets/whisper/tiny.en-tokens.txt";
             impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
         } else {
+            const string dir=languageDir(lang)+"asr/";
+            const string tokens=dir+"tokens.txt",encoder=dir+"encoder.int8.onnx",
+                decoder=dir+"decoder.onnx",joiner=dir+"joiner.int8.onnx",model=dir+"model.int8.onnx";
+            m.tokens=tokens.c_str();
             if(lang==Language::Russian) {
-                m.transducer.encoder="english/models/ru/asr/encoder.int8.onnx";
-                m.transducer.decoder="english/models/ru/asr/decoder.onnx";
-                m.transducer.joiner="english/models/ru/asr/joiner.int8.onnx";
-                m.tokens="english/models/ru/asr/tokens.txt";
-            } else {
-                m.zipformer_ctc.model="english/models/zh/asr/model.int8.onnx";
-                m.tokens="english/models/zh/asr/tokens.txt";
-            }
+                m.transducer.encoder=encoder.c_str();
+                m.transducer.decoder=decoder.c_str();
+                m.transducer.joiner=joiner.c_str();
+            } else m.zipformer_ctc.model=model.c_str();
             impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
         }
     }
@@ -268,7 +287,8 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
         else ++files;
         reference.insert(reference.end(),part.begin(),part.end());
     }
-    const string source=!files?"Piper":files==lines.size()?"MP3":"MP3 + Piper";
+    const string generated=lang==Language::Mandarin?"TTS":"Piper";
+    const string source=!files?generated:files==lines.size()?"MP3":"MP3 + "+generated;
     if(lang!=Language::English) {
         result.compare(script,transcribe(audio,lang));
         result.score=result.match;
@@ -310,6 +330,22 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
     return result;
 }
 
+// A submitted test already has a transcript. Only run acoustic alignment here.
+Report Speech::assessPhones(const string& target,const Audio& audio) {
+    if(!impl->model) {
+        unique_ptr<Hubert> m(new Hubert);
+        m->open();
+        impl->model=std::move(m);
+    }
+    Logits frames=impl->model->infer(audio);
+    try {return impl->lexicon.evaluate(target,frames);}
+    catch(const AlignmentError&) {
+        Report r;
+        r.heardPhones=Report::detectedPhones(frames);
+        return r;
+    }
+}
+
 Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study,Language::Value lang,const Audio* recorded,int speaker,float speed) {
     Report r;
     if(audio.size()<3200) throw runtime_error("No speech detected. Try again.");
@@ -318,14 +354,7 @@ Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode
     bool required=study || mode==Mode::Advanced;
     if(lang==Language::English && (required || (audio.size()>=4800 && audio.size()<=240000))) {
         try {
-            if(!impl->model) {
-                unique_ptr<Hubert> m(new Hubert);
-                m->open();
-                impl->model=std::move(m);
-            }
-            Logits frames=impl->model->infer(audio);
-            try {r=impl->lexicon.evaluate(target,frames);}
-            catch(const AlignmentError&) {r.heardPhones=Report::detectedPhones(frames);}
+            r=assessPhones(target,audio);
         } catch(const runtime_error&) {
             if(required) throw;
         }
@@ -337,7 +366,7 @@ Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode
             r.source="MP3";
         } else {
             r.similarity=basicSimilarity(audio,speak(target,speaker,speed,lang));
-            r.source="Piper";
+            r.source=lang==Language::Mandarin && speaker>0?"AISHELL-3":"Piper";
         }
     }
     if(lang!=Language::English || (!study && mode!=Mode::Advanced)) {

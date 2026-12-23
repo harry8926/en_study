@@ -434,3 +434,14 @@ progress {
 }
 .enrollment legend { font-weight: 650; color: #513bb5; }
 .enrollment img { border-radius: 12px; }
+
+#examples {
+  padding: 14px 16px;
+  margin: 14px 0;
+  border: 1px solid #c5dcd7;
+  border-radius: 12px;
+  background: #f3faf8;
+}
+#examples summary { cursor: pointer; color: #155e53; font-weight: 600; }
+#examples ol { padding-left: 22px; line-height: 1.65; }
+#exampleStatus:empty { display: none; }

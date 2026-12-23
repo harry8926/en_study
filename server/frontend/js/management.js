@@ -2,6 +2,8 @@ import { setupPicker, avatarImage, resize } from './profile.js';
 import { $, node, run, list, card, button, local, testName } from './ui.js';
 import { request, state } from './api.js';
 
+import { readingExamples } from './examples.js';
+
 export function setupManagement(show, reset) {
   const pickers = { member: setupPicker($('member')), student: setupPicker($('student')) };
   function accountCard(u, details, ...actions) {
@@ -59,6 +61,52 @@ export function setupManagement(show, reset) {
     c.dataset.label = label;
     return l;
   }
+  function previewExample() {
+    const sample = readingExamples[$('exampleLanguage').value];
+    list('examplePreview', sample.sentences, (line) => node('li', line));
+    $('exampleStatus').textContent = '';
+  }
+  $('exampleLanguage').onchange = previewExample;
+  previewExample();
+  $('loadExample').onclick = run(async () => {
+    const sample = readingExamples[$('exampleLanguage').value];
+    const form = $('plan');
+    const status = $('exampleStatus');
+    const submit = form.querySelector('button:not([type])');
+    if (order.length && !confirm('Replace the current sentence selection and test name?')) return;
+    $('loadExample').disabled = $('exampleLanguage').disabled = submit.disabled = true;
+    status.textContent = 'Loading sentences…';
+    try {
+      const library = await request('/materials');
+      const selected = [];
+      for (const sentence of sample.sentences) {
+        let item = library.find((m) => m.sentence === sentence);
+        if (!item) {
+          const material = { title: sample.title + ' · ' + (selected.length + 1), sentence, notes: '' };
+          const result = await request('/admin/materials', 'POST', material);
+          item = { ...material, id: result.id };
+        }
+        selected.push(item);
+      }
+      order = selected.map((m) => m.id);
+      const cards = selected.concat(library.filter((m) => !order.includes(m.id)));
+      list('prompts', cards, (m) => {
+        const label = choice(m, m.sentence, true);
+        const index = order.indexOf(m.id);
+        if (index >= 0) {
+          label.firstChild.checked = true;
+          label.lastChild.textContent = ' ' + (index + 1) + '. ' + m.sentence;
+        }
+        return label;
+      });
+      $('prompts').scrollTop = 0;
+      form.elements.title.value = sample.title;
+      status.textContent = 'Five sentences selected. Choose the class and students below.';
+    } finally {
+      if (status.textContent === 'Loading sentences…') status.textContent = '';
+      $('loadExample').disabled = $('exampleLanguage').disabled = submit.disabled = false;
+    }
+  });
   function testCard(t) {
     const archive = !!t.archived_at;
     const actions = [button('Report', () => show('reports', t.id))];
@@ -123,6 +171,7 @@ export function setupManagement(show, reset) {
     const f = $(id);
     f.onreset = () => {
       delete f.dataset.id;
+      if (id === 'plan') { $('examples').open = false; setTimeout(previewExample, 0); }
       if (id === 'student') {
         enrollmentVersion++;
         $('enrollPreview').hidden = true;

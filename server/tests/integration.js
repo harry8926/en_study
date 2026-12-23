@@ -116,7 +116,9 @@ async function test() {
   const answer = { index: 0, transcript: 'Look at that bride red bicycle!' };
   await call(token, 'PUT', path + '/answers', answer);
   await call(token, 'PUT', path + '/answers', answer);
-  assert.equal((await post('enter')).answered, 1);
+  const resumed = await post('enter');
+  assert.equal(resumed.answered, 1);
+  assert.equal(resumed.details, undefined);
   const partial = await monitor();
   assert.equal(partial.live_score, 83);
   assert.equal(partial.score, null);
@@ -130,6 +132,8 @@ async function test() {
   await login('teacher');
   const history = await manage('GET', '/monitor/' + test.id);
   assert.equal(history.result.score, 83);
+  for (const result of results) assert.deepEqual(result.details, history.result.details);
+  assert.deepEqual((await post('enter')).details, history.result.details);
   assert.deepEqual(history.result.details, [
     { prompt: data.sentence, transcript: answer.transcript, score: 83 },
   ]);
@@ -188,6 +192,8 @@ async function test() {
       const late = await call(token, 'PUT', base + '/answers', { index: 1, transcript: data.sentence });
       assert.equal(late.answered, 1);
       assert.equal(late.stage, 'submitted');
+      assert.equal(late.details[1].transcript, '');
+      assert.equal(late.details[1].score, 0);
     }
     const [log] = await manage('GET', '/logs');
     assert(log.timed_out && log.ended_at >= log.started_at);
@@ -337,6 +343,33 @@ async function test() {
     await call(await login('faceuser'),'POST',base+'/face',{photo:sample(1)},409);
     console.log('Face enrollment, rejects, session isolation, re-entry and revocation passed.');
   }
+  const languageCards = [];
+  for (const [language, sentence, transcript, score] of [
+    ['en', 'We are going to the seaside.', 'we are going to the seaside', 100],
+    ['ru', 'Ёж идёт домой.', 'еж идет', 67],
+    ['zh', '我们去海边。', '我们到海边', 80],
+  ]) {
+    const card = await manage('POST', '/materials', { title: language, sentence });
+    languageCards.push(card.id);
+    const sample = await manage('POST', '/tests', {
+      title: 'Reading ' + language, materials: [card.id], students: [student.id],
+    });
+    await manage('PATCH', '/tests/' + sample.id, { open: true });
+    const item = (await call(token, 'GET', '/tests')).find(t => t.test_id === sample.id);
+    assert.equal(item.language, language);
+    assert(!('sample' in item) && !('prompts' in item));
+    const base = '/attempts/' + item.id;
+    assert.deepEqual((await call(token, 'POST', base + '/enter', {})).prompts, [sentence]);
+    for (const stage of ['received', 'started']) await call(token, 'POST', base + '/status', { stage });
+    await call(token, 'PUT', base + '/answers', { index: 0, transcript });
+    assert.equal((await manage('GET', '/monitor')).find(r => r.id === item.id).live_score, score);
+    for (const stage of ['ended', 'evaluating']) await call(token, 'POST', base + '/status', { stage });
+    const result = await call(token, 'POST', base + '/result', {});
+    assert.equal(result.score, score);
+    assert.deepEqual(result.details, [{prompt: sentence, transcript, score}]);
+  }
+  await manage('POST', '/tests', {title:'Mixed', materials:languageCards, students:[student.id]}, 400);
+  console.log('English, Russian and Mandarin entry, live scoring and final review passed.');
   const otherSession = await login('student');
   await call(token, 'PUT', '/profile', { avatar: 'female' });
   assert.equal((await call(token, 'GET', '/profile')).avatar, 'female');

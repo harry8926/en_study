@@ -1,4 +1,5 @@
 'use strict';
+const { readingLanguage } = require('../services/grading');
 const router = require('express').Router();
 const { route } = require('../http');
 const { query } = require('../db');
@@ -12,12 +13,13 @@ router.get(
 );
 router.get(
   '/tests',
-  route((req) =>
-    query(
-      'SELECT a.id,t.id AS test_id,t.title,EXISTS(SELECT 1 FROM face_tests WHERE test_id=t.id) AS face_required,s.class_name,s.minutes,w.start_at,w.end_at,a.stage,JSON_LENGTH(t.prompts) AS total FROM attempts a JOIN tests t ON t.id=a.test_id  LEFT JOIN test_schedule w ON w.test_id=t.id LEFT JOIN test_settings s ON s.test_id=t.id WHERE a.user_id=? AND t.is_open=1 ORDER BY a.id DESC',
+  route(async (req) => {
+    const rows = await query(
+      'SELECT a.id,t.id AS test_id,t.title,EXISTS(SELECT 1 FROM face_tests WHERE test_id=t.id) AS face_required,s.class_name,s.minutes,w.start_at,w.end_at,a.stage,JSON_UNQUOTE(JSON_EXTRACT(t.prompts,\'$[0]\')) AS sample,JSON_LENGTH(t.prompts) AS total FROM attempts a JOIN tests t ON t.id=a.test_id  LEFT JOIN test_schedule w ON w.test_id=t.id LEFT JOIN test_settings s ON s.test_id=t.id WHERE a.user_id=? AND t.is_open=1 ORDER BY a.id DESC',
       [req.user.id]
-    )
-  )
+    );
+    return rows.map(({ sample, ...row }) => ({ ...row, language: readingLanguage(sample) }));
+  })
 );
 const faces = require('../services/faces');
 router.post('/attempts/:id/face', route(req => faces.verify(req, id(req.params.id))));

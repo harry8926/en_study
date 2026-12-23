@@ -1,4 +1,5 @@
 #pragma once
+#define IDR_VOICE_ACCENTS 107
 #define IDR_SPEAKERS 105
 #define IDR_VOICE_PROFILES 106
 #define IDI_ENGLISH 101

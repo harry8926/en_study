@@ -15,7 +15,7 @@ async function processAttempt(aid, uid, fn, body) {
 
 async function lockedAttempt(db, aid, uid, fn, body) {
   const [rows] = await db.execute(
-    'SELECT a.*,t.title,t.prompts,t.is_open,r.score,s.minutes,w.start_at,w.end_at,c.deadline,c.timed_out FROM attempts a ' +
+    'SELECT a.*,t.title,t.prompts,t.is_open,r.score,r.details,s.minutes,w.start_at,w.end_at,c.deadline,c.timed_out FROM attempts a ' +
       'JOIN tests t ON t.id=a.test_id LEFT JOIN results r ON r.attempt_id=a.id ' +
       ' LEFT JOIN test_schedule w ON w.test_id=t.id LEFT JOIN test_settings s ON s.test_id=t.id LEFT JOIN attempt_clocks c ON c.attempt_id=a.id ' +
       'WHERE a.id=? AND a.user_id=? FOR UPDATE',
@@ -89,6 +89,7 @@ async function lockedAttempt(db, aid, uid, fn, body) {
     remaining_ms: a.stage === 'started' ? await remaining() : null,
     timed_out: !!a.timed_out,
   };
+  if (a.stage === 'submitted') result.details = a.details;
   return { result, expired };
 }
 
@@ -100,6 +101,7 @@ async function submit(a, b, db, advance) {
     a.prompts.map((_, i) => a.answers[i] || '')
   );
   a.score = score;
+  a.details = details;
   await db.execute('INSERT INTO results(attempt_id,score,details) VALUES(?,?,?)', [
     a.id,
     a.score,

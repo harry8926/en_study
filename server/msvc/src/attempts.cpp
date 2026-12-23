@@ -1,29 +1,7 @@
-#include "server.h"
+#include "reading.h"
 namespace ep {
-static Parts words(const string &value) {
-    Parts out;
-    string word;
-    for (size_t i = 0; i < value.size(); ++i) {
-        unsigned char c = value[i];
-        if (c == 39)
-            continue;
-        if (c == 0xe2 && value.compare(i, 3, "\xe2\x80\x99") == 0) {
-            i += 2;
-            continue;
-        }
-        if (c < 128 && isalnum(c))
-            word += (char)tolower(c);
-        else if (!word.empty()) {
-            out.push_back(word);
-            word.clear();
-        }
-    }
-    if (!word.empty())
-        out.push_back(word);
-    return out;
-}
 static int grade(const string &prompt, const string &response) {
-    Parts a = words(prompt), b = words(response);
+    Parts a = readingTokens(prompt), b = readingTokens(response);
     if (a.empty())
         return 0;
     vector<int> row(b.size() + 1);
@@ -85,7 +63,7 @@ static void advance(DB &db, const string &id, string &stage, const string &next,
 J attempt(DB &db, const string &id, const string &uid, const string &op, const J &body) {
     Transaction tx(db);
     J row = db.one(
-        "SELECT a.stage,a.answers,t.title,t.prompts,t.is_open,r.score,s.minutes,w.start_at,w.end_at,c.deadline,c.timed_out FROM "
+        "SELECT a.stage,a.answers,t.title,t.prompts,t.is_open,r.score,r.details,s.minutes,w.start_at,w.end_at,c.deadline,c.timed_out FROM "
         "attempts a JOIN tests t ON t.id=a.test_id LEFT JOIN results r ON r.attempt_id=a.id LEFT JOIN "
         "test_settings s ON s.test_id=t.id LEFT JOIN test_schedule w ON w.test_id=t.id LEFT JOIN attempt_clocks c ON c.attempt_id=a.id WHERE a.id=" +
         id + " AND a.user_id=" + uid + " FOR UPDATE");
@@ -93,7 +71,7 @@ J attempt(DB &db, const string &id, const string &uid, const string &op, const J
     string stage = s(row.get("stage"));
     A answers = row.get("answers").get<A>();
     const A &prompts = row.get("prompts").get<A>();
-    J score = row.get("score");
+    J score = row.get("score"), review = row.get("details");
     bool timedOut = num(row.get("timed_out")) != 0;
     // Check after taking the row lock. Client submissions and the deadline worker share this transaction.
     bool expired = stage != "submitted" && !missing(row.get("deadline")) && num(remaining(db, id)) == 0;
@@ -135,6 +113,7 @@ J attempt(DB &db, const string &id, const string &uid, const string &op, const J
         check(stage == "evaluating", "Finish the test first.", 409);
         A details;
         score = n(evaluate(prompts, answers, details, true));
+        review = J(details);
         db.query("INSERT INTO results(attempt_id,score,details) VALUES(" + id + "," + s(score) + "," +
                  sql(J(details).serialize()) + ")");
         advance(db, id, stage, "submitted");
@@ -146,6 +125,7 @@ J attempt(DB &db, const string &id, const string &uid, const string &op, const J
     out["stage"] = str(stage);
     out["answered"] = n(int(answers.size()));
     out["score"] = score;
+    if (stage == "submitted") out["details"] = review;
     out["minutes"] = n(num(row.get("minutes")));
     out["timed_out"] = J(timedOut);
     J clock = db.one("SELECT (SELECT FLOOR(UNIX_TIMESTAMP(recorded)) FROM events WHERE stage='started' AND attempt_id=" + id +

@@ -1,4 +1,5 @@
 'use strict';
+const { readingLanguage } = require('../services/grading');
 const router = require('express').Router();
 const { route } = require('../http');
 const { transaction, query } = require('../db');
@@ -30,6 +31,7 @@ router.post(
         'Check materials and active students.'
       );
       const prompts = materials.map((mid) => rows.find((r) => r.id === mid).sentence);
+      ensure(new Set(prompts.map(readingLanguage)).size === 1, 'Select one language per test.');
       const minutes = body.minutes === undefined ? 0 : body.minutes;
       ensure(Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440, 'Choose 0 to 1440 minutes.');
       const start = body.start_at === undefined ? null : body.start_at;

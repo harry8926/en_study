@@ -1,4 +1,4 @@
-#include "server.h"
+#include "reading.h"
 namespace ep {
 J parseJson(const string &v) {
     J j;
@@ -86,12 +86,19 @@ Response Context::dispatch(Request &req) {
     }
     if (section == "materials" && method == "GET" && path.size() == 1)
         return J(db.query("SELECT * FROM materials ORDER BY id DESC"));
-    if (section == "tests" && method == "GET" && path.size() == 1)
-        return J(db.query(
-            "SELECT a.id,t.id AS test_id,t.title,EXISTS(SELECT 1 FROM face_tests WHERE test_id=t.id) AS face_required,s.class_name,s.minutes,w.start_at,w.end_at,a.stage,JSON_LENGTH(t.prompts) AS "
+    if (section == "tests" && method == "GET" && path.size() == 1) {
+        A rows = db.query(
+            "SELECT a.id,t.id AS test_id,t.title,EXISTS(SELECT 1 FROM face_tests WHERE test_id=t.id) AS face_required,s.class_name,s.minutes,w.start_at,w.end_at,a.stage,JSON_UNQUOTE(JSON_EXTRACT(t.prompts,'$[0]')) AS sample,JSON_LENGTH(t.prompts) AS "
             "total FROM attempts a JOIN tests t ON t.id=a.test_id LEFT JOIN test_schedule w ON w.test_id=t.id LEFT JOIN test_settings s ON "
             "s.test_id=t.id WHERE a.user_id=" +
-            uid + " AND t.is_open=1 ORDER BY a.id DESC"));
+            uid + " AND t.is_open=1 ORDER BY a.id DESC");
+        for (size_t i = 0; i < rows.size(); ++i) {
+            O& item = rows[i].get<O>();
+            item["language"] = str(readingLanguage(s(item["sample"])));
+            item.erase("sample");
+        }
+        return J(rows);
+    }
     if (section == "attempts" && path.size() == 3) {
         const string &op = path[2];
         if (op == "face" && method == "POST") {

@@ -231,6 +231,18 @@
         <div class="grid">
           <form id="plan" class="card">
             <h2>Assign a reading test</h2>
+            <details id="examples">
+              <summary>Use an example test</summary>
+              <label>Language<select id="exampleLanguage">
+                <option value="en">English · EN</option>
+                <option value="ru">Русский · RU</option>
+                <option value="zh">中文 · ZH</option>
+              </select></label>
+              <ol id="examplePreview"></ol>
+              <p>Load five sentences in order and fill the test name. Missing sentences will be saved in Materials. You choose the class and students.</p>
+              <button type="button" class="quiet" id="loadExample">Load example</button>
+              <p role="status" id="exampleStatus"></p>
+            </details>
             <label>Class name<input name="class_name" required maxlength="80" /></label>
             <label>Test name<input name="title" required maxlength="80" /></label>
             <label
@@ -247,7 +259,7 @@
             <p>Set an end or a duration. With a scheduled start, everyone shares the same deadline. Without one, the duration starts individually. Open the test to make it available.</p>
             <label><input type="checkbox" name="face_required" /> Require face authentication</label>
             <p>Every selected student needs an enrolled photo and a USB camera. Verification runs on the classroom server before entry.</p>
-            <label>Sentences · select in reading order</label>
+            <label>Sentences · select one language in reading order</label>
             <div class="choices" id="prompts"></div>
             <label>Students</label>
             <div class="choices" id="people"></div>
@@ -262,7 +274,7 @@
           <form class="card" id="material">
             <h2>Reading card</h2>
             <label>Title<input name="title" required maxlength="80" /></label
-            ><label>English sentence<input name="sentence" required maxlength="240" /></label>
+            ><label>Sentence (English, Russian or Mandarin)<input name="sentence" required maxlength="240" /></label>
             <label>Study notes<input name="notes" maxlength="600" /></label><button>Save card</button>
             <button type="reset" class="quiet">Clear</button>
           </form>

@@ -77,7 +77,7 @@ enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
     MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,AudioSource,PickMP3,FirstGrade=300,FirstCard=400,FirstUnit=500
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,AudioSource,PickMP3,ModelA,ModelB,ModelC,PersonScore,RoomDetails,RoomPrevious,RoomNext,RoomReport,FirstGrade=300,FirstCard=400,FirstUnit=500
 };
 struct Task {enum Value { None, Sample, Playback, Record, Bot };};
 struct Outcome { Audio audio; Report report; };
@@ -119,6 +119,10 @@ struct App : Palette {
     } voiceGrid;
 
     void drawVoice(HDC dc,int id,int x,int y,int size) {
+        if(id==EnglishVoice::Lessac || id==EnglishVoice::Ryan) {
+            drawSpeaker(dc,id==EnglishVoice::Lessac?0:1,x,y,size);
+            return;
+        }
         if(id<0 || id>=904 || !voiceGrid.bitmap) return;
         Gdiplus::Graphics g(dc);
         g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBilinear);
@@ -129,7 +133,9 @@ struct App : Palette {
         if(english()) drawVoice(dc,speakerId(entry),x,y,size);
         else drawSpeaker(dc,roleOf(entry),x,y,size);
     }
-    int classroomVoice(int role) const {return max(0,selected(VoiceA+role));}
+    int classroomVoice(int role) const {
+        return EnglishVoice::choice(selected(ModelA+role),max(0,selected(VoiceA+role)));
+    }
     // Shared resource icons live for the lifetime of the executable.
     void drawSpeaker(HDC dc,int role,int x,int y,int size) {
         static const int ids[]={IDI_ANNA,IDI_BEN,IDI_CLARA};
@@ -161,6 +167,8 @@ struct App : Palette {
     size_t detailRun;
     int summaryStart;
     bool study,running,paused,finished;
+    bool showingScore;
+    static const int UnitSlots=6;
     enum BotStage { Waiting, Announced, Revealed } botStage;
     int turn,mark,personal;
     ULONGLONG advanceAt,scoredAt,studyNextAt;
@@ -191,14 +199,82 @@ struct App : Palette {
     wstring ipaGuide;
     bool customStudy() const {return study && !catalog && grade==0;}
     const Unit& unit() const {return customStudy()?personalUnit:units.at(selected(UnitBox));}
+    struct SentenceDialog {
+        App* app;
+        wstring text;
+        bool invalid;
+    };
+    void initSentence(HWND dialog,const wstring& text) {
+        SetWindowTextW(dialog,L"My sentence");
+        RECT parent;
+        GetWindowRect(window,&parent);
+        int w=px(536),h=px(348);
+        SetWindowPos(dialog,NULL,(parent.left+parent.right-w)/2,(parent.top+parent.bottom-h)/2,
+                     w,h,SWP_NOZORDER|SWP_NOACTIVATE);
+        HRGN shape=CreateRoundRectRgn(0,0,w+1,h+1,px(32),px(32));
+        if(shape && !SetWindowRgn(dialog,shape,FALSE)) DeleteObject(shape);
+        HWND input=GetDlgItem(dialog,IDC_SENTENCE_TEXT);
+        MoveWindow(input,px(42),px(129),px(452),px(98),FALSE);
+        MoveWindow(GetDlgItem(dialog,IDCANCEL),px(234),px(280),px(118),px(44),FALSE);
+        MoveWindow(GetDlgItem(dialog,IDOK),px(364),px(280),px(144),px(44),FALSE);
+        HFONT face=language()==Language::Mandarin && hanFonts.count(brand)?hanFonts.at(brand):brand;
+        SendMessageW(input,WM_SETFONT,reinterpret_cast<WPARAM>(face),FALSE);
+        SendMessageW(input,EM_SETLIMITTEXT,500,0);
+        SetWindowTextW(input,text.c_str());
+        SetFocus(input);
+        SendMessageW(input,EM_SETSEL,text.size(),text.size());
+        SendMessageW(input,EM_SCROLLCARET,0,0);
+    }
+    void paintSentence(HWND dialog,bool invalid) {
+        PAINTSTRUCT ps;
+        HDC dc=BeginPaint(dialog,&ps);
+        HWND input=GetDlgItem(dialog,IDC_SENTENCE_TEXT);
+        box(dc,0,0,536,348,16,outline);
+        box(dc,1,1,534,346,15,paper);
+        box(dc,28,24,46,46,13,primaryFill);
+        glyph(dc,41,37,Study,white);
+        label(dc,88,20,400,20,L"STUDY    /    "+licensing::languageNames(BYTE(1<<language())),smallFont,accent);
+        label(dc,88,39,400,34,L"My sentence",large,ink);
+        label(dc,28,78,480,26,L"Type or paste one sentence you can say in 15 seconds.",normal,muted);
+        editFrame(dc,input,28,116,480,124,invalid);
+        if(invalid) label(dc,30,244,360,24,L"Enter a sentence in the selected language.",normal,amber);
+        int count=GetWindowTextLengthW(input);
+        label(dc,435,244,76,24,num(count)+L" / 500",smallFont,count==500?accent:muted);
+        EndPaint(dialog,&ps);
+    }
     static INT_PTR CALLBACK sentenceProc(HWND dialog,UINT msg,WPARAM wp,LPARAM lp) {
         if(msg==WM_INITDIALOG) {
             SetWindowLongPtrW(dialog,DWLP_USER,lp);
-            SendDlgItemMessageW(dialog,IDC_SENTENCE_TEXT,EM_SETLIMITTEXT,500,0);
-            SetDlgItemTextW(dialog,IDC_SENTENCE_TEXT,reinterpret_cast<wstring*>(lp)->c_str());
+            SentenceDialog* data=reinterpret_cast<SentenceDialog*>(lp);
+            data->app->initSentence(dialog,data->text);
+            return FALSE; // The editor already has focus and a caret.
+        }
+        SentenceDialog* data=reinterpret_cast<SentenceDialog*>(GetWindowLongPtrW(dialog,DWLP_USER));
+        if(!data) return FALSE;
+        App& app=*data->app;
+        switch(msg) {
+        case WM_ERASEBKGND: return TRUE;
+        case WM_PAINT: app.paintSentence(dialog,data->invalid); return TRUE;
+        case WM_DRAWITEM: app.drawButton(*reinterpret_cast<DRAWITEMSTRUCT*>(lp)); return TRUE;
+        case WM_CTLCOLOREDIT:
+            SetTextColor(reinterpret_cast<HDC>(wp),app.ink);
+            SetBkColor(reinterpret_cast<HDC>(wp),app.editColor);
+            return reinterpret_cast<INT_PTR>(app.editBrush);
+        case WM_LBUTTONDOWN:
+            if(HIWORD(lp)<app.px(76)) SendMessageW(dialog,WM_NCLBUTTONDOWN,HTCAPTION,GetMessagePos());
+            return TRUE;
+        case WM_CLOSE: EndDialog(dialog,IDCANCEL); return TRUE;
+        case WM_COMMAND: break;
+        default: return FALSE;
+        }
+        if(LOWORD(wp)==IDC_SENTENCE_TEXT) {
+            if(HIWORD(wp)==EN_CHANGE) data->invalid=false;
+            if(HIWORD(wp)==EN_CHANGE || HIWORD(wp)==EN_SETFOCUS || HIWORD(wp)==EN_KILLFOCUS) {
+                RECT area={app.px(26),app.px(114),app.px(510),app.px(270)};
+                InvalidateRect(dialog,&area,FALSE);
+            }
             return TRUE;
         }
-        if(msg!=WM_COMMAND) return FALSE;
         if(LOWORD(wp)==IDCANCEL) {EndDialog(dialog,IDCANCEL);return TRUE;}
         if(LOWORD(wp)!=IDOK) return FALSE;
         wchar_t value[501]={};
@@ -207,10 +283,12 @@ struct App : Palette {
         for(int i=0;value[i];++i) if(iswalnum(value[i]) || (value[i]>=0x400 && value[i]<=0x4ff) ||
             (value[i]>=0x3400 && value[i]<=0x9fff)) valid=true;
         if(!valid) {
-            MessageBoxW(dialog,L"Enter a sentence in the selected language.",L"My sentence",MB_ICONINFORMATION);
+            data->invalid=true;
+            SetFocus(GetDlgItem(dialog,IDC_SENTENCE_TEXT));
+            InvalidateRect(dialog,NULL,FALSE);
             return TRUE;
         }
-        *reinterpret_cast<wstring*>(GetWindowLongPtrW(dialog,DWLP_USER))=value;
+        data->text=value;
         EndDialog(dialog,IDOK);
         return TRUE;
     }
@@ -289,12 +367,13 @@ struct App : Palette {
                     licenseMessage=wide(e.what()); onLicense=true; sync(); SetFocus(get(ModelRequest)); return;
                 }
             }
-            vector<Unit> next=readUnits(target,"english/materials");
-            if(next.size()!=units.size()) throw runtime_error("Incomplete lesson pack.");
+            vector<Unit> next=readUnits(target,projectDir()+"materials");
+            if(next.size()!=(target==Language::English?5u:6u)) throw runtime_error("Incomplete lesson pack.");
             checkPack(target);
             units.swap(next);
             if(currentLanguage!=target) personalUnit.lines.clear();
             currentLanguage=target;
+            loadVoices();
             SendMessageW(get(IpaSource),CB_RESETCONTENT,0,0);
             item(IpaSource,english()?L"CMUdict + fallback":target==Language::Russian?L"Stress + IPA":L"Pinyin + fallback");
             item(IpaSource,L"eSpeak NG IPA");
@@ -304,10 +383,14 @@ struct App : Palette {
             sync();
             return;
         }
+        int previous=selected(UnitBox);
+        SendMessageW(get(UnitBox),CB_RESETCONTENT,0,0);
         for(size_t i=0;i<units.size();++i) {
+            item(UnitBox,num(int(i)+1)+L"   "+wide(units[i].title));
             caption(FirstUnit+int(i),wide(units[i].title).c_str());
             caption(FirstCard+int(i),wide(units[i].title).c_str());
         }
+        SendMessageW(get(UnitBox),CB_SETCURSEL,previous>=0 && previous<int(units.size())?previous:0,0);
         caption(LanguageBox,(name+L"   \u203a").c_str());
         save(L"Language",index);
         picking=false;
@@ -366,6 +449,27 @@ struct App : Palette {
     wstring bestKey() const {
         return L"Best."+num(selected(UnitBox))+L"."+num(selected(Role))+L"."+num(english()?selected(Evaluation):0)+(english()?wstring():L".Lang"+num(language()));
     }
+    static vector<wstring> readAccents() {
+        HMODULE module=GetModuleHandleW(NULL);
+        HRSRC res=FindResourceW(module,MAKEINTRESOURCEW(IDR_VOICE_ACCENTS),RT_RCDATA);
+        HGLOBAL data=res?LoadResource(module,res):NULL;
+        const char* bytes=data?static_cast<const char*>(LockResource(data)):NULL;
+        vector<wstring> result;
+        if(bytes) {
+            istringstream input(string(bytes,SizeofResource(module,res)));
+            for(string row;getline(input,row) && result.size()<1078;) {
+                if(!row.empty() && row[row.size()-1]=='\r') row.resize(row.size()-1);
+                result.push_back(wide(row));
+            }
+        }
+        return result;
+    }
+    wstring accentLabel(int index) const {
+        // English IDs 0-903, then AISHELL-3 IDs 0-173 in speakers.txt order.
+        static const vector<wstring> labels=readAccents();
+        if(index<0 || size_t(index)>=labels.size() || labels[index]==L"Unknown") return L"Accent unknown";
+        return labels[index]+L" accent";
+    }
     wstring voiceDescription(int id) const {
         static HMODULE module=GetModuleHandleW(NULL);
         static HRSRC res=FindResourceW(module,MAKEINTRESOURCEW(IDR_VOICE_PROFILES),RT_RCDATA);
@@ -376,7 +480,30 @@ struct App : Palette {
         wstring gender=profile[2*id]=='M'?L"Male":L"Female";
         return gender+L" / "+(age=='T'?L"Teen":age=='A'?L"Adult":age=='S'?L"Senior":L"Unknown");
     }
+    wstring voiceKey(int id) const {
+        return english()?L"Option."+num(id):L"Voice."+num(language())+L"."+num(id);
+    }
     void loadVoices() {
+        for(int role=0;role<3;role++) {
+            int id=VoiceA+role;
+            HWND box=get(id);
+            SendMessageW(box,CB_RESETCONTENT,0,0);
+            if(english()) continue;
+            const bool ru=language()==Language::Russian;
+            SendMessageW(box,CB_SETDROPPEDWIDTH,px(420),0);
+            item(id,ru?L"Irina / Piper":L"Huayan / Piper");
+            if(ru) {
+                item(id,L"Dmitri / Multi 0");
+                item(id,L"Denis / Multi 1");
+                item(id,L"Ruslan / Piper");
+                item(id,L"Kat 580 / Piper");
+                item(id,L"Nara 426 / Piper");
+                item(id,L"Sova 200 / Piper");
+            } else for(int i=0;i<174;i++) item(id,L"AISHELL-3 / "+num(i));
+            int choice=pref(voiceKey(id),0);
+            SendMessageW(box,CB_SETCURSEL,choice>=0 && choice<=(ru?RussianVoice::Last:174)?choice:0,0);
+        }
+        if(!english()) return;
         // Piper's model metadata maps dataset labels to numeric speaker IDs.
         // Old installations without the optional JSON can still select every ID.
         vector<wstring> labels(904);
@@ -395,31 +522,34 @@ struct App : Palette {
         }
         for(int role=0;role<3;++role) {
             HWND box=get(VoiceA+role);
-            SendMessageW(box,CB_SETDROPPEDWIDTH,px(348),0);
+            SendMessageW(box,CB_SETDROPPEDWIDTH,px(520),0);
             SendMessageW(box,WM_SETREDRAW,FALSE,0);
             for(size_t i=0;i<labels.size();++i) {
                 wstring label=num(int(i));
                 if(!labels[i].empty()) label+=L"   /   "+labels[i];
                 item(VoiceA+role,label);
             }
+            SendMessageW(box,CB_SETCURSEL,bounded(pref(voiceKey(VoiceA+role),role==1?66:role==2?4:0),0,903),0);
             SendMessageW(box,WM_SETREDRAW,TRUE,0);
         }
     }
     int speakerId(const Line& entry) const {
-        return entry.speakerVoice(language(),max(0,selected(VoiceA+roleOf(entry))),checked(UseMyVoices));
+        int role=roleOf(entry);
+        int configured=english()?classroomVoice(role):max(0,selected(VoiceA+role));
+        return entry.speakerVoice(language(),configured,checked(UseMyVoices));
     }
     wstring guideKey() const {
         return english()?L"Option."+num(IpaSource):L"Pronunciation."+num(language());
     }
     void settings(bool write) {
         serverSetting(write);
-        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource,StudyProgress,StudyDelay,StudyGoal,AudioSource};
+        int preferences[]={UnitBox,Role,Evaluation,Timer,HideBots,HideMine,VoiceA,VoiceB,VoiceC,Speed,Volume,Seconds,HideStudy,DefaultRole,UseMyVoices,IpaSource,StudyProgress,StudyDelay,StudyGoal,AudioSource,ModelA,ModelB,ModelC};
         for(size_t q=0;q<_countof(preferences);++q) {int id=preferences[q];
-            wstring key=id==IpaSource?guideKey():L"Option."+num(id);
+            wstring key=id==IpaSource?guideKey():id>=VoiceA && id<=VoiceC?voiceKey(id):L"Option."+num(id);
             if(id==HideBots || id==HideMine || id==HideStudy || id==UseMyVoices) {
                 if(write) save(key,checked(id));
                 else SendMessageW(get(id),BM_SETCHECK,pref(key,0)?BST_CHECKED:BST_UNCHECKED,0);
-            } else if((id>=StudyProgress && id<=AudioSource) || id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
+            } else if((id>=ModelA && id<=ModelC) || (id>=StudyProgress && id<=AudioSource) || id==UnitBox || id==Role || id==IpaSource || id==DefaultRole || id==Evaluation || id==Timer || (id>=VoiceA && id<=VoiceC)) {
                 if(write) save(key,selected(id));
                 else if(id==AudioSource) SendMessageW(get(id),CB_SETCURSEL,Reference::saved(pref(key,0)),0);
                 else {
@@ -497,7 +627,7 @@ struct App : Palette {
     }
     void checkLicense() {
         bool ok=refreshLicense();
-        if(!picking && (!ok || !entitlement.permits(room.visible?0:language()))) {
+        if(!picking && (!ok || !entitlement.permits(language()))) {
             editing=false; room.visible=false; picking=true;
             pickerMessage=ok?L"Your license has changed. Choose an available language.":licenseError;
         }
@@ -537,7 +667,7 @@ struct App : Palette {
         smallFont=font(12,600); brand=font(17,600);
         normal=font(15,400); bold=font(15,600); large=font(23,600); title=font(27,600);
         setupHanFonts();
-        units=readUnits(Language::English,"english/materials");
+        units=readUnits(Language::English,projectDir()+"materials");
         speech.reset(new Speech);
         wchar_t dir[MAX_PATH] = {};
         if(FAILED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,nullptr,0,dir)))
@@ -560,6 +690,9 @@ struct App : Palette {
         button(Activate,L"Open license file");
         button(ContinuePractice,L"Continue practice");
         add(InstallId,L"EDIT",entitlement.id().c_str(),ES_AUTOHSCROLL|ES_READONLY);
+        button(RoomDetails,L"Show details");
+        button(RoomPrevious,L"Previous"); button(RoomNext,L"Next");
+        add(RoomReport,L"EDIT",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL|ES_AUTOVSCROLL);
         button(TestRoom,L"Test room"); button(RoomAction,L"Sign in"); button(RoomBack,L"Sign out");
         button(RoomLibrary,L"Study materials"); button(RoomRefresh,L"Refresh");
         button(RoomPassword,L"Change password"); button(Devices,L"Check devices");
@@ -571,18 +704,19 @@ struct App : Palette {
         SendMessageW(get(StudentPass),EM_SETLIMITTEXT,128,0);
         button(Anna,L"Anna"); button(Ben,L"Ben"); button(Clara,L"Clara");
         button(Options,L"Settings"); button(Done,L"Save settings");
-        for(int i=0;i<int(units.size());++i) button(FirstUnit+i,wide(units[i].title).c_str());
+        for(int i=0;i<UnitSlots;++i) button(FirstUnit+i,L"");
         for(int i=0;i<GradeCount;++i) button(FirstGrade+i,(L"Grade "+num(i+1)).c_str());
-        for(int i=0;i<int(units.size());++i) button(FirstCard+i,wide(units[i].title).c_str());
+        for(int i=0;i<UnitSlots;++i) button(FirstCard+i,L"");
         add(SentenceList,L"LISTBOX",L"",WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS);
         button(CustomSentence,L"My sentence");
         add(CustomText,L"EDIT",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL);
         button(ReviewSwitch,L"Sentences");
+        button(PersonScore,L"Score");
         button(ScoreDetails,L"Show details");
         button(Home,L"Home"); button(StudyBack,L"Back"); button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
         for(size_t q=0;q<_countof(hiddenLists);++q) {int id=hiddenLists[q]; add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST); }
-        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource,StudyProgress,StudyDelay,StudyGoal,AudioSource};
+        int selectors[]={LineBox,Evaluation,Timer,WordBox,ThemeBox,RoomList,VoiceA,VoiceB,VoiceC,DefaultRole,IpaSource,StudyProgress,StudyDelay,StudyGoal,AudioSource,ModelA,ModelB,ModelC};
         for(size_t q=0;q<_countof(selectors);++q) {int id=selectors[q];
             add(id,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED);
             auto combo=get(id);
@@ -595,8 +729,14 @@ struct App : Palette {
         SendMessageW(get(WordBox),CB_SETDROPPEDWIDTH,px(210),0);
         for(size_t k=0;k<_countof(themes);++k) item(ThemeBox,themes[k].name);
 
-        for(int i=0;i<3;++i) item(DefaultRole,wide(names[i]));
-        item(AudioSource,L"Automatic"); item(AudioSource,L"Piper only");
+        for(int i=0;i<3;++i) {
+            item(DefaultRole,wide(names[i]));
+            item(ModelA+i,L"LibriTTS High");
+            SendMessageW(get(ModelA+i),CB_SETDROPPEDWIDTH,px(340),0);
+            item(ModelA+i,L"Lessac Medium");
+            item(ModelA+i,L"Ryan Medium");
+        }
+        item(AudioSource,L"Automatic"); item(AudioSource,L"Voice only");
         item(StudyProgress,L"Manual"); item(StudyProgress,L"Automatic"); item(StudyProgress,L"Pass score");
         for(int i=1;i<=30;++i) item(StudyDelay,num(i)+L" s");
         for(int i=1;i<=10;++i) item(StudyGoal,num(i)+L" / 10");
@@ -624,6 +764,8 @@ struct App : Palette {
         button(MainAction,L"Record"); button(Pause,L"Pause"); button(Skip,L"Skip turn"); button(End,L"End");
         add(Results,L"RICHEDIT50W",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL|ES_AUTOVSCROLL|ES_NOHIDESEL);
         SendMessageW(get(ThemeBox),CB_SETCURSEL,bounded(pref(L"Theme",0),0,int(_countof(themes))-1),0);
+        if(!SetWindowSubclass(get(Results),transcriptProc,1,reinterpret_cast<DWORD_PTR>(this)))
+            throw runtime_error("Unable to initialize conversation portraits.");
         SendMessageW(get(Results),EM_EXLIMITTEXT,0,1000000);
         int i=0;
         for(size_t k=0;k<units.size();++k) item(UnitBox,num(++i)+L"   "+wide(units[k].title));
@@ -669,7 +811,7 @@ struct App : Palette {
         InvalidateRect(window,nullptr,FALSE);
     }
     void clearText() { detailRun=0; summaryStart=0; runs.clear(); SetWindowTextW(get(Results),L""); }
-    void append(wstring text,COLORREF color=CLR_INVALID,int size=11,bool strong=false,bool right=false) {
+    void append(wstring text,COLORREF color=CLR_INVALID,int size=11,bool strong=false,bool right=false,int portrait=-1) {
         auto box=get(Results);
         CHARRANGE end = {-1,-1};
         SendMessageW(box,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&end));
@@ -683,7 +825,7 @@ struct App : Palette {
         if(color==CLR_INVALID) color=ink;
         TextRun run = {end.cpMin,
                         color==accent?&Palette::accent:color==muted?&Palette::muted:
-                        color==amber?&Palette::amber:&Palette::ink};
+                        color==amber?&Palette::amber:&Palette::ink,portrait};
         runs.push_back(run);
         fmt.crTextColor=color; fmt.yHeight=size*20; fmt.dwEffects=strong?CFE_BOLD:0;
         lstrcpynW(fmt.szFaceName,!hanFamily.empty()&&hasHan(text)?hanFamily.c_str():L"Segoe UI",LF_FACESIZE);
@@ -700,6 +842,7 @@ struct App : Palette {
     }
     void reset() {
         studyNextAt=0;
+        showingScore=false;
         ensureRole();
         botStage=Waiting;
         running=false; paused=false; finished=false; advanceAt=0; turn=study&&!allLines()?max(0,selected(LineBox)):0;
@@ -994,9 +1137,15 @@ struct App : Palette {
         if(study) return !checked(HideStudy) || review;
         return (running && !hidden() && (mine() || botStage==Revealed));
     }
+    void appendSpeaker(int index,bool me) {
+        const Line& entry=unit().lines[index];
+        // Two em spaces reserve a scalable slot between the number and name.
+        append(num(index+1)+L" \u2003\u2003 "+wide(names[roleOf(entry)])+(me?L"   \u00b7   You":L""),
+               me?accent:muted,14,true,me,index);
+    }
     void announceBot() {
         if(botStage!=Waiting) return;
-        append(num(turn+1)+L"    "+wide(names[roleOf(line())]),muted,11,true);
+        appendSpeaker(turn,false);
         botStage=Announced;
     }
     void beginTurn() {
@@ -1012,7 +1161,7 @@ struct App : Palette {
     }
     void complete(const Report& report,bool skipped=false) {
         bool me=mine();
-        if(me) append(num(turn+1)+L"    "+wide(names[roleOf(line())])+L"   \u00b7   You",accent,11,true,true);
+        if(me) appendSpeaker(turn,true);
         else announceBot();
         if(me || !skipped) {
             if(hidden()) append(L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582 \u2585 \u2583 \u2586",accent,10,false,me);
@@ -1054,7 +1203,7 @@ struct App : Palette {
                 const Attempt& answer=reviews[j];
                 if(answer.report.pronunciation>=0) pronunciation.push_back(answer.report.pronunciation);
                 if(checked(HideMine)) {
-                    append(L"Line "+num(answer.index+1),accent,11,true);
+                    appendSpeaker(answer.index,false);
                     appendOriginal(unit().lines[answer.index]);
                     if(answer.skipped) append(L"Skipped",muted,10);
                     else appendHeard(answer.report);
@@ -1197,17 +1346,18 @@ struct App : Palette {
         }
         if(room.work.valid()) {if(event==BN_CLICKED && id==RoomAction)roomCommand(id);return;}
         if(event==BN_CLICKED && !running && job==Task::None) {
+            if(id==LanguageBox && editing && room.inside()) {editing=false;room.visible=true;sync();return;}
             if(id==LanguageBox && editing) {settings(true);refreshLicense();pickerMessage.clear();openPicker();return;}
             if(id==Devices && editing) {checkDevices(window,false);return;}
-            if(id==TestRoom && entitlement.permits(0)) {
+            if(id==TestRoom && entitlement.permits(language())) {
                 if(editing)settings(true);
                 editing=false;onLicense=false;room.visible=true;sync();
                 if(!room.signedIn())SetFocus(get(StudentName));
                 return;
             }
-            if(room.visible && id>=RoomAction && id<=RoomPassword && !onLicense) {
+            if(room.visible && ((id>=RoomAction && id<=RoomPassword) || (id>=RoomDetails && id<=RoomNext)) && !onLicense) {
                 checkLicense();
-                if(entitlement.permits(0)) roomCommand(id);else sync();
+                if(entitlement.permits(language())) roomCommand(id);else sync();
                 return;
             }
             if(room.visible) {room.visible=false;SetWindowTextW(get(StudentPass),L"");}
@@ -1230,7 +1380,7 @@ struct App : Palette {
             }
         }
         if(onLicense||!entitlement.allowed()) return;
-        if(event==CBN_CLOSEUP && (id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==IpaSource||id==DefaultRole||id==LineBox||(id>=VoiceA && id<=VoiceC)))
+        if(event==CBN_CLOSEUP && ((id>=ModelA && id<=ModelC)||id==WordBox||id==Evaluation||id==Timer||id==ThemeBox||id==IpaSource||id==DefaultRole||id==LineBox||(id>=VoiceA && id<=VoiceC)))
             InvalidateRect(get(id),nullptr,FALSE);
         if(id==SentenceList && event==LBN_SELCHANGE) {
             int row=int(SendMessageW(get(SentenceList),LB_GETCURSEL,0,0));
@@ -1264,6 +1414,11 @@ struct App : Palette {
             reset(); return;
         }
         if(event!=BN_CLICKED || after!=After::None) return;
+        if(id==PersonScore && !study && (running || finished)) {
+            showingScore=!showingScore;
+            sync();
+            return;
+        }
         if(id==End) {interrupt(After::Stop);return;}
         if(id==Pause) {if(paused) beginTurn(); else interrupt(After::Hold);return;}
         if(id==Skip) {interrupt(After::Pass);return;}
@@ -1284,9 +1439,9 @@ struct App : Palette {
             return;
         }
         if(id==CustomSentence && study && !editing && !room.visible && !running) {
-            wstring text=personalUnit.lines.empty()?wstring():wide(personalUnit.lines.front().text);
+            SentenceDialog data={this,personalUnit.lines.empty()?wstring():wide(personalUnit.lines.front().text),false};
             if(DialogBoxParamW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(IDD_CUSTOM_SENTENCE),window,
-                               sentenceProc,reinterpret_cast<LPARAM>(&text))==IDOK) practiceText(text);
+                               sentenceProc,reinterpret_cast<LPARAM>(&data))==IDOK) practiceText(data.text);
             return;
         }
         if(id==StudyBack && customStudy()) {
