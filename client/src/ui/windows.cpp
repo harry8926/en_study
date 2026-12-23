@@ -96,7 +96,7 @@ void fill(HDC dc,RECT r,COLORREF color) {
 struct App : Palette {
     App():Palette(themes[0]),onLicense(false),picking(true),currentLanguage(Language::English),nextCheck(0),window(NULL),normal(NULL),bold(NULL),large(NULL),title(NULL),
         pale(CreateSolidBrush(paper)),surfaceBrush(CreateSolidBrush(surface)),editBrush(NULL),editColor(surface),dpi(96),width(0),height(0),
-        grade(0),catalog(true),review(false),silent(false),detailRun(0),summaryStart(0),study(true),running(false),paused(false),finished(false),showingScore(false),botStage(Waiting),turn(0),mark(-1),personal(-1),
+        grade(0),catalog(true),review(false),silent(false),detailRun(0),summaryStart(0),study(true),running(false),paused(false),finished(false),showingScore(false),turnStage(Waiting),turn(0),mark(-1),personal(-1),
         advanceAt(0),scoredAt(0),studyNextAt(0),job(Task::None),smallFont(NULL),brand(NULL),editing(false),hot(NULL),
         after(After::None) {std::fill(bars.begin(),bars.end(),0);}
     struct VoiceGrid {
@@ -170,7 +170,7 @@ struct App : Palette {
     bool study,running,paused,finished;
     bool showingScore;
     static const int UnitSlots=6;
-    enum BotStage { Waiting, Announced, Revealed } botStage;
+    enum TurnStage { Waiting, Announced, Revealed } turnStage;
     int turn,mark,personal;
     ULONGLONG advanceAt,scoredAt,studyNextAt;
     vector<double> scores,textScores,soundScores;
@@ -328,9 +328,9 @@ struct App : Palette {
         if(!study || catalog || job!=Task::None) return;
         bool ipaOnly=selected(IpaSource)==1;
         passageGuides.clear();
-        int count=allLines()?lineCount():1;
+        const int count=lineCount();
         for(int i=0;i<count;++i) {
-            const Line& entry=allLines()?unit().lines[i]:line();
+            const Line& entry=unit().lines[i];
             wstring guide;
             try {
                 guide=wide(english()?speech->pronunciation(entry.text,ipaOnly):
@@ -339,7 +339,8 @@ struct App : Palette {
             if(guide.empty()) guide=L"Pronunciation unavailable for this line.";
             passageGuides.push_back(guide);
         }
-        ipaGuide=passageGuides[allLines()?turn:0];
+        ipaGuide=passageGuides.at(turn);
+        InvalidateRect(get(SentenceList),NULL,FALSE);
         if(customStudy()) {
             wstring text=checked(HideStudy)?L"Listen and repeat from memory.":wide(line().text)+L"\r\n\r\n"+ipaGuide;
             SetWindowTextW(get(CustomText),text.c_str());
@@ -743,9 +744,9 @@ struct App : Palette {
         button(CustomSentence,L"My sentence");
         add(CustomText,L"EDIT",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL);
         button(CheckMic,L"Check microphone");
+        button(CueBack,L"Previous line"); button(CueNext,L"Next line");
         button(ReviewSwitch,L"Sentences");
         button(PersonScore,L"Score");
-        button(CueBack,L"Previous line"); button(CueNext,L"Next line");
         button(ScoreDetails,L"Show details");
         button(Home,L"Home"); button(StudyBack,L"Back"); button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
@@ -884,7 +885,7 @@ struct App : Palette {
         studyNextAt=0;
         showingScore=false; expanded=true; skippedBots.clear();
         ensureRole();
-        botStage=Waiting;
+        turnStage=Waiting;
         running=false; paused=false; finished=false; advanceAt=0; turn=study&&!allLines()?max(0,selected(LineBox)):0;
         silent=false; review=false;
         SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:turn+1,0);
@@ -1199,7 +1200,9 @@ struct App : Palette {
     }
     bool showScript() const {
         if(study) return !checked(HideStudy) || review;
-        return (running && !hidden() && (mine() || botStage==Revealed));
+        // Keep the reading cue separate from the pending transcript entry.
+        return running && !hidden() && (turnStage==Revealed ||
+            (mine() && job==Task::Record && control.phase==Phase::Listening && !control.submit));
     }
     void appendSpeaker(int index,bool me) {
         const Line& entry=unit().lines[index];
@@ -1207,27 +1210,26 @@ struct App : Palette {
         append(num(index+1)+L" \u2003\u2003 "+wide(names[roleOf(entry)])+(me?L"   \u00b7   You":L""),
                me?accent:muted,14,true,me,index);
     }
-    void announceBot() {
-        if(botStage!=Waiting) return;
-        appendSpeaker(turn,false);
-        botStage=Announced;
+    void announceSpeaker() {
+        if(turnStage!=Waiting) return;
+        appendSpeaker(turn,mine());
+        turnStage=Announced;
     }
     void beginTurn() {
         paused=false;
-        if(botStage==Revealed) {advanceTurn(); return;}
-        if(!mine()) {
-            announceBot();
-            sync();
-            UpdateWindow(window);
-            UpdateWindow(get(Results));
-        }
+        if(turnStage==Revealed) {advanceTurn(); return;}
+        // A retry reuses the pending header. Paint it before opening the device.
+        announceSpeaker();
+        sync();
+        UpdateWindow(window);
+        InvalidateRect(get(Results),NULL,FALSE);
+        UpdateWindow(get(Results));
         begin(mine()?Task::Record:Task::Bot);
     }
     void complete(const Report& report,bool skipped=false,Audio* audio=NULL) {
         if(skipped && !mine()) skippedBots.push_back(turn);
         bool me=mine();
-        if(me) appendSpeaker(turn,true);
-        else announceBot();
+        announceSpeaker();
         if(me || !skipped) {
             if(hidden()) append(L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582 \u2585 \u2583 \u2586",accent,10,false,me);
             else if(me) appendOriginal(line(),true);
@@ -1235,7 +1237,7 @@ struct App : Palette {
                 append(wide(line().text),ink,12);
                 appendReading(line());
                 // Keep even the final sentence visible before the score replaces it.
-                botStage=Revealed;
+                turnStage=Revealed;
                 advanceAt=GetTickCount64()+1500;
                 status=L"Playback finished.";
                 sync();
@@ -1252,14 +1254,24 @@ struct App : Palette {
             if(!report.source.empty()) append(L"Reference    "+wide(report.source),muted,10,false,true);
             append(scoreSummary(scores.back(),textScores.back(),skipped?-1:report.pronunciation,sound),accent,11,true,true);
             Attempt answer={turn,skipped,report};
+            if(skipped) answer.report.compare(line().text,"");
+            if(showingScore) SetScrollPos(get(ReviewScores),SB_VERT,0,FALSE);
             if(audio && audio->size()<=60*16000) answer.audio.swap(*audio);
             reviews.push_back(std::move(answer));
+            if(turn+1==lineCount()) {
+                // Leave the last reply visible before switching to the summary.
+                turnStage=Revealed;
+                advanceAt=GetTickCount64()+1500;
+                status=L"Reply complete.";
+                sync();
+                return;
+            }
         }
         advanceTurn();
     }
     void advanceTurn() {
         bool me=mine();
-        botStage=Waiting;
+        turnStage=Waiting;
         if(turn+1==int(unit().lines.size())) {
             running=false; finished=true; paused=false; advanceAt=0;
             mark=rounded(average(scores));
@@ -1286,11 +1298,11 @@ struct App : Palette {
         after=After::None; control.reset();
         if(what==After::Quit) { DestroyWindow(window); return; }
         if(what==After::Pass) {
-            if(botStage==Revealed) advanceTurn();
+            if(turnStage==Revealed) advanceTurn();
             else complete(Report(),true);
             return;
         }
-        if(what==After::Hold) { paused=true; status=botStage==Revealed?L"Paused. Resume to continue.":L"Paused. Resume to restart this line."; }
+        if(what==After::Hold) { paused=true; status=turnStage==Revealed?L"Paused. Resume to continue.":L"Paused. Resume to restart this line."; }
         if(what==After::Stop) {
             if(running) {reset();return;}
             status=L"Stopped.";
@@ -1353,6 +1365,7 @@ struct App : Palette {
         Task::Value done=job; job=Task::None;
         if(allLines() && done!=Task::Playback) {
             cueLine(0);
+            SendMessageW(get(SentenceList),LB_SETCURSEL,0,0);
             SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
             InvalidateRect(get(SentenceList),NULL,FALSE);
         }
@@ -1461,7 +1474,10 @@ struct App : Palette {
             InvalidateRect(get(id),nullptr,FALSE);
         if(id==SentenceList && event==LBN_SELCHANGE) {
             int row=int(SendMessageW(get(SentenceList),LB_GETCURSEL,0,0));
-            if(allLines() && job==Task::Record && row>0) {cueLine(row-1); sync();}
+            if(allLines() && job==Task::Record && row>0) {
+                cueLine(row-1); sync();
+                return;
+            }
             if(job!=Task::None || running || row<0) {
                 SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:turn+1,0);
                 return;
@@ -1493,7 +1509,9 @@ struct App : Palette {
         }
         if(event!=BN_CLICKED || after!=After::None) return;
         if((id==CueBack || id==CueNext) && allLines() && (job==Task::None || job==Task::Record)) {
-            cueLine(turn+(id==CueNext?1:-1)); sync(); return;
+            cueLine(turn+(id==CueNext?1:-1));
+            if(job==Task::Record) SendMessageW(get(SentenceList),LB_SETCURSEL,turn+1,0);
+            sync(); return;
         }
         if(id==ScoreDetails && !study && finished) {
             expanded=!showingScore || !expanded;
@@ -1503,6 +1521,7 @@ struct App : Palette {
         }
         if(id==PersonScore && !study && (running || finished)) {
             showingScore=!showingScore;
+            if(running && showingScore) SetScrollPos(get(ReviewScores),SB_VERT,0,FALSE);
             sync();
             return;
         }

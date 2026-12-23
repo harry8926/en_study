@@ -27,8 +27,7 @@ void layout() {
         place(FirstGrade+i,x+(col+16)*(i%2),126+row*(i/2),col,row-14);
     int unitRow=min(99,(height-150)/int(units.size()));
     for(int i=0;i<int(units.size());++i) place(FirstCard+i,x,118+i*unitRow,w,unitRow-10);
-    int rowHeight=bounded((height-panel()-192)/(lineCount()+1),23,40);
-    if(language()==Language::Mandarin || allLines()) rowHeight=50;
+    const int rowHeight=50; // Sentence and pronunciation in both practice modes.
     int visibleRows=min(lineCount()+1,(height-panel()-192)/rowHeight);
     SendMessageW(get(SentenceList),LB_SETITEMHEIGHT,0,px(rowHeight));
     place(SentenceList,x+15,panel()+53,w-30,visibleRows*rowHeight);
@@ -45,8 +44,8 @@ void layout() {
     place(ThemeBox,width-235,32,203,222);
     place(Prev,width-118,33,39,40); place(Next,width-71,33,39,40);
     int audioY=288;
-    place(CueBack,x+w-262,106,120,33);
-    place(CueNext,x+w-134,106,112,33);
+    place(CueBack,x+w-280,107,134,36);
+    place(CueNext,x+w-138,107,118,36);
     place(Example,x,audioY,161,42); place(Replay,x+168,audioY,121,42);
     place(OpenWave,x+296,audioY,120,42);
     place(PickMP3,x+425,audioY,160,42);
@@ -55,7 +54,7 @@ void layout() {
     for(size_t i=0;i<_countof(audioControls);++i) InvalidateRect(get(audioControls[i]),NULL,TRUE);
     for(int i=0;i<3;i++) place(Anna+i,x+26+i*102,386,94,44);
     place(Evaluation,x+334,386,w-354,180);
-    place(Results,x+16,panel()+(study?53:16),w-32,height-panel()-(study?197:160));
+    layoutTranscript();
     studyActions();
     place(Pause,width-313,bottom,103,48); place(Skip,width-202,bottom,92,48); place(End,width-102,bottom,70,48);
     place(AudioSource,22,518,202,165);
@@ -79,6 +78,15 @@ void layout() {
     place(Speed,x+38,512,97,20); place(Volume,x+193,512,97,20);
     place(Devices,x,bottom,181,48); place(Done,x+193,bottom,w-193,48);
     InvalidateRect(window,nullptr,TRUE);
+}
+void layoutTranscript() {
+    bool split=running && showingScore;
+    int transcript=split?chatWidth():span();
+    place(Results,left+16,panel()+(study?53:16),transcript-32,height-panel()-(study?197:160));
+    if(split) {
+        place(ReviewScores,left+transcript+14,panel()+12,span()-transcript-26,height-panel()-152);
+        InvalidateRect(get(ReviewScores),NULL,FALSE);
+    }
 }
 void studyActions() {
     int inset=silentReview()?204:0;
@@ -123,8 +131,9 @@ void updatePage(bool idle) {
     show(CheckMic,quiet);
     bool cues=lesson && allLines() && !quiet;
     show(CueBack,cues); show(CueNext,cues);
-    enable(CueBack,cues && turn>0 && (idle || job==Task::Record));
-    enable(CueNext,cues && turn+1<lineCount() && (idle || job==Task::Record));
+    bool manualCue=cues && (idle || job==Task::Record);
+    enable(CueBack,manualCue && turn>0);
+    enable(CueNext,manualCue && turn+1<lineCount());
     show(PickMP3,lesson && !quiet && !customStudy() && !allLines() && !(review&&detailRun&&!last.words.empty()));
     enable(PickMP3,idle);
     show(CustomSentence,browse || (lesson && !quiet && customStudy()));
@@ -199,7 +208,8 @@ void updatePage(bool idle) {
     }
     show(Results,lesson?review && !quiet:conversation && running);
     show(ReviewChat,quiet || (conversation && finished));
-    show(ReviewScores,quiet || (conversation && finished && showingScore));
+    if(conversation && running) layoutTranscript();
+    show(ReviewScores,quiet || (conversation && showingScore));
     if(quiet || (conversation && finished)) reviewLayout();
     show(MainAction,!editing&&!browse);
     studyActions();
@@ -480,14 +490,14 @@ void drawSentence(DRAWITEMSTRUCT& d) {
     wstring text=row?num(row)+L"    "+wide(names[roleOf(unit().lines[row-1])]):
         L"All sentences     /     "+num(lineCount())+L" lines in one recording";
     if(row && visible) text+=L"    "+wide(unit().lines[row-1].text);
-    if(row && visible && ((allLines() && row<=int(passageGuides.size())) || !unit().lines[row-1].pinyin.empty())) {
+    if(row && visible && row<=int(passageGuides.size())) {
         SelectObject(d.hDC,textFont(chosen?bold:normal,text));
         RECT sub=r;
         sub.top=r.bottom=r.top+px(25);
         DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
-        text=allLines() && row<=int(passageGuides.size())?passageGuides[row-1]:wide(unit().lines[row-1].pinyin);
+        text=passageGuides[row-1];
         SetTextColor(d.hDC,chosen?accent:muted);
-        SelectObject(d.hDC,normal);
+        SelectObject(d.hDC,textFont(normal,text));
         r=sub;
     }
     DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
@@ -507,6 +517,28 @@ void drawButton(DRAWITEMSTRUCT& d) {
     if(role&&!active&&!over) bg=paper;
     auto dc=d.hDC; fill(dc,d.rcItem,nav?navy:(role||id==CopyId||id==RoomLibrary||id==RoomRefresh)?surface:paper);
     bool focus=(d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT);
+    if(id==CueBack || id==CueNext) {
+        // Continue the Study card gradient through the rounded corners.
+        POINT origin={px(left),px(100)};
+        MapWindowPoints(window,d.hwndItem,&origin,1);
+        box(dc,MulDiv(origin.x,96,dpi),MulDiv(origin.y,96,dpi),span(),168,20,blend(primaryFill,navy,23),true);
+        bool back=id==CueBack;
+        int border=focus?2:1;
+        COLORREF face=disabled?blend(surface,paper,55):(d.itemState&ODS_SELECTED)?blend(surface,accent,25):over?tint:surface;
+        COLORREF text=disabled?muted:accent;
+        box(dc,0,0,w-1,h-1,15,focus?white:over?lavender:outline);
+        box(dc,border,border,w-1-2*border,h-1-2*border,15-border,face);
+        wchar_t caption[32]={}; GetWindowTextW(d.hwndItem,caption,32);
+        label(dc,back?32:17,0,w-36,h-1,caption,bold,text);
+        Gdiplus::Graphics g(dc);
+        g.ScaleTransform(dpi/96.f,dpi/96.f);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        Gdiplus::Pen pen(rgb(text),2.f);
+        int x=back?16:w-17,delta=back?5:-5;
+        g.DrawLine(&pen,x+delta,h/2-5,x,h/2);
+        g.DrawLine(&pen,x,h/2,x+delta,h/2+5);
+        return;
+    }
     if(id>=FirstGrade && id<FirstUnit) {
         bool level=id<FirstCard;
         int i=id-(level?FirstGrade:FirstCard);
@@ -645,7 +677,7 @@ void paintLesson(HDC dc) {
             drawLineSpeaker(dc,line(),px(x+inset),px(106),px(37));
             inset+=47;
         }
-        label(dc,x+inset,111,w-(allLines()?270:30)-inset,28,heading,bold,blend(white,gradient,16));
+        label(dc,x+inset,111,w-(allLines()?290:30)-inset,28,heading,bold,blend(white,gradient,16));
         wstring prompt;
         if(showScript()) prompt=wide(line().text);
         else if(study && !control.audioActive()) prompt=L"Listen and repeat from memory.";
@@ -667,6 +699,7 @@ void paintLesson(HDC dc) {
     if(IsWindowVisible(get(Results))) {
         box(dc,x,top,w,height-top-128,18,GetFocus()==get(Results)?accent:outline);
         box(dc,x+2,top+2,w-4,height-top-132,16,surface);
+        if(running && showingScore) box(dc,x+chatWidth(),top+12,2,height-top-152,1,outline);
     } else box(dc,x,top,w,height-top-128,18,surface);
     if(study) {
         label(dc,x+22,top+9,w-(review?330:180),34,review?L"Your scores":customStudy()?L"Sentence and pronunciation":allLines()?L"Practice all sentences":L"Practice this line",brand,ink);

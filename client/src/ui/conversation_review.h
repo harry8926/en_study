@@ -120,63 +120,87 @@ int reviewScores(HDC dc,int w,int y) {
     for(size_t i=0;i<reviews.size();++i) {
         const Attempt& a=reviews[i];
         if(!a.skipped && a.report.pronunciation>=0) sounds.push_back(a.report.pronunciation);
-        collect(mistakes,a.report,a.index,a.skipped);
+        collect(mistakes,a.report,a.index);
     }
-    {
-        Gdiplus::Graphics g(dc);
-        g.ScaleTransform(dpi/96.f,dpi/96.f);
-        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-        Gdiplus::Pen base(rgb(outline),6.f),pen(rgb(accent),6.f);
-        g.DrawEllipse(&base,10,y+6,76,76);
-        g.DrawArc(&pen,10,y+6,76,76,-90.f,animated*3.6f);
-    }
-    label(dc,25,y+15,54,34,points(animated).substr(0,points(animated).find(L" ")),large,ink);
-    label(dc,22,y+45,60,22,L"out of 10",smallFont,muted);
-    if(silentReview()) {
-        label(dc,102,y+10,w-105,30,L"Your score",brand,ink);
-        label(dc,102,y+42,w-105,32,L"No speech detected",normal,amber,true);
-        y+=100;
-        bool chinese=language()==Language::Mandarin;
-        reviewBar(dc,w,y,chinese?L"Character match":L"Word match",0,primaryFill);
-        reviewText(dc,6,y,w-12,L"Pronunciation    Not assessed",muted);
-        y+=12;
-        label(dc,6,y,w-12,32,L"Review mistakes",brand,ink); y+=36;
-        reviewText(dc,6,y,w-12,(chinese?L"Missing characters   ":L"Missing words   ")+num(int(last.differences.size())),ink);
-        if(expanded) {
-            wstring missing;
-            for(size_t i=0;i<last.differences.size();++i)
-                missing+=(i?L"  \u00b7  ":L"")+wide(last.differences[i].expected);
-            reviewText(dc,6,y,w-12,missing,amber);
+    if(running) {
+        if(reviews.empty()) {
+            reviewText(dc,6,y,w-12,L"Your review will appear after your first reply.",muted);
+            return y;
         }
-        return y+12;
+        reviewText(dc,6,y,w-12,L"Your score    "+points(average(scores)),accent);
+        if(checked(HideMine)) {
+            reviewText(dc,6,y,w-12,L"Corrections will appear when the conversation ends.",muted);
+            return y;
+        }
+    } else {
+        {
+            Gdiplus::Graphics g(dc);
+            g.ScaleTransform(dpi/96.f,dpi/96.f);
+            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            Gdiplus::Pen base(rgb(outline),6.f),pen(rgb(accent),6.f);
+            g.DrawEllipse(&base,10,y+6,76,76);
+            g.DrawArc(&pen,10,y+6,76,76,-90.f,animated*3.6f);
+        }
+        label(dc,25,y+15,54,34,points(animated).substr(0,points(animated).find(L" ")),large,ink);
+        label(dc,22,y+45,60,22,L"out of 10",smallFont,muted);
+        if(silentReview()) {
+            label(dc,102,y+10,w-105,30,L"Your score",brand,ink);
+            label(dc,102,y+42,w-105,32,L"No speech detected",normal,amber,true);
+            y+=100;
+            bool chinese=language()==Language::Mandarin;
+            reviewBar(dc,w,y,chinese?L"Character match":L"Word match",0,primaryFill);
+            reviewText(dc,6,y,w-12,L"Pronunciation    Not assessed",muted);
+            y+=12;
+            label(dc,6,y,w-12,32,L"Review mistakes",brand,ink); y+=36;
+            reviewText(dc,6,y,w-12,(chinese?L"Missing characters   ":L"Missing words   ")+num(int(last.differences.size())),ink);
+            if(expanded) {
+                wstring missing;
+                for(size_t i=0;i<last.differences.size();++i)
+                    missing+=(i?L"  \u00b7  ":L"")+wide(last.differences[i].expected);
+                reviewText(dc,6,y,w-12,missing,amber);
+            }
+            return y+12;
+        }
+        label(dc,102,y+6,w-104,28,wide(names[selected(Role)])+L"'s score",brand,ink);
+        label(dc,102,y+34,w-104,22,num(int(reviews.size()))+L" replies",normal,muted);
+        label(dc,102,y+56,w-104,22,wide(feedback(rounded(mark/10.))),bold,accent);
+        y+=100;
+        reviewBar(dc,w,y,language()==Language::Mandarin?L"Character match":L"Word match",average(textScores),primaryFill);
+        reviewBar(dc,w,y,L"Pronunciation",average(sounds),accent);
+        if(!soundScores.empty()) reviewBar(dc,w,y,L"Sound similarity",average(soundScores),accent);
     }
-    label(dc,102,y+6,w-104,28,wide(names[selected(Role)])+L"'s score",brand,ink);
-    label(dc,102,y+34,w-104,22,num(int(reviews.size()))+L" replies",normal,muted);
-    label(dc,102,y+56,w-104,22,wide(feedback(rounded(mark/10.))),bold,accent);
-    y+=100;
-    reviewBar(dc,w,y,language()==Language::Mandarin?L"Character match":L"Word match",average(textScores),primaryFill);
-    reviewBar(dc,w,y,L"Pronunciation",average(sounds),accent);
-    if(!soundScores.empty()) reviewBar(dc,w,y,L"Sound similarity",average(soundScores),accent);
     if(!expanded) return y;
     label(dc,6,y,w-12,34,L"Review mistakes",brand,ink); y+=39;
     reviewText(dc,6,y,w-12,(language()==Language::Mandarin?L"Character mistakes   ":L"Word mistakes   ")+num(int(mistakes.words.size())),ink);
     reviewText(dc,6,y,w-12,L"Pronunciation flags   "+(mistakes.assessed?num(int(mistakes.phones.size())):wstring(L"not assessed")),ink);
-    if(mistakes.assessed) reviewText(dc,6,y,w-12,L"Sounds below 60 / 100 are flagged. Only aligned replies count toward pronunciation.",muted);
-    for(size_t i=0;i<reviews.size();++i) {
-        const Attempt& a=reviews[i];
+    if(!running && mistakes.assessed) reviewText(dc,6,y,w-12,L"Sounds below 60 / 100 are flagged. Only aligned replies count toward pronunciation.",muted);
+    for(size_t n=0;n<reviews.size();++n) {
+        const Attempt& a=reviews[running?reviews.size()-1-n:n];
         const Report& r=a.report;
         y+=10;
         box(dc,4,y,w-8,34,9,tint);
-        label(dc,14,y,w-28,34,L"Go to line "+num(a.index+1)+L"   \u2197",bold,accent);
-        ReviewHit jump={y,y+34,a.index,false,4,w-4}; hits[1].push_back(jump);
+        wstring heading=(running?L"Line ":L"Go to line ")+num(a.index+1)+(running?L"":L"   \u2197");
+        label(dc,14,y,w-115,34,heading,bold,accent);
+        label(dc,w-94,y,86,34,points(a.skipped?0:r.score),bold,accent);
+        if(!running) {
+            ReviewHit jump={y,y+34,a.index,false,4,w-4}; hits[1].push_back(jump);
+        }
         y+=42;
-        if(a.skipped) {reviewText(dc,8,y,w-16,L"Skipped or silent",muted); continue;}
-        if(english() && r.words.empty()) reviewText(dc,8,y,w-16,L"Sounds not assessed",muted);
-        bool clean=r.differences.empty();
+        if(a.skipped) reviewText(dc,8,y,w-16,L"Skipped or silent",muted);
+        bool chinese=language()==Language::Mandarin;
+        reviewText(dc,8,y,w-16,(chinese?L"Character match   ":L"Word match   ")+points(r.match),ink);
+        if(r.differences.empty()) reviewText(dc,8,y,w-16,chinese?L"No character mistakes":L"No word mistakes",muted);
         for(size_t j=0;j<r.differences.size();++j) {
             const Difference& d=r.differences[j];
-            reviewText(dc,8,y,w-16,L"Expected   "+(d.expected.empty()?wstring(L"\u2014"):wide(d.expected))+L"    \u2192    Heard   "+(d.heard.empty()?wstring(L"\u2014"):wide(d.heard)),amber);
+            wstring edit=(chinese?L"Character ":L"Word ")+num(d.position)+L"   ";
+            if(d.heard.empty()) edit+=L"Missing   "+wide(d.expected);
+            else if(d.expected.empty()) edit+=L"Extra   "+wide(d.heard);
+            else edit+=L"Expected   "+wide(d.expected)+L"   \u2192   Heard   "+wide(d.heard);
+            reviewText(dc,8,y,w-16,edit,amber);
         }
+        if(r.similarity>=0) reviewText(dc,8,y,w-16,L"Sound similarity   "+points(r.similarity),muted);
+        if(english()) reviewText(dc,8,y,w-16,r.pronunciation<0?wstring(L"Pronunciation not assessed"):
+            L"Pronunciation   "+points(r.pronunciation),ink);
         for(size_t j=0;j<r.words.size();++j) {
             const Word& word=r.words[j];
             wstring advice;
@@ -185,9 +209,10 @@ int reviewScores(HDC dc,int w,int y) {
                 if(p.score()>=60) continue;
                 advice+=p.rival.empty()?L"Practice /"+wide(p.ipa)+L"/.  ":L"Compare /"+wide(p.ipa)+L"/ with /"+wide(p.rival)+L"/.  ";
             }
+            wstring ipa;
+            for(size_t k=0;k<word.phones.size();++k) ipa+=wide(word.phones[k].ipa);
+            reviewText(dc,8,y,w-16,wide(word.text)+L"  /"+ipa+L"/   "+num(word.score())+L" / 100",advice.empty()?muted:ink);
             if(advice.empty()) continue;
-            clean=false;
-            reviewText(dc,8,y,w-16,wide(word.text),ink);
             int cols=max(1,(w-12)/58),step=(w-12)/cols;
             for(size_t k=0;k<word.phones.size();++k) {
                 const Phone& p=word.phones[k];
@@ -201,7 +226,6 @@ int reviewScores(HDC dc,int w,int y) {
             y+=58;
             reviewText(dc,8,y,w-16,advice,muted);
         }
-        if(clean) reviewText(dc,8,y,w-16,L"No mistakes detected",muted);
     }
     return y+10;
 }
@@ -209,7 +233,7 @@ void drawReview(HWND pane) {
     PAINTSTRUCT ps;
     HDC dest=BeginPaint(pane,&ps);
     RECT r; GetClientRect(pane,&r);
-    if((silentReview() || (finished && !study)) && r.right>0 && r.bottom>0) {
+    if((silentReview() || (finished && !study) || (running && GetDlgCtrlID(pane)==ReviewScores)) && r.right>0 && r.bottom>0) {
         HDC dc=CreateCompatibleDC(dest);
         HBITMAP buffer=CreateCompatibleBitmap(dest,r.right,r.bottom);
         HGDIOBJ old=SelectObject(dc,buffer);
