@@ -343,7 +343,7 @@ Press **Esc** during the delay to stay and review your result. The next sentence
 
 [Grade selection](tests/grade-portals.png) · [Whole-unit practice](tests/whole-reading.png) · [Speech feedback](tests/study-review.png) · [Mandarin pinyin](tests/study-pinyin.png)
 
-To practice from memory, turn on **Settings → Hide script in Study** and click **Save settings**. Choose a numbered speaker line or **All sentences**, listen to the example and record your response. The sentence, IPA and pinyin stay hidden during practice. The score review shows the original for comparison. This setting is saved separately from the Conversation switches.
+Enable **Settings → Hide list pronunciation** and click **Save settings** to hide only the pronunciation line in each Study list row. The speaker and sentence remain visible. In both single-line and **All sentences** practice, the top panel still shows the current sentence and pronunciation. Review and Conversation settings are independent.
 
 Study feedback shows **Original**, **Recognized**, the detected English sounds and a score summary out of 10. The review counts transcript differences separately from pronunciation flags for both single sentences and whole readings. Review missing, extra and substituted words or Mandarin characters against the script. Speech recognition can make mistakes. **Detected sounds** shows an approximate IPA sequence decoded from the English recording. It can contain recognition errors. Compare it with the reference IPA above the script and the individual sound scores below.
 
@@ -363,7 +363,7 @@ Keep `models/zh/readings.idx` and `models/ru/readings.idx` in the offline instal
 ### Practice your own English sentence offline
 
 1. Choose **English → Study → My sentence** on the grade or unit selection screen. Type or paste one sentence and choose **Practice**. Try “I would like to improve my English.” The app keeps this practice text in memory for the session.
-2. Select **Settings → English pronunciation** and save. **CMUdict + fallback** uses the first dictionary pronunciation without stress marks and asks eSpeak NG about unknown words. **eSpeak NG** generates US English IPA for the complete sentence, including stress. Turn off **Hide script in Study** to see it before recording.
+2. Select **Settings → English pronunciation** and save. **CMUdict + fallback** uses the first dictionary pronunciation without stress marks and asks eSpeak NG about unknown words. **eSpeak NG** generates US English IPA for the complete sentence, including stress.
 3. Choose **Hear example** for Piper audio, then **Record my voice** and **Submit reply**. Use **Show details** for feedback or **Edit sentence** to try new text. The editor follows your selected theme and shows a live count up to 500 characters. **Cancel** keeps your previous sentence. Keep recordings within 15 seconds.
 
 The selector controls reference IPA. Piper remains the playback voice. HuBERT scores use dictionary variants where available. For unknown words, the app approximates English model phones from eSpeak NG. If it cannot map or align the sounds, the pronunciation assessment is unavailable. Names, numbers and invented words can produce different spellings or incorrect pronunciations. Whisper recognition errors can affect the word score.

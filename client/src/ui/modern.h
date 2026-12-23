@@ -27,7 +27,7 @@ void layout() {
         place(FirstGrade+i,x+(col+16)*(i%2),126+row*(i/2),col,row-14);
     int unitRow=min(99,(height-150)/int(units.size()));
     for(int i=0;i<int(units.size());++i) place(FirstCard+i,x,118+i*unitRow,w,unitRow-10);
-    const int rowHeight=50; // Sentence and pronunciation in both practice modes.
+    const int rowHeight=checked(HideStudy)?38:50;
     int visibleRows=min(lineCount()+1,(height-panel()-192)/rowHeight);
     SendMessageW(get(SentenceList),LB_SETITEMHEIGHT,0,px(rowHeight));
     place(SentenceList,x+15,panel()+53,w-30,visibleRows*rowHeight);
@@ -249,10 +249,14 @@ wstring optionText(HWND combo,int index) {
     text.resize(size_t(n));
     return text;
 }
+bool sidebarOption(int id) const {
+    return id==StudyProgress || id==StudyDelay || id==StudyGoal || id==AudioSource;
+}
 void drawOption(DRAWITEMSTRUCT& d) {
     if(d.itemID==UINT(-1)||(d.itemState&ODS_COMBOBOXEDIT)) return;
     bool chosen=d.itemState&ODS_SELECTED;
-    fill(d.hDC,d.rcItem,chosen?tint:surface);
+    bool sidebar=sidebarOption(d.CtlID);
+    fill(d.hDC,d.rcItem,sidebar?(chosen?blend(navy,primaryFill,65):blend(navy,white,8)):(chosen?tint:surface));
     RECT r=d.rcItem;
     r.left+=px(12); r.right-=px(6);
     if(d.CtlID>=VoiceA && d.CtlID<=VoiceC) {
@@ -266,7 +270,7 @@ void drawOption(DRAWITEMSTRUCT& d) {
         r.left+=px(24);
     }
     auto old=SelectObject(d.hDC,chosen?bold:normal);
-    SetBkMode(d.hDC,TRANSPARENT); SetTextColor(d.hDC,chosen?accent:ink);
+    SetBkMode(d.hDC,TRANSPARENT); SetTextColor(d.hDC,sidebar?(chosen?white:lavender):(chosen?accent:ink));
     auto text=optionText(d.hwndItem,int(d.itemID));
     if(d.CtlID>=VoiceA && d.CtlID<=VoiceC) {
         int id=int(d.itemID);
@@ -299,10 +303,19 @@ void paintCombo(HWND combo,HDC dc) {
     bool focus=GetFocus()==combo, enabled=IsWindowEnabled(combo);
     bool expanded=SendMessageW(combo,CB_GETDROPPEDSTATE,0,0)!=0;
     bool highlighted=enabled&&(focus||hot==combo||expanded);
-    fill(dc,r,id==IpaSource||id==DefaultRole||id==Timer||id==Evaluation||id==RoomList||(id>=VoiceA&&id<=VoiceC)?surface:paper);
+    bool sidebar=sidebarOption(id);
+    fill(dc,r,sidebar?navy:id==IpaSource||id==DefaultRole||id==Timer||id==Evaluation||id==RoomList||(id>=VoiceA&&id<=VoiceC)?surface:paper);
     int border=focus?2:1;
-    box(dc,0,0,w-1,h-1,11,highlighted?accent:outline);
-    box(dc,border,border,w-1-2*border,h-1-2*border,11-border,highlighted?tint:surface);
+    COLORREF edge=highlighted?accent:outline, face=highlighted?tint:surface;
+    COLORREF foreground=enabled?ink:muted, arrow=enabled?accent:muted;
+    if(sidebar) {
+        edge=highlighted?lavender:blend(navy,white,enabled?26:12);
+        face=highlighted?blend(navy,primaryFill,45):blend(navy,white,enabled?10:4);
+        foreground=enabled?white:blend(navy,white,52);
+        arrow=enabled?lavender:foreground;
+    }
+    box(dc,0,0,w-1,h-1,11,edge);
+    box(dc,border,border,w-1-2*border,h-1-2*border,11-border,face);
     int x=13;
     if(id>=VoiceA && id<=VoiceC) {
         if(english()) drawVoice(dc,index,px(8),(r.bottom-px(28))/2,px(28));
@@ -314,10 +327,10 @@ void paintCombo(HWND combo,HDC dc) {
         x+=24;
     }
     wstring text=id==LineBox?(index==lineCount()?wstring(L"All sentences"):L"Line "+num(index+1)+L" of "+num(lineCount())):optionText(combo,index);
-    label(dc,x,0,w-x-32,h,text,id==Evaluation?normal:bold,enabled?ink:muted);
+    label(dc,x,0,w-x-32,h,text,id==Evaluation?normal:bold,foreground);
     Gdiplus::Graphics g(dc); g.ScaleTransform(dpi/96.f,dpi/96.f);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-    Gdiplus::Pen pen(rgb(enabled?accent:muted),2.f);
+    Gdiplus::Pen pen(rgb(arrow),2.f);
     int y=h/2,delta=expanded?-2:2;
     g.DrawLine(&pen,w-24,y-delta,w-19,y+delta);
     g.DrawLine(&pen,w-19,y+delta,w-14,y-delta);
@@ -486,12 +499,11 @@ void drawSentence(DRAWITEMSTRUCT& d) {
     }
     auto old=SelectObject(d.hDC,chosen?bold:normal);
     SetBkMode(d.hDC,TRANSPARENT); SetTextColor(d.hDC,chosen?accent:ink);
-    bool visible=showScript();
     wstring text=row?num(row)+L"    "+wide(names[roleOf(unit().lines[row-1])]):
         L"All sentences     /     "+num(lineCount())+L" lines in one recording";
-    if(row && visible) text+=L"    "+wide(unit().lines[row-1].text);
-    if(row && visible && row<=int(passageGuides.size())) {
-        SelectObject(d.hDC,textFont(chosen?bold:normal,text));
+    if(row) text+=L"    "+wide(unit().lines[row-1].text);
+    SelectObject(d.hDC,textFont(chosen?bold:normal,text));
+    if(row && !checked(HideStudy) && row<=int(passageGuides.size())) {
         RECT sub=r;
         sub.top=r.bottom=r.top+px(25);
         DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
@@ -680,7 +692,6 @@ void paintLesson(HDC dc) {
         label(dc,x+inset,111,w-(allLines()?290:30)-inset,28,heading,bold,blend(white,gradient,16));
         wstring prompt;
         if(showScript()) prompt=wide(line().text);
-        else if(study && !control.audioActive()) prompt=L"Listen and repeat from memory.";
         else if(!study && !running) prompt=wide(unit().summary);
         if(!finished && showScript() && (study || language()==Language::Mandarin)) {
             label(dc,x+26,144,w-182,52,prompt,w>=749?large:bold,white,true);

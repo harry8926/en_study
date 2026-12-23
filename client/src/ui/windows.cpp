@@ -342,7 +342,7 @@ struct App : Palette {
         ipaGuide=passageGuides.at(turn);
         InvalidateRect(get(SentenceList),NULL,FALSE);
         if(customStudy()) {
-            wstring text=checked(HideStudy)?L"Listen and repeat from memory.":wide(line().text)+L"\r\n\r\n"+ipaGuide;
+            wstring text=wide(line().text)+L"\r\n\r\n"+ipaGuide;
             SetWindowTextW(get(CustomText),text.c_str());
         }
     }
@@ -651,7 +651,7 @@ struct App : Palette {
         for(int k=0;k<lineCount();++k) {
             const Line& l=unit().lines[k];
             wstring text=num(k+1)+L"   "+wide(names[roleOf(l)]);
-            if(!checked(HideStudy)) text+=L"   \u00b7   "+wide(l.text);
+            text+=L"   \u00b7   "+wide(l.text);
             item(LineBox,text);
             SendMessageW(get(SentenceList),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(text.c_str()));
         }
@@ -785,7 +785,7 @@ struct App : Palette {
         }
         add(HideBots,L"BUTTON",L"Listen only \u00b7 hide bot script",BS_AUTOCHECKBOX);
         add(HideMine,L"BUTTON",L"Hide my script",BS_AUTOCHECKBOX);
-        add(HideStudy,L"BUTTON",L"Hide script in Study",BS_AUTOCHECKBOX);
+        add(HideStudy,L"BUTTON",L"Hide list pronunciation",BS_AUTOCHECKBOX);
         add(UseMyVoices,L"BUTTON",L"Use my voices",BS_AUTOCHECKBOX);
         int toggles[]={HideBots,HideMine,HideStudy,UseMyVoices};
         for(size_t q=0;q<_countof(toggles);++q) {int id=toggles[q];
@@ -1199,7 +1199,7 @@ struct App : Palette {
         sync();
     }
     bool showScript() const {
-        if(study) return !checked(HideStudy) || review;
+        if(study) return true;
         // Keep the reading cue separate from the pending transcript entry.
         return running && !hidden() && (turnStage==Revealed ||
             (mine() && job==Task::Record && control.phase==Phase::Listening && !control.submit));
@@ -1537,12 +1537,8 @@ struct App : Palette {
             return;
         }
         if(id==HideStudy && editing) {
-            int pick=selected(LineBox);
-            populateLines();
-            SendMessageW(get(LineBox),CB_SETCURSEL,pick,0);
-            SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:pick+1,0);
-            if(study && checked(HideStudy)) review=false;
-            updateGuide();
+            layout();
+            InvalidateRect(get(SentenceList),NULL,FALSE);
             return;
         }
         if(id==CustomSentence && study && !editing && !room.visible && !running) {
@@ -1629,7 +1625,7 @@ struct App : Palette {
             if(GetOpenFileNameW(&dialog)) importWave(path);
         }
         if(id==Example) {
-            if(allLines() || checked(HideStudy)) review=false;
+            if(allLines()) review=false;
             if(allLines()) {
                 SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
             }
