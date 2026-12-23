@@ -4,7 +4,7 @@ HFONT smallFont,brand;
 bool editing;
 HWND hot;
 int span() const {return width-left-32;}
-int panel() const {return study?(allLines()?220:352):292;}
+int panel() const {return study?352:292;}
 bool preparing() const {return !study&&!running&&!finished;}
 void layout() {
     if(!controls.count(Results)) return;
@@ -12,6 +12,7 @@ void layout() {
     width=MulDiv(rc.right,96,dpi); height=MulDiv(rc.bottom,96,dpi);
     int x=left,w=span(),bottom=height-72;
     roomLayout();
+    if((finished && !study) || silentReview()) reviewLayout();
     int pw=pickerWidth(),py=pickerTop();
     for(int i=0;i<3;i++) place(PickEnglish+i,(width-pw)/2,py+160+100*i,pw,88);
     place(PickLicense,(width+pw)/2-184,py+471,184,44);
@@ -27,11 +28,12 @@ void layout() {
     int unitRow=min(99,(height-150)/int(units.size()));
     for(int i=0;i<int(units.size());++i) place(FirstCard+i,x,118+i*unitRow,w,unitRow-10);
     int rowHeight=bounded((height-panel()-192)/(lineCount()+1),23,40);
-    if(language()==Language::Mandarin) rowHeight=50;
+    if(language()==Language::Mandarin || allLines()) rowHeight=50;
     int visibleRows=min(lineCount()+1,(height-panel()-192)/rowHeight);
     SendMessageW(get(SentenceList),LB_SETITEMHEIGHT,0,px(rowHeight));
     place(SentenceList,x+15,panel()+53,w-30,visibleRows*rowHeight);
-    place(ReviewSwitch,x+w-146,panel()+8,130,36);
+    place(ReviewSwitch,x+w-146,silentReview()?34:panel()+8,130,36);
+    if(silentReview()) place(ScoreDetails,x+w-298,34,140,36);
     place(LicensePage,14,height-126,218,46);
     place(InstallId,x+41,260,w-212,22);
     place(CopyId,x+w-137,249,110,43);
@@ -42,7 +44,9 @@ void layout() {
     place(LineBox,width-286,33,160,378);
     place(ThemeBox,width-235,32,203,222);
     place(Prev,width-118,33,39,40); place(Next,width-71,33,39,40);
-    int audioY=allLines()?162:288;
+    int audioY=288;
+    place(CueBack,x+w-262,106,120,33);
+    place(CueNext,x+w-134,106,112,33);
     place(Example,x,audioY,161,42); place(Replay,x+168,audioY,121,42);
     place(OpenWave,x+296,audioY,120,42);
     place(PickMP3,x+425,audioY,160,42);
@@ -52,7 +56,7 @@ void layout() {
     for(int i=0;i<3;i++) place(Anna+i,x+26+i*102,386,94,44);
     place(Evaluation,x+334,386,w-354,180);
     place(Results,x+16,panel()+(study?53:16),w-32,height-panel()-(study?197:160));
-    place(MainAction,x,bottom,running?w-293:w,48);
+    studyActions();
     place(Pause,width-313,bottom,103,48); place(Skip,width-202,bottom,92,48); place(End,width-102,bottom,70,48);
     place(AudioSource,22,518,202,165);
     place(StudyProgress,22,286,202,165);
@@ -75,6 +79,11 @@ void layout() {
     place(Speed,x+38,512,97,20); place(Volume,x+193,512,97,20);
     place(Devices,x,bottom,181,48); place(Done,x+193,bottom,w-193,48);
     InvalidateRect(window,nullptr,TRUE);
+}
+void studyActions() {
+    int inset=silentReview()?204:0;
+    place(CheckMic,left,height-72,192,48);
+    place(MainAction,left+inset,height-72,running?span()-293:span()-inset,48);
 }
 void updatePage(bool idle) {
     for(int id=PickEnglish;id<=PickLicense;id++) {
@@ -110,14 +119,21 @@ void updatePage(bool idle) {
         show(FirstUnit+i,i<int(units.size()) && !editing && (!study || grade!=0));
         show(FirstCard+i,i<int(units.size()) && browse && grade!=0);
     }
-    show(PickMP3,lesson && !customStudy() && !allLines() && !(review&&detailRun&&!last.words.empty()));
+    bool quiet=lesson && silentReview();
+    show(CheckMic,quiet);
+    bool cues=lesson && allLines() && !quiet;
+    show(CueBack,cues); show(CueNext,cues);
+    enable(CueBack,cues && turn>0 && (idle || job==Task::Record));
+    enable(CueNext,cues && turn+1<lineCount() && (idle || job==Task::Record));
+    show(PickMP3,lesson && !quiet && !customStudy() && !allLines() && !(review&&detailRun&&!last.words.empty()));
     enable(PickMP3,idle);
-    show(CustomSentence,browse || (lesson && customStudy()));
+    show(CustomSentence,browse || (lesson && !quiet && customStudy()));
     enable(CustomSentence,idle);
     caption(CustomSentence,customStudy()?L"Edit sentence":L"My sentence");
     show(CustomText,lesson && customStudy() && !review);
     show(SentenceList,lesson && !review && !customStudy());
-    show(ReviewSwitch,lesson && !take.empty());
+    place(ReviewSwitch,left+span()-146,quiet?34:panel()+8,130,36);
+    show(ReviewSwitch,lesson && (silent || !take.empty()));
     bool scored=(lesson && review) || (!study && finished && !editing && !onLicense && !room.visible);
     bool conversation=!study && (running || finished) && !editing && !onLicense && !room.visible;
     show(PersonScore,conversation);
@@ -129,8 +145,8 @@ void updatePage(bool idle) {
     }
     show(ScoreDetails,scored);
     if(scored) {
-        place(ScoreDetails,left+span()-(study?298:146),study?panel()+8:34,140,36);
-        caption(ScoreDetails,detailRun?L"Hide details":L"Show details");
+        place(ScoreDetails,left+span()-(study?298:146),study && !quiet?panel()+8:34,140,36);
+        caption(ScoreDetails,(quiet?expanded:study?detailRun:showingScore && expanded)?L"Hide details":L"Show details");
         enable(ScoreDetails,idle);
     }
     enable(LicensePage,idle);
@@ -140,6 +156,7 @@ void updatePage(bool idle) {
     show(InstallId,onLicense); show(CopyId,onLicense);
     show(Activate,onLicense); show(ModelRequest,onLicense);
     show(ContinuePractice,onLicense&&entitlement.allowed());
+    if(room.visible || onLicense) {show(ReviewChat,false);show(ReviewScores,false);}
     roomPage(idle);
     if(room.visible&&!onLicense) return;
     if(onLicense) {
@@ -169,7 +186,7 @@ void updatePage(bool idle) {
     }
     enable(Seconds,selected(Timer)==1);
     int studyControls[]={LineBox,Prev,Next,Example,Replay,OpenWave};
-    for(size_t q=0;q<_countof(studyControls);++q) {int id=studyControls[q]; show(id,lesson && (!customStudy() || (id!=LineBox && id!=Prev && id!=Next))); }
+    for(size_t q=0;q<_countof(studyControls);++q) {int id=studyControls[q]; show(id,lesson && !quiet && (!customStudy() || (id!=LineBox && id!=Prev && id!=Next))); }
     int wordControls[]={WordBox,WordPlay};
     for(size_t q=0;q<_countof(wordControls);++q) {int id=wordControls[q]; show(id,lesson&&review&&detailRun&&!last.words.empty()); }
     int sessionControls[]={Pause,Skip,End};
@@ -180,9 +197,12 @@ void updatePage(bool idle) {
     for(size_t q=0;q<_countof(setupControls);++q) {int id=setupControls[q];
         show(id,!editing&&preparing()&&(id!=Evaluation||english())); InvalidateRect(get(id),nullptr,FALSE);
     }
-    show(Results,!editing&&(study?lesson&&review:!preparing()));
+    show(Results,lesson?review && !quiet:conversation && running);
+    show(ReviewChat,quiet || (conversation && finished));
+    show(ReviewScores,quiet || (conversation && finished && showingScore));
+    if(quiet || (conversation && finished)) reviewLayout();
     show(MainAction,!editing&&!browse);
-    place(MainAction,left,height-72,running?span()-293:span(),48);
+    studyActions();
 
 }
 struct TextRun { LONG start; COLORREF Palette::*color; int portrait; };
@@ -444,7 +464,7 @@ void drawSentence(DRAWITEMSTRUCT& d) {
     if(d.itemID==UINT(-1)) return;
     int row=int(d.itemID);
     if(row>lineCount()) return;
-    bool playing=allLines() && job==Task::Sample && row==turn+1;
+    bool playing=allLines() && row==turn+1;
     bool chosen=(d.itemState&ODS_SELECTED)!=0 || playing;
     fill(d.hDC,d.rcItem,chosen?tint:surface);
     RECT r=d.rcItem;
@@ -460,12 +480,12 @@ void drawSentence(DRAWITEMSTRUCT& d) {
     wstring text=row?num(row)+L"    "+wide(names[roleOf(unit().lines[row-1])]):
         L"All sentences     /     "+num(lineCount())+L" lines in one recording";
     if(row && visible) text+=L"    "+wide(unit().lines[row-1].text);
-    if(row && visible && !unit().lines[row-1].pinyin.empty()) {
+    if(row && visible && ((allLines() && row<=int(passageGuides.size())) || !unit().lines[row-1].pinyin.empty())) {
         SelectObject(d.hDC,textFont(chosen?bold:normal,text));
         RECT sub=r;
         sub.top=r.bottom=r.top+px(25);
         DrawTextW(d.hDC,text.c_str(),-1,&r,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
-        text=wide(unit().lines[row-1].pinyin);
+        text=allLines() && row<=int(passageGuides.size())?passageGuides[row-1]:wide(unit().lines[row-1].pinyin);
         SetTextColor(d.hDC,chosen?accent:muted);
         SelectObject(d.hDC,normal);
         r=sub;
@@ -603,25 +623,17 @@ void paintLesson(HDC dc) {
         return;
     }
     label(dc,x,19,w,23,customStudy()?wstring(L"STUDY    /    CUSTOM"):(study?L"GRADE "+num(grade):wstring(L"CONVERSATION"))+L"    /    UNIT 0"+num(selected(UnitBox)+1),smallFont,accent);
-    label(dc,x,42,w-(study?263:finished?344:running?194:0),40,wide(unit().title),title,ink);
-    if(allLines()) {
-        box(dc,x,94,w,54,14,blend(primaryFill,navy,23),true);
-        wstring cue=job==Task::Sample?L"Line "+num(turn+1)+L"   /   "+wide(names[roleOf(line())]):
-            review?L"Choose Sentences to practice again.":!showScript()?L"Listen and repeat every role from memory.":
-            L"Read every role in order. Pause briefly between lines.";
-        int inset=18;
-        if(job==Task::Sample) {
-            drawLineSpeaker(dc,line(),px(x+14),px(101),px(40));
-            inset=64;
-        }
-        label(dc,x+inset,94,w-158-inset,54,cue,bold,white);
-        if(control.audioActive()) for(int i=0;i<18;++i) {
-            int a=2+bars[i+18]/6;
-            box(dc,x+w-146+7*i,121-a,4,2*a,2,white);
-        }
-    } else {
+    label(dc,x,42,w-(silentReview()?310:study?263:finished?344:running?194:0),40,wide(unit().title),title,ink);
+    if(silentReview() || (!study && finished)) {
+        int chat=chatWidth();
+        box(dc,x,100,chat,height-228,18,surface);
+        if(silentReview() || showingScore) box(dc,x+chat+14,100,w-chat-14,height-228,18,surface);
+        label(dc,x,height-115,w,44,status,normal,muted,true);
+        return;
+    }
+    {
         box(dc,x,100,w,168,20,blend(primaryFill,navy,23),true);
-        wstring heading=study?L"READ ALOUD    /    "+wide(names[roleOf(line())]):finished?L"SESSION COMPLETE":
+        wstring heading=allLines()?L"Line "+num(turn+1)+L" / "+num(n)+L"    "+wide(names[roleOf(line())]):study?L"READ ALOUD    /    "+wide(names[roleOf(line())]):finished?L"SESSION COMPLETE":
             !running?L"FAMILY ALBUM    /    "+num(n)+L" LINES":
             wide(names[roleOf(line())])+(mine()?L"    /    YOUR TURN":L"");
         int inset=26;
@@ -633,13 +645,9 @@ void paintLesson(HDC dc) {
             drawLineSpeaker(dc,line(),px(x+inset),px(106),px(37));
             inset+=47;
         }
-        label(dc,x+inset,117,w-30-inset,28,heading,bold,blend(white,gradient,16));
+        label(dc,x+inset,111,w-(allLines()?270:30)-inset,28,heading,bold,blend(white,gradient,16));
         wstring prompt;
-        if(finished) {
-            auto elapsed=GetTickCount64()-scoredAt;
-            int value=int(mark*min<ULONGLONG>(elapsed,900)/900);
-            prompt=points(value)+L"    "+wide(feedback(rounded(mark/10.)))+L"    \u00b7    Best "+points(personal);
-        } else if(showScript()) prompt=wide(line().text);
+        if(showScript()) prompt=wide(line().text);
         else if(study && !control.audioActive()) prompt=L"Listen and repeat from memory.";
         else if(!study && !running) prompt=wide(unit().summary);
         if(!finished && showScript() && (study || language()==Language::Mandarin)) {

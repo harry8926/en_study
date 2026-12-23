@@ -77,9 +77,9 @@ enum Id {
     Study=101,Talk,UnitBox,LineBox,Role,Evaluation,Timer,Seconds,HideBots,HideMine,
     VoiceA,VoiceB,VoiceC,Speed,Volume,Prev,Next,Example,Replay,WordBox,WordPlay,
     MainAction,Pause,Skip,End,Results,OpenWave,Options,Done,Devices,ThemeBox,Anna,Ben,Clara,LanguageBox,LicensePage,InstallId,CopyId,ModelRequest,Activate,ContinuePractice,
-    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,AudioSource,PickMP3,ModelA,ModelB,ModelC,PersonScore,RoomDetails,RoomPrevious,RoomNext,RoomReport,FirstGrade=300,FirstCard=400,FirstUnit=500
+    TestRoom,ServerUrl,StudentName,StudentPass,RoomList,RoomAction,RoomBack,RoomLibrary,RoomRefresh,RoomPassword,PickEnglish,PickRussian,PickChinese,PickLicense,SentenceList,ReviewSwitch,Home,StudyBack,HideStudy,ScoreDetails,DefaultRole,UseMyVoices,IpaSource,CustomSentence,CustomText,StudyProgress,StudyDelay,StudyGoal,AudioSource,PickMP3,ModelA,ModelB,ModelC,PersonScore,RoomDetails,RoomPrevious,RoomNext,RoomReport,CueBack,CueNext,ReviewChat,ReviewScores,CheckMic,FirstGrade=300,FirstCard=400,FirstUnit=500
 };
-struct Task {enum Value { None, Sample, Playback, Record, Bot };};
+struct Task {enum Value { None, Sample, Playback, Record, Bot, Probe };};
 struct Outcome { Audio audio; Report report; };
 wstring wide(const string& s) {
     if(s.empty()) return wstring();
@@ -96,7 +96,7 @@ void fill(HDC dc,RECT r,COLORREF color) {
 struct App : Palette {
     App():Palette(themes[0]),onLicense(false),picking(true),currentLanguage(Language::English),nextCheck(0),window(NULL),normal(NULL),bold(NULL),large(NULL),title(NULL),
         pale(CreateSolidBrush(paper)),surfaceBrush(CreateSolidBrush(surface)),editBrush(NULL),editColor(surface),dpi(96),width(0),height(0),
-        grade(0),catalog(true),review(false),detailRun(0),summaryStart(0),study(true),running(false),paused(false),finished(false),botStage(Waiting),turn(0),mark(-1),personal(-1),
+        grade(0),catalog(true),review(false),silent(false),detailRun(0),summaryStart(0),study(true),running(false),paused(false),finished(false),showingScore(false),botStage(Waiting),turn(0),mark(-1),personal(-1),
         advanceAt(0),scoredAt(0),studyNextAt(0),job(Task::None),smallFont(NULL),brand(NULL),editing(false),hot(NULL),
         after(After::None) {std::fill(bars.begin(),bars.end(),0);}
     struct VoiceGrid {
@@ -163,7 +163,8 @@ struct App : Palette {
     wstring ini;
     int dpi,width,height;
     int grade;
-    bool catalog,review;
+    bool catalog,review,silent;
+    bool silentReview() const {return study && !catalog && review && silent;}
     size_t detailRun;
     int summaryStart;
     bool study,running,paused,finished;
@@ -177,12 +178,20 @@ struct App : Palette {
         int index;
         bool skipped;
         Report report;
+        Audio audio;
     };
     vector<Attempt> reviews;
     wstring status;
     Task::Value job;
     Control control;
     Worker<Outcome> work;
+    // The speech worker publishes this once before synthesizing reference audio.
+    SharedValue scoreReady;
+    Outcome preview;
+    void publishScore(const Report& result) {
+        preview.report=result;
+        scoreReady=true;
+    }
     Audio take;
     Report last;
     array<int,36> bars;
@@ -197,6 +206,19 @@ struct App : Palette {
     }
     Unit personalUnit;
     wstring ipaGuide;
+    vector<wstring> passageGuides;
+    void cueLine(int index) {
+        turn=bounded(index,0,lineCount()-1);
+        if(turn<int(passageGuides.size())) ipaGuide=passageGuides[turn];
+        HWND list=get(SentenceList);
+        RECT row={},viewport={};
+        GetClientRect(list,&viewport);
+        SendMessageW(list,LB_GETITEMRECT,turn+1,reinterpret_cast<LPARAM>(&row));
+        if(row.top<0 || row.bottom>viewport.bottom)
+            SendMessageW(list,LB_SETTOPINDEX,turn+1,0);
+        InvalidateRect(list,NULL,FALSE);
+        InvalidateRect(window,NULL,FALSE);
+    }
     bool customStudy() const {return study && !catalog && grade==0;}
     const Unit& unit() const {return customStudy()?personalUnit:units.at(selected(UnitBox));}
     struct SentenceDialog {
@@ -303,11 +325,21 @@ struct App : Palette {
     void updateGuide() {
         // Speech workers and Piper share eSpeak's global voice. Compute once
         // while idle, never from WM_PAINT during playback or alignment.
-        if(!study || catalog || allLines() || job!=Task::None) return;
+        if(!study || catalog || job!=Task::None) return;
         bool ipaOnly=selected(IpaSource)==1;
-        ipaGuide=wide(english()?speech->pronunciation(line().text,ipaOnly):
-            localGuide(language(),line().text,ipaOnly,line().pinyin));
-        if(ipaGuide.empty()) ipaGuide=L"IPA unavailable. Check the offline speech files.";
+        passageGuides.clear();
+        int count=allLines()?lineCount():1;
+        for(int i=0;i<count;++i) {
+            const Line& entry=allLines()?unit().lines[i]:line();
+            wstring guide;
+            try {
+                guide=wide(english()?speech->pronunciation(entry.text,ipaOnly):
+                    localGuide(language(),entry.text,ipaOnly,entry.pinyin));
+            } catch(const runtime_error&) { /* Keep other lines available. */ }
+            if(guide.empty()) guide=L"Pronunciation unavailable for this line.";
+            passageGuides.push_back(guide);
+        }
+        ipaGuide=passageGuides[allLines()?turn:0];
         if(customStudy()) {
             wstring text=checked(HideStudy)?L"Listen and repeat from memory.":wide(line().text)+L"\r\n\r\n"+ipaGuide;
             SetWindowTextW(get(CustomText),text.c_str());
@@ -710,8 +742,10 @@ struct App : Palette {
         add(SentenceList,L"LISTBOX",L"",WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS);
         button(CustomSentence,L"My sentence");
         add(CustomText,L"EDIT",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL);
+        button(CheckMic,L"Check microphone");
         button(ReviewSwitch,L"Sentences");
         button(PersonScore,L"Score");
+        button(CueBack,L"Previous line"); button(CueNext,L"Next line");
         button(ScoreDetails,L"Show details");
         button(Home,L"Home"); button(StudyBack,L"Back"); button(Study,L"Study"); button(Talk,L"Conversation");
         int hiddenLists[]={UnitBox,Role};
@@ -762,6 +796,11 @@ struct App : Palette {
         button(PickMP3,L"Reference MP3...");
         button(OpenWave,L"Open WAV\u2026");
         button(MainAction,L"Record"); button(Pause,L"Pause"); button(Skip,L"Skip turn"); button(End,L"End");
+        for(int id=ReviewChat;id<=ReviewScores;++id) {
+            add(id,L"STATIC",L"",SS_NOTIFY|WS_VSCROLL);
+            if(!SetWindowSubclass(get(id),reviewProc,1,reinterpret_cast<DWORD_PTR>(this)))
+                throw runtime_error("Unable to create conversation review.");
+        }
         add(Results,L"RICHEDIT50W",L"",ES_MULTILINE|ES_READONLY|WS_VSCROLL|ES_AUTOVSCROLL|ES_NOHIDESEL);
         SendMessageW(get(ThemeBox),CB_SETCURSEL,bounded(pref(L"Theme",0),0,int(_countof(themes))-1),0);
         if(!SetWindowSubclass(get(Results),transcriptProc,1,reinterpret_cast<DWORD_PTR>(this)))
@@ -799,13 +838,14 @@ struct App : Palette {
         caption(Example,allLines()?L"Play all":L"Hear example");
         caption(ReviewSwitch,review?L"Sentences":L"Scores");
         enable(ReviewSwitch,idle);
+        enable(CheckMic,idle);
         enable(Replay,idle&&!take.empty());
         enable(WordBox,idle&&!last.words.empty()); enable(WordPlay,idle&&!last.words.empty());
         enable(Pause,running && !control.cancel); enable(Skip,running && !control.cancel); enable(End,running);
         caption(Pause,paused?L"Resume":L"Pause");
         bool listening=job==Task::Record && control.phase==Phase::Listening && !control.submit;
         caption(MainAction,listening?L"Submit reply":busy?(study?L"Stop":L"Working\u2026"):
-            running?(paused?L"Retry turn":L"Next turn\u2026"):study?(take.empty()?(allLines()?L"Record all sentences":L"Record my voice"):L"Record again"):
+            running?(paused?L"Retry turn":L"Next turn\u2026"):silentReview()?L"Try again":study?(take.empty()?(allLines()?L"Record all sentences":L"Record my voice"):L"Record again"):
             finished?L"Practice again":L"Start conversation");
         enable(MainAction,!control.cancel && (listening || (busy && study) || (!busy && (!running||paused))));
         InvalidateRect(window,nullptr,FALSE);
@@ -842,11 +882,11 @@ struct App : Palette {
     }
     void reset() {
         studyNextAt=0;
-        showingScore=false;
+        showingScore=false; expanded=true; skippedBots.clear();
         ensureRole();
         botStage=Waiting;
         running=false; paused=false; finished=false; advanceAt=0; turn=study&&!allLines()?max(0,selected(LineBox)):0;
-        review=false;
+        silent=false; review=false;
         SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:turn+1,0);
         if(turn==0) SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
         mark=-1; take.clear(); last=Report(); reviews.clear(); scores.clear(); textScores.clear(); soundScores.clear(); std::fill(bars.begin(),bars.end(),0);
@@ -918,6 +958,7 @@ struct App : Palette {
             }
         }
     }
+    #include "conversation_review.h"
     void showMistakes(const Mistakes& list,bool right=false) {
         wstring counts=language()==Language::Mandarin?L"Character mistakes   ":L"Word mistakes   ";
         counts+=num(int(list.words.size()))+L"      Pronunciation flags   ";
@@ -949,6 +990,13 @@ struct App : Palette {
         take=std::move(out.audio); last=std::move(out.report); review=true;
         clearText(); SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
         append(scoreSummary(last.score,last.match,last.pronunciation,last.similarity),accent,12,true);
+        if(allLines()) {
+            Mistakes issues;
+            collect(issues,last,-1);
+            if(english() && last.pronunciation<0)
+                append(L"Total uses word match. Pronunciation could not be aligned.",amber,10);
+            showMistakes(issues);
+        }
         if(!last.source.empty()) append(L"Reference    "+wide(last.source),muted,10);
         if(!allLines()) appendOriginal(line());
         else {
@@ -972,7 +1020,11 @@ struct App : Palette {
         SendMessageW(get(Results),WM_VSCROLL,SB_TOP,0);
         if(english()) status=L"Practice estimate. Accent, noise and alignment can affect the scores.";
         int policy=selected(StudyProgress),goal=selected(StudyGoal)+1;
-        if(policy<=0 || allLines() || customStudy() || (english() && last.pronunciation<0)
+        if(allLines()) {
+            status=L"Scroll for mistakes and your transcript. Show details opens individual line and sound scores.";
+            return;
+        }
+        if(policy<=0 || customStudy() || (english() && last.pronunciation<0)
            || GetForegroundWindow()!=window) return;
         if(!Progression::advance(policy,last.score,goal*10,turn,lineCount(),false)) {
             status=policy==Progression::PassScore && last.score<goal*10 ?
@@ -1017,7 +1069,8 @@ struct App : Palette {
                 collect(list,answer.report,answer.index,answer.skipped);
             }
             detailRun=runs.size();
-            showMistakes(list);
+            if(!allLines()) showMistakes(list);
+            else append(L"Sentence and sound scores",accent,12,true);
             if(study) appendStudyDetails();
             scrollReview(runs[detailRun].start);
         }
@@ -1025,7 +1078,7 @@ struct App : Palette {
     }
     void importWave(const wstring& path) {
         try {
-            auto audio=loadWave(path,studySeconds()); review=false;
+            auto audio=loadWave(path,studySeconds()); silent=false; review=false;
             clearText(); take.clear(); last=Report();
             SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
             begin(Task::Record,std::move(audio));
@@ -1076,6 +1129,7 @@ struct App : Palette {
             checkLicense();
             if(picking || !entitlement.permits(language())) {sync();return;}
         }
+        scoreReady=false;
         control.reset(); std::fill(bars.begin(),bars.end(),0); advanceAt=0;
         Line entry=line();
         if(!allLines()) useImported(entry,turn);
@@ -1083,6 +1137,7 @@ struct App : Palette {
         auto target=entry.text;
         bool single=study;
         bool whole=allLines();
+        if(whole && task!=Task::Playback) cueLine(0);
         vector<Line> script;
         vector<int> voices;
         if(whole) {
@@ -1102,6 +1157,10 @@ struct App : Palette {
         status=task==Task::Record?L"Opening microphone\u2026":L"Preparing audio\u2026";
         work.start([this,task,target,entry,policy,clip,single,lang,evaluation,speaker,speed,volume,limit,whole,script,voices]() mutable -> Outcome {
             Outcome out;
+            if(task==Task::Probe) {
+                out.audio=Microphone().capture(control,3,false);
+                return out;
+            }
             if(task==Task::Record) {
                 Audio recorded;
                 if(!whole) recorded=recordedExample(entry.reference,policy);
@@ -1115,8 +1174,13 @@ struct App : Palette {
                     control.phase=Phase::Scoring;
                     out.audio=std::move(clip);
                 } else out.audio=Microphone().capture(control,limit,!whole && (single||evaluation==Mode::Advanced));
-                if(!control.cancel && (!out.audio.empty()||single))
-                    out.report=whole?speech->passage(script,out.audio,lang,policy,speed):speech->evaluate(target,out.audio,evaluation,single,lang,&recorded,speaker,speed);
+                if(!control.cancel && single && silentTake(out.audio)) {
+                    out.audio.clear();
+                    return out;
+                }
+                if(!control.cancel && !out.audio.empty())
+                    out.report=whole?speech->passage(script,out.audio,lang,policy,speed,
+                        std::bind(&App::publishScore,this,std::placeholders::_1)):speech->evaluate(target,out.audio,evaluation,single,lang,&recorded,speaker,speed);
             } else if(whole && task==Task::Sample) {
                 for(size_t i=0;i<script.size()&&!control.cancel;++i) {
                     control.phase=Phase::Loading;
@@ -1159,7 +1223,8 @@ struct App : Palette {
         }
         begin(mine()?Task::Record:Task::Bot);
     }
-    void complete(const Report& report,bool skipped=false) {
+    void complete(const Report& report,bool skipped=false,Audio* audio=NULL) {
+        if(skipped && !mine()) skippedBots.push_back(turn);
         bool me=mine();
         if(me) appendSpeaker(turn,true);
         else announceBot();
@@ -1187,7 +1252,8 @@ struct App : Palette {
             if(!report.source.empty()) append(L"Reference    "+wide(report.source),muted,10,false,true);
             append(scoreSummary(scores.back(),textScores.back(),skipped?-1:report.pronunciation,sound),accent,11,true,true);
             Attempt answer={turn,skipped,report};
-            reviews.push_back(answer);
+            if(audio && audio->size()<=60*16000) answer.audio.swap(*audio);
+            reviews.push_back(std::move(answer));
         }
         advanceTurn();
     }
@@ -1198,21 +1264,10 @@ struct App : Palette {
             running=false; finished=true; paused=false; advanceAt=0;
             mark=rounded(average(scores));
             personal=max(mark,bestTenths()); save(bestKey()+L".Tenths",personal); scoredAt=GetTickCount64();
-            vector<double> pronunciation;
-            for(size_t j=0;j<reviews.size();++j) {
-                const Attempt& answer=reviews[j];
-                if(answer.report.pronunciation>=0) pronunciation.push_back(answer.report.pronunciation);
-                if(checked(HideMine)) {
-                    appendSpeaker(answer.index,false);
-                    appendOriginal(unit().lines[answer.index]);
-                    if(answer.skipped) append(L"Skipped",muted,10);
-                    else appendHeard(answer.report);
-                }
-            }
-            append(scoreSummary(mark,average(textScores),average(pronunciation),average(soundScores)),accent,12,true);
-            summaryStart=runs.back().start;
-            scrollReview(summaryStart);
-            status=L"Scroll up for replies. Skipped turns score zero. Pronunciation averages aligned replies only.";
+            showingScore=expanded=true;
+            SetScrollPos(get(ReviewChat),SB_VERT,0,FALSE);
+            SetScrollPos(get(ReviewScores),SB_VERT,0,FALSE);
+            status=wide(feedback(rounded(mark/10.)))+L"    Best "+points(personal)+L"    Skipped replies count as zero.";
         } else {
             ++turn;
             paused=false; advanceAt=GetTickCount64()+(me?1200:500);
@@ -1260,7 +1315,7 @@ struct App : Palette {
                 }
             }
             if(advanceAt && GetTickCount64()>=advanceAt) beginTurn();
-            if(finished && GetTickCount64()-scoredAt<1100) InvalidateRect(window,nullptr,FALSE);
+            if(finished && GetTickCount64()-scoredAt<1100) InvalidateRect(get(ReviewScores),nullptr,FALSE);
             return;
         }
         if(!work.ready()) {
@@ -1270,17 +1325,19 @@ struct App : Palette {
                 int left=control.seconds.load();
                 status=control.submit?L"Submitting\u2026":L"\u25cf  Listening    \u00b7    "+(left?num(left)+L" s remaining":L"Submit when ready");
             }
-            if(p==Phase::Scoring) status=L"Evaluating your reply on this computer\u2026";
+            if(p==Phase::Scoring) {
+                if(allLines() && scoreReady) {
+                    scoreReady=false;
+                    studyResult(preview);
+                    sync();
+                }
+                status=review && allLines()?L"Scores ready. Comparing reference audio...":L"Evaluating your reply on this computer...";
+            }
+            if(job==Task::Probe) status=L"Speak for three seconds to check the microphone...";
             if(p==Phase::Playing) status=job==Task::Bot?wide(names[roleOf(line())])+L" is speaking\u2026":L"Playing audio\u2026";
             int playingLine=control.exampleLine.load();
             if(p==Phase::Playing && allLines() && job==Task::Sample && playingLine>0 && turn!=playingLine-1) {
-                turn=playingLine-1;
-                RECT row,viewport;
-                GetClientRect(get(SentenceList),&viewport);
-                SendMessageW(get(SentenceList),LB_GETITEMRECT,playingLine,reinterpret_cast<LPARAM>(&row));
-                if(row.top<0 || row.bottom>viewport.bottom)
-                    SendMessageW(get(SentenceList),LB_SETTOPINDEX,playingLine,0);
-                InvalidateRect(get(SentenceList),NULL,FALSE);
+                cueLine(playingLine-1);
             }
             if(control.audioActive()) {
                 rotate(bars.begin(),bars.begin()+1,bars.end());
@@ -1288,14 +1345,14 @@ struct App : Palette {
             }
             if(p==Phase::Finished) status=L"Playback finished.";
             bool canSubmit=job==Task::Record && p==Phase::Listening && !control.submit;
-            caption(MainAction,canSubmit?L"Submit reply":study?L"Stop":L"Working\u2026");
-            enable(MainAction,canSubmit||study);
+            caption(MainAction,canSubmit?L"Submit reply":study && !control.submit?L"Stop":L"Working\u2026");
+            enable(MainAction,canSubmit||(study && !control.submit));
             InvalidateRect(window,nullptr,FALSE);
             return;
         }
         Task::Value done=job; job=Task::None;
-        if(allLines()) {
-            turn=0;
+        if(allLines() && done!=Task::Playback) {
+            cueLine(0);
             SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
             InvalidateRect(get(SentenceList),NULL,FALSE);
         }
@@ -1305,7 +1362,27 @@ struct App : Palette {
         }
         try {
             auto out=work.get();
-            if(running) complete(out.report,done==Task::Record && out.audio.empty());
+            if(done==Task::Probe) {
+                status=silentTake(out.audio)?L"No sound detected. Check your input device and microphone volume.":L"Microphone picked up sound. Try again.";
+            }
+            else if(running) complete(out.report,done==Task::Record && out.audio.empty(),&out.audio);
+            else if(done==Task::Record && out.audio.empty()) {
+                silent=review=expanded=true;
+                take.clear(); last=Report(); studyNextAt=0;
+                string original;
+                for(int i=0;i<(allLines()?lineCount():1);++i)
+                    original+=(i?" ":"")+(allLines()?unit().lines[i]:line()).text;
+                last.compare(original,"");
+                SetScrollPos(get(ReviewChat),SB_VERT,0,FALSE);
+                SetScrollPos(get(ReviewScores),SB_VERT,0,FALSE);
+                status=L"No speech detected. Check your microphone or speak closer and try again.";
+            }
+            else if(done==Task::Record && allLines() && review && take.empty()) {
+                // Keep the user's scroll position while the last measurement arrives.
+                take.swap(out.audio);
+                last=std::move(out.report);
+                status=last.similarity>=0?wide(last.source)+L" similarity   "+points(last.similarity)+L"     Show details for sentence scores.":L"Reference comparison unavailable. Scores are ready.";
+            }
             else if(done==Task::Record) studyResult(out);
             else status=L"Ready to practice.";
         } catch(const exception& e) {
@@ -1384,6 +1461,7 @@ struct App : Palette {
             InvalidateRect(get(id),nullptr,FALSE);
         if(id==SentenceList && event==LBN_SELCHANGE) {
             int row=int(SendMessageW(get(SentenceList),LB_GETCURSEL,0,0));
+            if(allLines() && job==Task::Record && row>0) {cueLine(row-1); sync();}
             if(job!=Task::None || running || row<0) {
                 SendMessageW(get(SentenceList),LB_SETCURSEL,allLines()?0:turn+1,0);
                 return;
@@ -1414,6 +1492,15 @@ struct App : Palette {
             reset(); return;
         }
         if(event!=BN_CLICKED || after!=After::None) return;
+        if((id==CueBack || id==CueNext) && allLines() && (job==Task::None || job==Task::Record)) {
+            cueLine(turn+(id==CueNext?1:-1)); sync(); return;
+        }
+        if(id==ScoreDetails && !study && finished) {
+            expanded=!showingScore || !expanded;
+            showingScore=true;
+            SetScrollPos(get(ReviewScores),SB_VERT,0,FALSE);
+            sync(); return;
+        }
         if(id==PersonScore && !study && (running || finished)) {
             showingScore=!showingScore;
             sync();
@@ -1424,7 +1511,8 @@ struct App : Palette {
         if(id==Skip) {interrupt(After::Pass);return;}
         if(job!=Task::None) {
             if(id==MainAction) {
-                if(job==Task::Record && control.phase==Phase::Listening && !control.submit) control.submit=true;
+                if(job==Task::Record && control.submit) return;
+                if(job==Task::Record && control.phase==Phase::Listening) control.submit=true;
                 else if(study) interrupt(After::Stop);
             }
             return;
@@ -1457,7 +1545,12 @@ struct App : Palette {
             SetFocus(get(focus));
             return;
         }
-        if(id==ScoreDetails && ((study && review) || finished)) {toggleDetails();return;}
+        if(id==CheckMic && silentReview()) {begin(Task::Probe);return;}
+        if(id==ScoreDetails && silentReview()) {
+            expanded=!expanded; SetScrollPos(get(ReviewScores),SB_VERT,0,FALSE);
+            sync();return;
+        }
+        if(id==ScoreDetails && study && review) {toggleDetails();return;}
         if(id==ReviewSwitch) {review=!review;sync();return;}
         if(id>=FirstGrade && id<FirstGrade+GradeCount) {
             grade=id-FirstGrade+1;
@@ -1469,7 +1562,7 @@ struct App : Palette {
             settings(true);
             if(study) {
                 if(allLines()) SendMessageW(get(SentenceList),LB_SETTOPINDEX,0,0);
-                review=false; take.clear(); last=Report(); clearText();
+                silent=false; review=false; take.clear(); last=Report(); clearText();
                 SendMessageW(get(WordBox),CB_RESETCONTENT,0,0);
                 begin(Task::Record);
             } else {

@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <functional>
 #include <stdexcept>
 #include <algorithm>
 #include <cmath>
@@ -73,6 +74,7 @@ inline int promptRole(const std::vector<Unit>& units,const std::string& text,int
     return match<0?fallback:match;
 }
 typedef std::vector<float> Audio;  // mono at 16 kHz, [-1,1]
+bool silentTake(const Audio& samples);
 typedef std::vector<std::array<float,43> > Logits;
 struct Phone {
     std::string ipa, rival;
@@ -142,7 +144,8 @@ public:
     Audio speak(const std::string& text,int speaker=0,float speed=1.f,Language::Value lang=Language::English);
     std::string transcribe(const Audio& audio,Language::Value lang=Language::English);
     Audio example(const Line& line,int speaker,float speed,Language::Value lang,int policy);
-    Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang,int policy=Reference::Auto,float speed=1.f);
+    Report passage(const std::vector<Line>& lines,const Audio& audio,Language::Value lang,int policy=Reference::Auto,float speed=1.f,
+        std::function<void(const Report&)> scored=std::function<void(const Report&)>());
     Report assessPhones(const std::string& script,const Audio& audio);
     Report evaluate(const std::string& script,const Audio& audio,Mode::Value mode,bool study,Language::Value lang=Language::English,const Audio* recorded=NULL,int speaker=0,float speed=1.f);
 };

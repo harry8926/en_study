@@ -274,59 +274,65 @@ Audio Speech::example(const Line& line,int speaker,float speed,Language::Value l
     return audio;
 }
 
-Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Value lang,int policy,float speed) {
+Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Value lang,int policy,float speed,
+                       function<void(const Report&)> scored) {
     if(lines.empty() || audio.size()<4800) throw runtime_error("Read the entire unit and submit again.");
     string script;
     for(size_t i=0;i<lines.size();++i) script+=(i?" ":"")+lines[i].text;
     Report result;
-    Audio reference;
-    size_t files=0;
-    for(size_t i=0;i<lines.size();++i) {
-        Audio part=recordedExample(lines[i].reference,policy);
-        if(part.empty()) part=speak(lines[i].text,max(0,lines[i].voice),speed,lang);
-        else ++files;
-        reference.insert(reference.end(),part.begin(),part.end());
+    // Recognition, forced alignment and reference comparison can fail independently.
+    const string transcript=transcribe(audio,lang);
+    if(lang==Language::English) try {
+        if(!impl->model) {
+            unique_ptr<Hubert> m(new Hubert);
+            m->open();
+            impl->model=std::move(m);
+        }
+        Logits frames;
+        // Keep windows under 15 seconds. Cut near quiet pauses on the 20 ms
+        // frame grid, with one extra frame of context for the convolution.
+        size_t start=0;
+        while(start<audio.size()) {
+            size_t end=audio.size();
+            if(end-start>240000) {
+                double best=1e100;
+                for(size_t i=start+160000;i<=start+233600;i+=320) {
+                    double energy=inner_product(audio.begin()+i-800,audio.begin()+i+800,audio.begin()+i-800,0.);
+                    if(energy<=best) {best=energy;end=i+320;}
+                }
+            }
+            if(end-start<4800) break;
+            Logits rows=impl->model->infer(Audio(audio.begin()+start,audio.begin()+end));
+            frames.insert(frames.end(),rows.begin(),rows.end());
+            if(end==audio.size()) break;
+            start+=rows.size()*320;
+        }
+        try {result=impl->lexicon.passage(lines,frames);}
+        catch(const AlignmentError&) {result.lineScores.assign(lines.size(),-1);}
+        if(find(result.lineScores.begin(),result.lineScores.end(),-1)!=result.lineScores.end())
+            result.heardPhones=Report::detectedPhones(frames);
+    } catch(const runtime_error&) {
+        result.lineScores.assign(lines.size(),-1);
     }
-    const string generated=lang==Language::Mandarin?"TTS":"Piper";
-    const string source=!files?generated:files==lines.size()?"MP3":"MP3 + "+generated;
-    if(lang!=Language::English) {
-        result.compare(script,transcribe(audio,lang));
-        result.score=result.match;
+    result.compare(script,transcript);
+    if(result.pronunciation<0) result.score=result.match;
+    if(scored) scored(result);
+    try {
+        Audio reference;
+        size_t files=0;
+        for(size_t i=0;i<lines.size();++i) {
+            Audio part=recordedExample(lines[i].reference,policy);
+            if(part.empty()) part=speak(lines[i].text,max(0,lines[i].voice),speed,lang);
+            else ++files;
+            reference.insert(reference.end(),part.begin(),part.end());
+        }
+        const string generated=lang==Language::Mandarin?"TTS":"Piper";
+        const string source=!files?generated:files==lines.size()?"MP3":"MP3 + "+generated;
         result.similarity=basicSimilarity(audio,reference);
         result.source=source;
-        return result;
+    } catch(const runtime_error&) {
+        result.source="Audio comparison unavailable";
     }
-    if(!impl->model) {
-        unique_ptr<Hubert> m(new Hubert);
-        m->open();
-        impl->model=std::move(m);
-    }
-    Logits frames;
-    // Keep windows under 15 seconds. Cut near quiet pauses on the 20 ms
-    // frame grid, with one extra frame of context for the convolution.
-    size_t start=0;
-    while(start<audio.size()) {
-        size_t end=audio.size();
-        if(end-start>240000) {
-            double best=1e100;
-            for(size_t i=start+160000;i<=start+233600;i+=320) {
-                double energy=inner_product(audio.begin()+i-800,audio.begin()+i+800,audio.begin()+i-800,0.);
-                if(energy<=best) {best=energy;end=i+320;}
-            }
-        }
-        if(end-start<4800) break;
-        Logits rows=impl->model->infer(Audio(audio.begin()+start,audio.begin()+end));
-        frames.insert(frames.end(),rows.begin(),rows.end());
-        if(end==audio.size()) break;
-        start+=rows.size()*320;
-    }
-    try {result=impl->lexicon.passage(lines,frames);}
-    catch(const AlignmentError&) {result.lineScores.assign(lines.size(),-1);}
-    if(find(result.lineScores.begin(),result.lineScores.end(),-1)!=result.lineScores.end())
-        result.heardPhones=Report::detectedPhones(frames);
-    result.compare(script,transcribe(audio,lang));
-    result.similarity=basicSimilarity(audio,reference);
-    result.source=source;
     return result;
 }
 

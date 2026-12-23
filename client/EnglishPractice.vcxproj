@@ -65,6 +65,7 @@
     <ClInclude Include="src\speech\model.h" />
     <ClInclude Include="src\licensing\license.h" />
     <ClInclude Include="src\ui\modern.h" />
+    <ClInclude Include="src\ui\conversation_review.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="..\shared\signature.h" />
     <ClInclude Include="..\shared\model_keys.h" />

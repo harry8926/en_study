@@ -114,7 +114,15 @@ int main(int argc,char** argv) {
         assert(lines[4].speakerVoice(Language::English,4)==66 && lines[5].role==1);
         for(size_t i=0;i<lines.size();++i) assert(lines[i].text==units[0].lines[i].text);
     }
+    assert(silentTake(Audio()) && silentTake(Audio(16000,0.f)));
+    assert(silentTake(Audio(16000,.001f)));
+    assert(!silentTake(loadWave(projectDir()+"tests/bride.wav")));
     Report diff;
+    diff.compare("Look at that bright red bicycle!", "");
+    assert(diff.match==0 && diff.pronunciation<0 && diff.differences.size()==6);
+    assert(diff.differences.front().expected=="look" && diff.differences.back().expected=="bicycle");
+    diff.compare("你好世界", "");
+    assert(diff.differences.size()==4 && diff.match==0);
     diff.compare("Look at that bright red bicycle!", "Look at that bride red bicycle.");
     assert(diff.differences.size()==1 && diff.differences[0].position==4);
     assert(diff.differences[0].expected=="bright" && diff.differences[0].heard=="bride");
@@ -282,6 +290,17 @@ int main(int argc,char** argv) {
         Audio reading; vector<Line> script=units[0].lines;
         for(auto& l:script) { auto part=speech.speak(l.text,4,.96f); reading.insert(reading.end(),part.begin(),part.end()); reading.insert(reading.end(),3200,0.f); }
         auto whole=speech.passage(script,reading,Language::English);
+        // A short take must publish transcript feedback before reference comparison.
+        auto shortScript=script;
+        for(auto& line:shortScript) line.reference=projectDir()+"tests/bride.mp3";
+        bool shown=false;
+        auto partial=speech.passage(shortScript,loadWave(projectDir()+"tests/bride.wav"),Language::English,
+            Reference::Auto,1.f,[&](const Report& r) {
+                assert(r.similarity<0 && r.pronunciation<0 && !r.heard.empty());
+                assert(r.score==r.match && !r.differences.empty());
+                shown=true;
+            });
+        assert(shown && partial.similarity>=0);
         assert(whole.source=="Piper" && whole.similarity>=0);
         cout<<"Full reading: "<<reading.size()/16000.<<" seconds, "<<whole.score<<" / 100"<<endl;
         assert(reading.size()>240000 && !whole.heard.empty() && whole.lineScores.size()==12 && whole.score>50);

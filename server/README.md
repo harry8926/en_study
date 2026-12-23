@@ -74,6 +74,34 @@ $env:DB_PASSWORD = (Get-Credential -UserName english -Message 'MySQL password').
 
 A saved password is plain text. Restrict file access to the server account and trusted administrators. Keep the file outside `frontend`. Keep your local copy when upgrading. The packages contain only the example. Dashboard and student passwords are separate from the database password.
 
+### Optional .env file
+
+The server reads process environment variables. Node 12 does not automatically load `.env`. From the server directory, copy [.env.example](.env.example) to `.env` and set your MySQL password. Keep one literal `KEY=value` per line without quotes. The following commands load the values into the current shell and override matching `server.conf` settings.
+
+**Bash**
+
+```bash
+if [ ! -e .env ]; then (umask 077 && cp .env.example .env); fi
+# Edit .env before continuing.
+while IFS= read -r line || [[ -n $line ]]; do
+  [[ $line =~ ^[A-Z_]+= ]] && export "${line%$'\r'}"
+done < .env
+```
+
+**PowerShell**
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+Get-Content .env -Encoding UTF8 | ForEach-Object {
+    if ($_ -cmatch '^([A-Z_]+)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+    }
+}
+```
+
+Follow the initialization steps below for a new database. For an existing installation, run `npm run start:node` or `npm run start:windows`. Open [the dashboard](http://127.0.0.1:18765/) when using the example ports. Reload the file in a fresh shell after changes. Git ignores `.env`. Keep it private and outside `frontend`.
+
 ### Initialize and run
 
 For a new installation, set the first administrator password in PowerShell. Use 10–128 characters.
@@ -300,11 +328,30 @@ Staff access spans all classes on this server. Only grant it to people authorize
 4. Choose **Download Excel** (.xlsx) or **Download CSV** (UTF-8). Both exports contain the entire roster even when filtered. The browser displays local times. Exports label times in UTC.
 5. After submissions, choose **Tests → Finish test → Archive**. Active timed attempts must finish or expire before archiving. Started untimed attempts also submit on closure. Archived tests leave the live list. Their scores and event history stay in MySQL. Use **Archive → Report** to review results or **Restore** to return a test to the closed list. Reopening retains earlier submissions. Create a new test for a retake.
 
+## Example reading tests
+
+[Dashboard example](../tests/test-examples.png)
+
+Sign in as a teacher or administrator. Open **Tests → Use an example test**, select a language and preview the five prompts.
+
+| Language | Test | First sentence | Grading unit |
+| --- | --- | --- | --- |
+| EN | A trip to the sea | We are going to the seaside. | Word |
+| RU | Поезд к морю | Мы едем к морю. | Word |
+| ZH | 坐火车去海边 | 我们去海边。 | Chinese character |
+
+1. Click **Load example**. The dashboard reuses exact sentence matches, adds missing cards to Materials, fills the test name and selects the five cards in order. You can edit the selection. Use one language per test.
+2. Enter a class name, choose students and optionally set the time. Select **Create closed test**, then **Open test** when ready. Repeat for each language. Loading an example alone never assigns a test.
+3. On Windows choose the matching licensed language on the Home screen before opening **Test room**. Select the assignment and start reading. For a different language, leave the test before switching.
+4. After submission, use **Show details** for transcript differences. English also offers local phoneme feedback. Russian grading ignores case and treats ё and е alike. Mandarin grading compares Chinese characters and ignores punctuation. Stress and tones are ungraded.
+
+The [example sentences](frontend/js/examples.js) ship with the dashboard. The server detects language from the script and returns `language` (`en`, `ru` or `zh`) in the student test list. No database migration or example student account is required. Upgrade the dashboard, backend and Windows client together.
+
 ## Organize a test
 
 1. Visit [the teacher dashboard](http://127.0.0.1:18764/). Sign in with the teacher account.
 2. In **Students**, create a username and password. Edit to rename or disable access. Administrators can also reset the password. Edits revoke existing sessions. Delete is available for accounts without assignments.
-3. In **Materials**, add a short English sentence, title and optional study note per card. Students can browse all cards and hear them with Piper. Use sentences that can be read in 15 seconds. Editing or deleting a card leaves assigned tests unchanged.
+3. In **Materials**, add a short English, Russian or Mandarin sentence, title and optional study note per card. Students can browse all cards and hear them with Piper. Use sentences that can be read in 15 seconds. Editing or deleting a card leaves assigned tests unchanged.
 4. In **Tests**, enter the class name, test name and a time limit in whole minutes (1–1440, or 0 for unlimited). Check cards in reading order and select students. Create the closed test, then click **Open test**. Finishing a test submits saved work for all started attempts. Delete is available for unused closed tests. Create a new assignment for a retake.
 5. In **Live tests**, filter by test or stage and search by username. The table refreshes every two seconds. Each row shows the last recorded stage, progress, score and last activity. Open **Details** for the full event history and per-sentence results. The stage shows the latest recorded activity.
 
@@ -350,7 +397,11 @@ Use the /api prefix, JSON request bodies and an Authorization header containing 
 | GET /admin/monitor | Student, test, stage, answer count, last update, provisional `live_score` and submitted `score` (null when unavailable) |
 | GET /admin/monitor/:id | Event log and final result for an attempt |
 
-The server stores transcripts, timestamps and results in MySQL. No microphone audio is uploaded. Protect database backups and limit access to the teacher accounts. The server compares normalized transcript words to each script by edit distance, rounds each score to 0–100 and averages the sentence scores. This is a reading accuracy exercise. It does not measure phoneme quality or authenticate that a transcript came from live speech. Local Study still offers phoneme-level scoring.
+**Student review.** On both backends, attempt responses include a `details` array only at the `submitted` stage. Each entry contains the original `prompt`, saved `transcript` and word-match `score` from 0 to 100. Automatic submissions include unanswered prompts with empty transcripts and zero scores. The same saved details are available on a repeat result request or permitted re-entry. No schema change is needed.
+
+In the Windows Test room, select **Show details** after submission, then **Previous** or **Next**. The local pronunciation analysis uses clips from the current session. Leaving the test discards the clips and acoustic feedback.
+
+The server stores transcripts, timestamps and results in MySQL. No microphone audio is uploaded. Protect database backups and limit access to the teacher accounts. The server compares normalized transcript words to each script by edit distance, rounds each score to 0–100 and averages the sentence scores. This is a reading accuracy exercise. It does not measure phoneme quality or authenticate that a transcript came from live speech. The Windows client offers local English pronunciation feedback in the submitted test review. This does not change the stored grade.
 
 ## Tests
 

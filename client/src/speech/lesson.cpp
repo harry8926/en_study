@@ -200,6 +200,21 @@ double wordMatch(const string& target,const string& heard) {
     vector<string> a=comparisonTokens(target);
     return matchPercent(a.size(),distanceOf(a,comparisonTokens(heard)));
 }
+// Apply the same 20 ms energy gate to microphone and imported Study audio.
+bool silentTake(const Audio& samples) {
+    size_t first=samples.size(),last=0;
+    for(size_t i=0;i<samples.size();i+=320) {
+        size_t end=min(i+320,samples.size());
+        double power=0;
+        for(size_t j=i;j<end;++j) power+=double(samples[j])*samples[j];
+        if(power>(100./32768)*(100./32768)*(end-i)) {
+            first=min(first,i);
+            last=end;
+            if(last-first>=3200) return false;
+        }
+    }
+    return true;
+}
 void Report::compare(const string& target,const string& transcript) {
     heard=transcript;
     differences.clear();
