@@ -12,6 +12,7 @@
 #endif
 #include <richedit.h>
 #include <commctrl.h>
+#include <uxtheme.h>
 #include "themes.h"
 #include "ui_metrics.h"
 #include "window_mode.h"
@@ -240,7 +241,7 @@ struct App : Palette {
           review(false), silent(false), detailRun(0), summaryStart(0), study(true), running(false),
           paused(false), finished(false), showingScore(false), followChat(false), turnStage(Waiting), turn(0),
           mark(-1), personal(-1), advanceAt(0), scoredAt(0), studyNextAt(0), job(Task::None), smallFont(NULL),
-          brand(NULL), shownPicture(0), editing(false), hot(NULL), after(After::None) {
+          brand(NULL), tooltip(NULL), editing(false), hot(NULL), after(After::None) {
         std::fill(bars.begin(), bars.end(), 0);
     }
 
@@ -424,6 +425,9 @@ struct App : Palette {
         if (!w)
             throw runtime_error("Unable to create a Windows control.");
         controls[id] = w;
+        // Buttons, text boxes and lists may paint outside their own area by default.
+        // Turn that off, so that Settings can scroll them behind its header and footer.
+        SetClassLongPtrW(w, GCL_STYLE, GetClassLongPtrW(w, GCL_STYLE) & ~LONG_PTR(CS_PARENTDC));
         if ((!lstrcmpiW(type, L"BUTTON") || !lstrcmpiW(type, L"COMBOBOX")) &&
             !SetWindowSubclass(w, hoverProc, HOOK_HOVER, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to initialize control hover.");
@@ -595,6 +599,10 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (HIWORD(wp) == BN_CLICKED)
                 RedrawWindow(hwnd, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
             return 0;
+        case WM_NOTIFY:
+            if (app->showHint(reinterpret_cast<NMHDR *>(lp)))
+                return 0;
+            break;
         case WM_MEASUREITEM: {
             auto d = reinterpret_cast<MEASUREITEMSTRUCT *>(lp);
             if (d->CtlType == ODT_LISTBOX) {

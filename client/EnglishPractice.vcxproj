@@ -38,7 +38,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <TargetMachine>MachineX64</TargetMachine>
-      <AdditionalDependencies>ole32.lib;oleaut32.lib;strmiids.lib;uuid.lib;winhttp.lib;bcrypt.lib;ncrypt.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ole32.lib;oleaut32.lib;strmiids.lib;uuid.lib;winhttp.lib;bcrypt.lib;ncrypt.lib;advapi32.lib;crypt32.lib;comctl32.lib;gdiplus.lib;winmm.lib;comdlg32.lib;shell32.lib;gdi32.lib;user32.lib;uxtheme.lib;$(ProjectDir)..\..\desktop\sdk\windows\sherpa-onnx-c-api.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -68,7 +68,7 @@
     <ClInclude Include="src\ui\ui_metrics.h" />
     <ClInclude Include="src\ui\ui_text.h" />
     <ClInclude Include="src\ui\images.h" />
-    <ClInclude Include="src\ui\background.inl" />
+    <ClInclude Include="src\ui\tooltips.inl" />
     <ClInclude Include="src\app_values.h" />
     <ClInclude Include="src\ui\activation.inl" />
     <ClInclude Include="src\ui\audio_files.inl" />
@@ -144,11 +144,6 @@
     <None Include="res\icons\check.svg" />
     <None Include="res\icons\sidebar_open.svg" />
     <None Include="res\icons\sidebar_closed.svg" />
-    <None Include="res\themes\light.png" />
-    <None Include="res\themes\dark.png" />
-    <None Include="res\themes\ocean.png" />
-    <None Include="res\themes\forest.png" />
-    <None Include="res\themes\rose.png" />
     <ResourceCompile Include="EnglishPractice.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

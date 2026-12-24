@@ -36,7 +36,7 @@
     <ClInclude Include="src\ui\ui_metrics.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\ui_text.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\images.h"><Filter>Interface</Filter></ClInclude>
-    <ClInclude Include="src\ui\background.inl"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\tooltips.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\app_values.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\activation.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\audio_files.inl"><Filter>Interface</Filter></ClInclude>
@@ -112,11 +112,6 @@
     <None Include="res\icons\check.svg"><Filter>Resources</Filter></None>
     <None Include="res\icons\sidebar_open.svg"><Filter>Resources</Filter></None>
     <None Include="res\icons\sidebar_closed.svg"><Filter>Resources</Filter></None>
-    <None Include="res\themes\light.png"><Filter>Resources</Filter></None>
-    <None Include="res\themes\dark.png"><Filter>Resources</Filter></None>
-    <None Include="res\themes\ocean.png"><Filter>Resources</Filter></None>
-    <None Include="res\themes\forest.png"><Filter>Resources</Filter></None>
-    <None Include="res\themes\rose.png"><Filter>Resources</Filter></None>
     <ResourceCompile Include="EnglishPractice.rc"><Filter>Resources</Filter></ResourceCompile>
   </ItemGroup>
 </Project>

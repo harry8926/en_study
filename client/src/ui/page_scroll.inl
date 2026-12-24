@@ -6,6 +6,9 @@ int pageTop, railTop;
 int pageKey, railKey;
 int wheelRest;
 map<int, RECT> wanted, applied; // logical position, device position including scrolling
+map<int, RECT> clipped;         // visible part of controls behind the header or the footer
+
+#define CONTROL_MAX_SIZE 32767 // larger than any control
 
 enum RailKind { RailNone, RailSettings, RailUnits };
 
@@ -92,17 +95,48 @@ static bool sidebarControl(int id) {
            id == StudyGoal || id == AudioSource || id == UnitScroll || id == PageScroll;
 }
 
+// The title row and the buttons of Settings stay in place while the panels scroll between them.
+static bool headerControl(int id) { return id == FullScreen || id == ThemeBox; }
+static bool footerControl(int id) { return id == Devices || id == Done; }
+
+bool settingsPage() const { return editing && !picking && !onLicense && !room.visible; }
+int headerHeight() const { return settingsPage() ? UI_SETTINGS_HEADER_HEIGHT : 0; }
+int footerHeight() const { return settingsPage() ? UI_SETTINGS_FOOTER_HEIGHT : 0; }
+
+// Hide the parts of a control behind the header and the footer.
+void clipControl(int id, int top, int bottom) {
+    const RECT area = bounds(0, top, CONTROL_MAX_SIZE, bottom);
+    const RECT whole = bounds(0, 0, CONTROL_MAX_SIZE, CONTROL_MAX_SIZE);
+    const RECT before = clipped.count(id) ? clipped[id] : whole;
+    if (EqualRect(&area, &before))
+        return;
+    clipped[id] = area;
+    // Windows owns the region after this call.
+    SetWindowRgn(get(id), EqualRect(&area, &whole) ? NULL : CreateRectRgnIndirect(&area), TRUE);
+}
+
 // Never copy the old picture. It can contain parts of controls that moved before this one.
 void applyPlace(int id) {
     const RECT &r = wanted[id];
-    int shift = sidebarControl(id) ? 0 : px(pageTop);
+    const bool fixed = sidebarControl(id) || headerControl(id) || footerControl(id);
+    const int shift = footerControl(id) ? px(height - viewHeight) : fixed ? 0 : px(pageTop);
     RECT target = bounds(px(r.left), px(r.top) - shift, px(r.right), px(r.bottom));
+    int top = 0, bottom = CONTROL_MAX_SIZE;
+    if (settingsPage() && !fixed) {
+        const int footerTop = px(viewHeight - footerHeight());
+        top = max(0, px(headerHeight()) - int(target.top));
+        if (target.top >= footerTop)
+            target.top = max(target.top, LONG(px(viewHeight + 1))); // completely hidden, wait below the window
+        else if (target.top + target.bottom > footerTop)
+            bottom = footerTop - target.top;
+    }
     map<int, RECT>::const_iterator known = applied.find(id);
-    if (known != applied.end() && EqualRect(&known->second, &target))
-        return;
-    applied[id] = target;
-    SetWindowPos(get(id), NULL, target.left, target.top, target.right, target.bottom,
-                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+    if (known == applied.end() || !EqualRect(&known->second, &target)) {
+        applied[id] = target;
+        SetWindowPos(get(id), NULL, target.left, target.top, target.right, target.bottom,
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+    }
+    clipControl(id, top, bottom);
 }
 
 void place(int id, int x, int y, int w, int h) {
@@ -123,9 +157,10 @@ void setBar(int id, bool visible, int count, int page, int top) {
 }
 
 void updateBars() {
-    place(PageScroll, width - barWidth() - UI_PAGE_SCROLLBAR_MARGIN, UI_PAGE_SCROLLBAR_MARGIN, barWidth(),
-          viewHeight - 2 * UI_PAGE_SCROLLBAR_MARGIN);
-    setBar(PageScroll, height > viewHeight, height, viewHeight, pageTop);
+    const int fixedHeight = headerHeight() + footerHeight();
+    place(PageScroll, width - barWidth() - UI_PAGE_SCROLLBAR_MARGIN, headerHeight() + UI_PAGE_SCROLLBAR_MARGIN,
+          barWidth(), viewHeight - fixedHeight - 2 * UI_PAGE_SCROLLBAR_MARGIN);
+    setBar(PageScroll, height > viewHeight, height - fixedHeight, viewHeight - fixedHeight, pageTop);
     int top = railKind() == RailSettings ? UI_SIDEBAR_OPTIONS_TOP : UI_UNIT_LIST_TOP;
     place(UnitScroll, UI_SIDEBAR_WIDTH(compact) - 1 - barWidth(), top, barWidth(),
           max(UI_SIDEBAR_SCROLLBAR_MIN_HEIGHT, viewHeight - UI_SIDEBAR_SCROLLBAR_BOTTOM - top));
@@ -193,16 +228,18 @@ void revealUnit(int index) {
 // Bring a control into view when the keyboard moves the focus to it.
 void revealControl(HWND h) {
     if (height <= viewHeight || !controls.count(GetDlgCtrlID(h)) || GetParent(h) != window ||
-        sidebarControl(GetDlgCtrlID(h)) || GetKeyState(VK_LBUTTON) < 0)
+        sidebarControl(GetDlgCtrlID(h)) || headerControl(GetDlgCtrlID(h)) || footerControl(GetDlgCtrlID(h)) ||
+        GetKeyState(VK_LBUTTON) < 0)
         return;
     RECT r;
     GetWindowRect(h, &r);
-    MapWindowPoints(NULL, window, reinterpret_cast<POINT *>(&r), 2);
-    int top = TO_LOGICAL(r.top) + pageTop, bottom = TO_LOGICAL(r.bottom) + pageTop;
-    if (bottom + UI_SCROLL_INTO_VIEW_MARGIN > pageTop + viewHeight)
-        scrollPage(min(top - UI_SCROLL_INTO_VIEW_MARGIN, bottom + UI_SCROLL_INTO_VIEW_MARGIN - viewHeight));
-    else if (top - UI_SCROLL_INTO_VIEW_MARGIN < pageTop)
-        scrollPage(top < UI_SCROLL_TO_TOP_BELOW ? 0 : top - UI_SCROLL_INTO_VIEW_MARGIN);
+    // Controls hidden by the footer are not at their place in the page.
+    const int top = wanted[GetDlgCtrlID(h)].top, bottom = top + TO_LOGICAL(r.bottom - r.top);
+    const int view = viewHeight - footerHeight(), above = headerHeight() + UI_SCROLL_INTO_VIEW_MARGIN;
+    if (bottom + UI_SCROLL_INTO_VIEW_MARGIN > pageTop + view)
+        scrollPage(min(top - above, bottom + UI_SCROLL_INTO_VIEW_MARGIN - view));
+    else if (top - above < pageTop)
+        scrollPage(top < UI_SCROLL_TO_TOP_BELOW ? 0 : top - above);
 }
 
 // Wheel over the sidebar scrolls its list. Elsewhere it scrolls the page.

@@ -26,7 +26,7 @@ bool hasBack() const {
 
 #include "scrollbars.inl"
 #include "page_scroll.inl"
-#include "background.inl"
+#include "tooltips.inl"
 #include "layout.inl"
 
 #include "page_visibility.inl"
@@ -64,7 +64,7 @@ void applyTheme() {
         SendMessageW(output, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&fmt));
     }
     SendMessageW(output, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&saved));
-    updateBackground();
+    colorTooltip();
     RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
@@ -103,8 +103,7 @@ void paint() {
     rc.bottom = max(rc.bottom, LONG(px(height)));
     auto bitmap = CreateCompatibleBitmap(dest, rc.right, rc.bottom);
     auto previous = SelectObject(dc, bitmap);
-    updateBackground();
-    paintBackground(dc, rc);
+    fill(dc, rc, paper);
     if (picking && !onLicense)
         paintPicker(dc);
     else {
@@ -157,7 +156,19 @@ void paint() {
     // The sidebar stays in place while the page scrolls.
     int edge = picking && !onLicense ? 0 : px(UI_SIDEBAR_WIDTH(compact));
     BitBlt(dest, 0, 0, edge, view.bottom, dc, 0, 0, SRCCOPY);
-    BitBlt(dest, edge, 0, view.right - edge, view.bottom, dc, edge, px(pageTop), SRCCOPY);
+    const int header = px(headerHeight()), footer = px(footerHeight()), footerTop = view.bottom - footer;
+    BitBlt(dest, edge, header, view.right - edge, footerTop - header, dc, edge, px(pageTop) + header, SRCCOPY);
+    if (header) {
+        if (pageTop > 0)
+            fill(dc, bounds(edge, header - px(1), rc.right, header), outline);
+        BitBlt(dest, edge, 0, view.right - edge, header, dc, edge, 0, SRCCOPY);
+    }
+    if (footer) {
+        // The lower end of the page stays in place too, with a line above it while the page scrolls.
+        if (height > viewHeight)
+            fill(dc, bounds(edge, rc.bottom - footer, rc.right, rc.bottom - footer + px(1)), outline);
+        BitBlt(dest, edge, footerTop, view.right - edge, footer, dc, edge, rc.bottom - footer, SRCCOPY);
+    }
     SelectObject(dc, previous);
     DeleteObject(bitmap);
     DeleteDC(dc);

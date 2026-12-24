@@ -1,6 +1,19 @@
 // Route button presses, list selections and settings changes.
 // Member definitions included inside App.
 
+// False on the empty space below the last sentence.
+bool pointerOnSentence() const {
+    const DWORD position = GetMessagePos();
+    const POINTS pointer = MAKEPOINTS(position);
+    POINT point = {pointer.x, pointer.y};
+    HWND list = get(SentenceList);
+    ScreenToClient(list, &point);
+    const LRESULT row = SendMessageW(list, LB_ITEMFROMPOINT, 0, MAKELPARAM(point.x, point.y));
+    RECT area;
+    return SendMessageW(list, LB_GETITEMRECT, LOWORD(row), reinterpret_cast<LPARAM>(&area)) != LB_ERR &&
+           PtInRect(&area, point);
+}
+
 void command(int id, int event) {
     if (id == SidebarToggle && event == BN_CLICKED && !picking) {
         compactChoice = !compactChoice;
@@ -177,6 +190,14 @@ void command(int id, int event) {
             SendMessageW(get(LineBox), CB_SETCURSEL, pick, 0);
             reset();
         }
+        return;
+    }
+    if (id == SentenceList && event == LBN_DBLCLK) {
+        // The first click has chosen the sentence. The second one may only move the highlight.
+        const bool started = job != Task::None || running;
+        SendMessageW(get(SentenceList), LB_SETCURSEL, allLines() && job != Task::Record ? 0 : turn + 1, 0);
+        if (!started && pointerOnSentence())
+            command(Example, BN_CLICKED);
         return;
     }
     if (event == CBN_SELCHANGE && job == Task::None && !running) {

@@ -95,10 +95,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
     bool card = role || IS_ON_WHITE_PANEL(id) || (id == ScoreDetails && study && !silentReview());
     Canvas canvas(d.hDC, d.rcItem);
     HDC dc = canvas.dc;
-    if (nav || card)
-        fill(dc, d.rcItem, nav ? navy : surface);
-    else
-        paintBackground(dc, d.rcItem, d.hwndItem);
+    fill(dc, d.rcItem, nav ? navy : card ? surface : paper);
     if (id == Prepare && job == Task::PrepareModels) {
         int value = preparePercent.load();
         box(dc, 0, 0, w - 1, h - 1, UI_BUTTON_CORNER, controlBorder(true));

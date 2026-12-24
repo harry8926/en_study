@@ -1,5 +1,5 @@
 #pragma once
-// Pictures stored in the program: PNG files for photos and backgrounds, SVG files
+// Pictures stored in the program: PNG files for photos, SVG files
 // for icons. The files are in client/res and are listed in EnglishPractice.rc.
 #include <windows.h>
 #include <algorithm>

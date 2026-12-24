@@ -205,6 +205,7 @@ void create(HWND h) {
         attachScrollBar(get(scrolling[i]));
     loadDesigns();
     settings(false);
+    createTooltip();
     applyTheme();
     populateLines();
     reset();

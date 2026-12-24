@@ -326,6 +326,8 @@ The smallest window is 800 × 520 at 100% display scaling. When the window is to
 
 The selected theme colors the scrollbar tracks, arrows and thumbs in the sentence list, conversation, review, custom text, test reports and dropdown lists. Scrolling still uses the Windows controls for keyboard, mouse wheel and dragging. Except in dropdown lists, the themed bar is a separate window above the Windows bar and redraws only when it changes, so it does not flicker. Buttons, cards, selectors and list rows are composed off screen and copied once. Windows manages the appearance of system dialogs such as Open File.
 
+In **Settings**, the title row with **Full screen** and **Theme** stays at the top, and **Check devices** and **Save settings** stay at the bottom. Only the panels between them scroll.
+
 ## Edit the interface in Visual Studio 2010
 
 1. Open [EnglishPractice.sln](EnglishPractice.sln) and select **View → Other Windows → Resource View**.
@@ -364,19 +366,13 @@ The Resource Editor previews the layout. The running app draws the themed contro
 - Font names, sizes and weights are the `UI_FONT_` macros in `ui_metrics.h`.
 - To give a new button an existing look, add it to a group at the top of [buttons.inl](client/src/ui/buttons.inl), such as `IS_MAIN_BUTTON` or `IS_SIDEBAR_BUTTON`.
 
-### Change the theme pictures and icons
+### Change the icons and tooltips
 
-The pictures are stored inside the program. Replace a file under the same name, then rebuild the client.
+Each icon is an SVG file in [client/res/icons](client/res/icons/), drawn on a 20 x 20 grid and shared by all themes. The icons are stored inside the program. Replace a file under the same name, then rebuild the client.
 
-| Files | Contents |
-| --- | --- |
-| [client/res/themes](client/res/themes/) | One PNG background for each theme, 1920 x 1200 |
-| [client/res/icons](client/res/icons/) | One SVG for each icon, drawn on a 20 x 20 grid and shared by all themes |
-
-- The program scales a background to cover the page and keeps its lower right corner visible. Keep the shapes faint, because titles and hints are written directly on the picture. Use the `paper` color of the theme (its first color) in `themes.h` as the base color.
 - The program colors the icons, so colors in an SVG file are ignored. Use plain shapes, paths and strokes. Text, filters, masks and embedded pictures are not supported.
-- [theme_backgrounds.py](tools/theme_backgrounds.py) draws the five backgrounds again. It needs Python 3 with Pillow and overwrites the PNG files.
 - To add an icon, give it an `IDR_ICON_` number in [resource.h](client/resource.h), add the file to `EnglishPractice.rc` and connect it to a button in `iconFile` in [drawing.inl](client/src/ui/drawing.inl).
+- Every button shows a tooltip when the mouse rests on it. The texts are the `IDS_TIP_` entries in `EnglishPractice.rc`. Connect a new text to its button in `buttonHint` in [tooltips.inl](client/src/ui/tooltips.inl). A button without one shows its caption.
 
 ### Change texts, limits and speech settings
 
@@ -516,7 +512,7 @@ The Windows client reads the shared lesson lexicon first and adds the [full CMU 
 
 1. Choose **Study**, then **Grade 1** through **Grade 6**. Each grade uses the Family Album units in the selected language. Grades progressively reveal the first 2, 4, 6, 8, 10 or all 12 sentences. These are reading lengths, not school proficiency ratings.
 2. Open a story from the main view or the numbered sidebar. Click **Back** beside **Home** to return to the unit list. Click **Back** again to choose a grade. **Study** goes directly to grade selection. Conversation always uses the complete story.
-3. Pick a sentence in **Practice this line**, in the line menu or with the arrows. **Hear example** plays that speaker. **Record my voice** starts a single attempt of up to 15 seconds.
+3. Pick a sentence in **Practice this line**, in the line menu or with the arrows. **Hear example** plays that speaker. You can also double-click a sentence in the list to play it, or **All sentences** to play them all. **Record my voice** starts a single attempt of up to 15 seconds.
 4. Choose **All sentences** for the selected grade and unit. **Play all** follows each role in the top card, showing the sentence and its pronunciation guide. Use **Previous line** and **Next line** to change the prompt. During recording, you can also select a numbered sentence without interrupting the recording. Choose **Record all sentences**, wait for **Listening**, then read every role in order. Pause briefly between sentences. Click **Submit reply** when done. The time limit is 15 seconds per sentence combined, up to 3 minutes for Grade 6. **Open WAV** accepts a mono PCM recording within the same limit.
 5. English whole readings use short HuBERT windows joined on the 20 ms frame grid. The app aligns the complete script, then calculates pronunciation scores per sentence. The unit score averages the sentence scores and is displayed out of 10. A missed line counts as zero if other lines align. If none align, the total uses word match and pronunciation is marked unavailable. The score and mistakes appear as soon as scoring finishes. Reference similarity can finish later. Russian and Mandarin use transcript matching for the complete reading.
 6. **My voice** plays the recording. For English, click **Show details**, select a word and click **Play word** to hear that part. Switch between **Sentences** and **Scores** to review. Changing the selected line or unit, starting another take, or leaving Study clears the recording.
@@ -654,7 +650,7 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | [client/src/classroom](client/src/classroom/) | WinHTTP REST client, test room, countdown and submission |
 | [client/src/speech](client/src/speech/) | Audio capture, speech models, lessons and pronunciation scoring |
 | [client/src/licensing](client/src/licensing/) | Trial, activation and the issuer’s public header |
-| [client/res](client/res/) | Program icon, theme backgrounds, SVG icons, artwork and Windows manifest |
+| [client/res](client/res/) | Program icon, SVG icons, artwork and Windows manifest |
 | [client/include](client/include/) | ONNX Runtime, VS2010 compatibility definitions, PicoJSON and NanoSVG |
 | [shared](shared/) | Signature code shared with the [key generator](keygen/) |
 | [server](server/) | Shared dashboard and MySQL API with Node.js and [native C++](server/msvc/) backends |
@@ -670,7 +666,7 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | Language selection and licensing | `language_selection.inl`, `language_view.inl`, `activation.inl` |
 | Settings, themes and controls | `settings_view.inl`, `themes.h`, `selectors.inl`, `buttons.inl` |
 | Control creation and positioning | `create_controls.inl`, `designer.inl`, `layout.inl`, `page_visibility.inl`, `scrollbars.inl` |
-| Drawing, pictures and fonts | `drawing.inl`, `images.h`, `background.inl`, `fonts.inl`, `rich_text.inl` |
+| Drawing, pictures and fonts | `drawing.inl`, `images.h`, `tooltips.inl`, `fonts.inl`, `rich_text.inl` |
 | Input and session state | `commands.inl`, `session.inl` |
 | Study | `lesson_view.inl`, `sentence_dialog.inl`, `sentence_list.inl`, `pronunciation_guides.inl` |
 | Conversation | `conversation.inl`, `voices.inl`, `avatars.inl` |

@@ -5,12 +5,6 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 IDR_VOICE_ACCENTS RCDATA "res/voice_accents.txt"
 IDR_VOICE_PROFILES RCDATA "res/voice_profiles.txt"
 IDR_SPEAKERS RCDATA "res/speaker_grid.png"
-// Background picture of each theme
-IDR_THEME_LIGHT RCDATA "res/themes/light.png"
-IDR_THEME_DARK RCDATA "res/themes/dark.png"
-IDR_THEME_OCEAN RCDATA "res/themes/ocean.png"
-IDR_THEME_FOREST RCDATA "res/themes/forest.png"
-IDR_THEME_ROSE RCDATA "res/themes/rose.png"
 // Icons. The program gives them the color of the theme.
 IDR_ICON_PREVIOUS RCDATA "res/icons/previous.svg"
 IDR_ICON_NEXT RCDATA "res/icons/next.svg"
@@ -611,6 +605,44 @@ BEGIN
     IDS_MESSAGE_TITLE L"English practice"
     IDS_LOCATING_OFFLINE_FILES L"Locating offline files..."
     IDS_SETTING_UP_THE_WINDOW L"Setting up the window..."
+
+    // ui/tooltips.inl
+    IDS_TIP_GRADE L"Show the units of grade "
+    IDS_TIP_ROLE L"Play the role of "
+    IDS_TIP_PICK_LANGUAGE L"Practice this language"
+    IDS_TIP_HOME L"Choose another practice language"
+    IDS_TIP_BACK L"Go back to the previous page"
+    IDS_TIP_STUDY L"Study: listen to sentences and practice them one by one"
+    IDS_TIP_CONVERSATION L"Conversation: choose a role and talk with the program"
+    IDS_TIP_TEST_ROOM L"Test room: sign in and take a test from your teacher"
+    IDS_TIP_LICENSE L" - show the license or open a license file"
+    IDS_TIP_MANAGE_LICENSE L"Show the license or open a license file"
+    IDS_TIP_SETTINGS L"Settings: theme, voices, reply timer and other options"
+    IDS_TIP_SAVE_SETTINGS L"Save the settings and go back"
+    IDS_TIP_CHECK_DEVICES L"Check that a microphone, headphones and a camera are connected"
+    IDS_TIP_HEAR_EXAMPLE L"Play the example of this sentence"
+    IDS_TIP_PLAY_ALL L"Play the examples of all sentences"
+    IDS_TIP_MY_VOICE L"Play your last recording"
+    IDS_TIP_PLAY_WORD L"Play the selected word from your recording"
+    IDS_TIP_REFERENCE_MP3 L"Use your own MP3 file as the example of this sentence"
+    IDS_TIP_OPEN_WAV L"Score a WAV file instead of a new recording"
+    IDS_TIP_MY_SENTENCE L"Type a sentence of your own and practice it"
+    IDS_TIP_CHECK_MICROPHONE L"Test your microphone"
+    IDS_TIP_PREPARE L"Load the speech models now, so that practice starts faster"
+    IDS_TIP_SHOW_SENTENCES L"Show the list of sentences"
+    IDS_TIP_SHOW_SCORES L"Show the scores of your last recording"
+    IDS_TIP_SCORE L"Show or hide your score"
+    IDS_TIP_DETAILS L"Show or hide the details"
+    IDS_TIP_PAUSE L"Pause the conversation"
+    IDS_TIP_RESUME L"Continue the conversation"
+    IDS_TIP_SKIP L"Skip this turn"
+    IDS_TIP_END L"End the conversation"
+    IDS_TIP_COPY_ID L"Copy the installation ID"
+    IDS_TIP_OPEN_LICENSE L"Choose the license file (.lic) from your license issuer"
+    IDS_TIP_MODEL_REQUEST L"Save a request file for the encrypted models"
+    IDS_TIP_REFRESH L"Load the list again"
+    IDS_TIP_SUBMIT L"Stop recording and send your answer"
+    IDS_TIP_RECORD L"Record your voice and get a score"
 END
 
 1 VERSIONINFO
@@ -712,8 +744,8 @@ IDD_LAYOUT_SETTINGS DIALOGEX 0, 0, 400, 390
 STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI"
 BEGIN
-    PUSHBUTTON "Full screen", IDC_LAYOUT_FULLSCREEN, 73, 21, 85, 13
-    PUSHBUTTON "ThemeBox", IDC_LAYOUT_THEMEBOX, 298, 16, 102, 19
+    PUSHBUTTON "Full screen", IDC_LAYOUT_FULLSCREEN, 73, 25, 85, 13
+    PUSHBUTTON "ThemeBox", IDC_LAYOUT_THEMEBOX, 298, 21, 102, 19
     PUSHBUTTON "Timer", IDC_LAYOUT_TIMER, 14, 92, 120, 19
     PUSHBUTTON "IpaSource", IDC_LAYOUT_IPASOURCE, 266, 92, 120, 19
     PUSHBUTTON "Generate audio ahead", IDC_LAYOUT_GENERATEAHEAD, 14, 171, 135, 13

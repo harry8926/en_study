@@ -76,7 +76,7 @@ void paintCheck(HWND check, HDC dc) {
     RECT r;
     GetClientRect(check, &r);
     if (GetDlgCtrlID(check) == FullScreen)
-        paintBackground(dc, r, check);
+        fill(dc, r, paper);
     else
         fill(dc, r, surface);
     bool enabled = IsWindowEnabled(check), on = enabled && checked(GetDlgCtrlID(check));
@@ -126,7 +126,7 @@ void paintCombo(HWND combo, HDC dc) {
     if (sidebar || card)
         fill(dc, r, sidebar ? navy : surface);
     else
-        paintBackground(dc, r, combo);
+        fill(dc, r, paper);
     int border = focus ? UI_FOCUS_BORDER_THICKNESS : UI_BORDER_THICKNESS;
     COLORREF edge = highlighted ? accent : controlBorder(enabled), face = !enabled ? blend(surface, muted,
                                                   UI_DROPDOWN_DISABLED_PERCENT)

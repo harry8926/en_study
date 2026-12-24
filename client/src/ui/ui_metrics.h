@@ -251,6 +251,8 @@
 #define UI_SERVER_LABEL_LEFT 290
 #define UI_SERVER_FIELD_LEFT 404
 
+#define UI_SETTINGS_HEADER_HEIGHT 92 // stays at the top with the title, Full screen and Theme
+#define UI_SETTINGS_FOOTER_HEIGHT 84 // stays at the bottom with Check devices and Save settings
 #define UI_SETTINGS_PAGE_MIN_HEIGHT (UI_VOICES_PANEL_TOP + UI_VOICES_PANEL_HEIGHT + UI_NAME_ROW_GAP_ABOVE + UI_NAME_ROW_BOTTOM)
 
 // ---- Study and Conversation -------------------------------------------------
@@ -818,7 +820,7 @@
 #define UI_LICENSE_MESSAGE_TOP 515
 #define UI_LICENSE_MESSAGE_HEIGHT 55
 #define UI_THEME_LABEL_RIGHT 306
-#define UI_THEME_LABEL_TOP 32
+#define UI_THEME_LABEL_TOP 42
 #define UI_THEME_LABEL_WIDTH 70
 #define UI_THEME_LABEL_HEIGHT 42
 #define UI_SETTINGS_TITLE_HEIGHT 32
@@ -852,6 +854,8 @@
 #define UI_SPLASH_HEIGHT 184
 
 // ---- Theme mixes -------------------------------------------------------------
+#define UI_TOOLTIP_MAX_WIDTH 320 // longer texts continue on the next line
+#define UI_TOOLTIP_PADDING 4
 #define UI_THEME_TINT_PERCENT 15 // highlighted rows and buttons
 #define UI_THEME_OUTLINE_PERCENT 36
 #define UI_THEME_SIDEBAR_TEXT_PERCENT 77
