@@ -6,7 +6,7 @@ import onnx
 from onnx import helper, TensorProto
 
 root = Path(sys.argv[1])
-dest = Path(__file__).resolve().parents[1] / "models/ru/multi"
+dest = Path(__file__).resolve().parents[2] / "coredata/ru/multi"
 dest.mkdir(parents=True, exist_ok=True)
 voices = []
 for name in ("dmitri", "denis"):

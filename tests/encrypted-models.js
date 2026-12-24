@@ -18,7 +18,7 @@ const distinct = new Set();
     cipher.final();
     return data;
   }
-  assert(open().equals(fs.readFileSync(path.join(__dirname,'../../app/src/main/assets',name))));
+  assert(open().equals(fs.readFileSync(path.join(__dirname,'../../coredata',name))));
   blob[33] ^= 1;
   assert.throws(open);
 });

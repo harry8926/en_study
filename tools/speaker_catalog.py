@@ -11,7 +11,7 @@ project=Path(__file__).resolve().parents[1]
 android=project.parent/'app/src/main'
 res=project/'client/res'
 groups=(android/'res/raw/speakers.txt').read_text().strip()
-data=json.loads((android/'assets/voice/en_US-libritts-high.onnx.json').read_text())
+data=json.loads((project.parent/'coredata/voice/en_US-libritts-high.onnx.json').read_text())
 labels={v:k for k,v in data['speaker_id_map'].items()}
 assert set(labels)==set(range(len(groups)))==set(range(904))
 profiles=(res/'voice_profiles.txt').read_text()

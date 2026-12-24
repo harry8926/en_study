@@ -6,7 +6,7 @@ import sys
 
 project=Path(__file__).resolve().parents[1]
 android=project.parent/'app/src/main'
-mapping=json.loads((android/'assets/voice/en_US-libritts-high.onnx.json').read_text())['speaker_id_map']
+mapping=json.loads((project.parent/'coredata/voice/en_US-libritts-high.onnx.json').read_text())['speaker_id_map']
 groups=(android/'res/raw/speakers.txt').read_text().strip()
 with open(sys.argv[1],encoding='utf-8-sig',newline='') as source:
     # VCTK also has p-prefixed IDs. Only numeric LibriTTS-R IDs refer to these readers.

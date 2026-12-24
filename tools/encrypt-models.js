@@ -18,7 +18,7 @@ function pack(keyFile, output) {
   try {
     fs.writeFileSync(keyFile, keys, { flag: 'wx', mode: 0o600 });
     models.forEach((name, index) => {
-      const plain = fs.readFileSync(path.join(__dirname, '../../app/src/main/assets', name));
+      const plain = fs.readFileSync(path.join(__dirname, '../../coredata', name));
       const aad = Buffer.from([69, 80, 77, 49, index]); // EPM1 + model slot
       const nonce = crypto.randomBytes(12);
       const key = keys.slice(index * 32, index * 32 + 32);

@@ -15,7 +15,7 @@ for reader, label in rows:
     if not label or label.lower() in ('unindentified', 'unidentified', 'unknown'):
         continue
     tags.setdefault(str(reader), set()).add(label.title())
-mapping = json.loads((android / 'assets/voice/en_US-libritts-high.onnx.json').read_text())['speaker_id_map']
+mapping = json.loads((project.parent / 'coredata/voice/en_US-libritts-high.onnx.json').read_text())['speaker_id_map']
 assert sorted(mapping.values()) == list(range(904))
 english = ['Unknown'] * len(mapping)
 for key, index in mapping.items():
@@ -28,7 +28,7 @@ for line in (source / 'spk-info.txt').read_text().splitlines():
     if line.startswith('SSB'):
         name, _, _, region = line.split()
         zh[name] = {'north':'Northern', 'south':'Southern', 'others':'Other'}[region]
-speakers = (project / 'models/zh/multi/speakers.txt').read_text().splitlines()
+speakers = (project.parent / 'coredata/zh/multi/speakers.txt').read_text().splitlines()
 assert len(set(speakers)) == len(speakers) == 174
 mandarin = [zh.get(name,'Unknown') for name in speakers]
 credits = [

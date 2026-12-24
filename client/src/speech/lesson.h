@@ -13,6 +13,8 @@ static const char assets[] = "app/src/main/assets/";
 static const char* const names[] = {"Anna","Ben","Clara"};
 struct Language { enum Value { English, Russian, Mandarin }; };
 std::string projectDir();
+std::string modelDir(); // English speech files: whisper, voice, study
+std::string packDir();  // language packs: en, ru, zh
 std::string languageDir(Language::Value lang);
 std::string localGuide(Language::Value lang,const std::string& text,bool ipaOnly,const std::string& curated="");
 struct Progression {

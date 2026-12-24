@@ -27,7 +27,7 @@ public:
         const char* path=NULL;
         info(&path);
         // Piper may already have initialized this process-wide engine.
-        if((!path || !*path) && init(2,0,"app/src/main/assets/voice/espeak-ng-data",0x8000)<=0) return;
+        if((!path || !*path) && init(2,0,(modelDir()+"voice/espeak-ng-data").c_str(),0x8000)<=0) return;
         translate=fn;
     }
     string convert(const string& text,bool asIPA,const char* language) const {

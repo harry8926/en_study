@@ -18,7 +18,7 @@ def save(lang, entries):
         for c in word:
             h = (h * 31 + c) & 65535
         buckets[h].extend(bytes([len(word),len(reading)])+word+reading)
-    with (root/'models'/lang/'readings.idx').open('wb') as out:
+    with (root.parent/'coredata'/lang/'readings.idx').open('wb') as out:
         offset = 65537*4
         for b in buckets+[b'']:
             out.write(struct.pack('<I',offset))

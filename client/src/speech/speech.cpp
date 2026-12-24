@@ -70,13 +70,14 @@ public:
         check(api->SetInterOpNumThreads(options,1));
         check(api->DisableCpuMemArena(options));
         check(api->DisableMemPattern(options));
+        const string file=modelDir()+"study/hubert.onnx";
 #ifdef _WIN32
-        Model model("app/src/main/assets/study/hubert.onnx",0);
+        Model model(file.c_str(),0);
         if(!model.bytes.empty())
             check(api->CreateSessionFromArray(env,&model.bytes[33],model.bytes.size()-33,options,&session));
         else
 #endif
-            check(api->CreateSession(env,ORT_TSTR("app/src/main/assets/study/hubert.onnx"),options,&session));
+            check(api->CreateSession(env,basic_string<ORTCHAR_T>(file.begin(),file.end()).c_str(),options,&session));
         check(api->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&cpu));
     }
     ~Hubert() {
@@ -185,8 +186,8 @@ int Speech::prepareVoice(int speaker,Language::Value lang) {
         cfg.model.num_threads=2;
         auto& v=cfg.model.vits;
         const string name=speaker==EnglishVoice::Lessac?"lessac":"ryan";
-        const string folder=single?projectDir()+"models/en/"+name+"/":
-            languageDir(lang)+(extra?string(extra)+"/":multi?"multi/":lang==Language::English?"voice/":"");
+        const string folder=single?packDir()+"en/"+name+"/":
+            lang==Language::English?modelDir()+"voice/":languageDir(lang)+(extra?string(extra)+"/":multi?"multi/":"");
         const string model=folder+(single?"en_US-"+name+"-medium.onnx":
             (multi || extra)?"model.onnx":lang==Language::English?"en_US-libritts-high.onnx":
             lang==Language::Russian?"ru_RU-irina-medium.onnx":"zh_CN-huayan-medium.onnx");
@@ -197,11 +198,12 @@ int Speech::prepareVoice(int speaker,Language::Value lang) {
         v.model=piper.file();
         v.tokens=tokens.c_str();
         const string lexicon=folder+"lexicon.txt";
+        const string speechData=modelDir()+"voice/espeak-ng-data";
         const string rules=folder+"phone.fst,"+folder+"date.fst,"+folder+"number.fst";
         if(aishell) {
             v.lexicon=lexicon.c_str();
             cfg.rule_fsts=rules.c_str();
-        } else v.data_dir="app/src/main/assets/voice/espeak-ng-data";
+        } else v.data_dir=speechData.c_str();
         impl->voiceModel=voiceModel;
         impl->voiceLanguage=lang;
         impl->tts=own(SherpaOnnxCreateOfflineTts(&cfg),SherpaOnnxDestroyOfflineTts);
@@ -225,13 +227,14 @@ void Speech::prepareRecognizer(Language::Value lang) {
         impl->recognitionLanguage=lang;
         m.num_threads=2;
         if(lang==Language::English) {
-            Model encoder("app/src/main/assets/whisper/tiny.en-encoder.int8.onnx",2);
-            Model decoder("app/src/main/assets/whisper/tiny.en-decoder.int8.onnx",3);
+            const string whisper=modelDir()+"whisper/tiny.en-",tokens=whisper+"tokens.txt";
+            Model encoder((whisper+"encoder.int8.onnx").c_str(),2);
+            Model decoder((whisper+"decoder.int8.onnx").c_str(),3);
             m.whisper.encoder=encoder.file();
             m.whisper.decoder=decoder.file();
             m.whisper.task="transcribe";
             m.whisper.language="en";
-            m.tokens="app/src/main/assets/whisper/tiny.en-tokens.txt";
+            m.tokens=tokens.c_str();
             impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
         } else {
             const string dir=languageDir(lang)+"asr/";

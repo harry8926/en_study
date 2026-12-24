@@ -75,7 +75,7 @@ void loadVoices() {
     // Piper's model metadata maps dataset labels to numeric speaker IDs.
     // Old installations without the optional JSON can still select every ID.
     vector<wstring> labels(904);
-    ifstream file((string(assets) + "voice/en_US-libritts-high.onnx.json").c_str());
+    ifstream file((modelDir() + "voice/en_US-libritts-high.onnx.json").c_str());
     classroom::Json metadata;
     if (file && picojson::parse(metadata, file).empty() && metadata.is<classroom::Object>()) {
         const classroom::Json &entries = metadata.get("speaker_id_map");

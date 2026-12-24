@@ -14,7 +14,7 @@ archives = {
     "nara426": "fac8e4006437de2ee968c6b9e24bc7c52fde577bf54ea819ad71ac5c53912308",
     "sova200": "cca412c5e06e05292209229ea422ce2bd0d3f9fbdcb7e59c7851f1b0d4e78681",
 }
-root = Path(__file__).resolve().parents[1] / "models/ru"
+root = Path(__file__).resolve().parents[2] / "coredata/ru"
 for name, digest in archives.items():
     base = "ru_RU-" + name + "-medium"
     archive = Path(sys.argv[1]) / (base + ".zip")
