@@ -318,9 +318,9 @@ The Windows client starts in borderless full screen by default. Press **F11** on
 
 ## Sidebar and scrollbars
 
-After choosing a language, use the arrow at the top of the left sidebar to collapse or expand it. The compact view keeps navigation icons and unit numbers visible. Expand the sidebar to read unit names or change the progression and reference audio options in Settings. The app remembers the sidebar state in `English.ini`.
+After choosing a language, use the panel icon at the top of the left sidebar to collapse or expand it. The compact view keeps navigation icons and unit numbers visible. Expand the sidebar to read unit names or change the progression and reference audio options in Settings. The app remembers the sidebar state in `English.ini`.
 
-The smallest window is 800 × 520 at 100% display scaling. When the window is too short for a page, the page scrolls. The unit list, or the progression options in Settings, scrolls separately in the sidebar. Use the mouse wheel over the part to scroll or drag its bar. Below a width of 900, the sidebar always uses the compact view and the arrow is hidden; the saved sidebar state returns when the window is wider. To change the progression and reference audio options, make the window at least 900 wide.
+The smallest window is 800 × 520 at 100% display scaling. When the window is too short for a page, the page scrolls. The unit list, or the progression options in Settings, scrolls separately in the sidebar. Use the mouse wheel over the part to scroll or drag its bar. Below a width of 900, the sidebar always uses the compact view and the panel icon is hidden; the saved sidebar state returns when the window is wider. To change the progression and reference audio options, make the window at least 900 wide.
 
 **Back** appears only where there is a previous page: a unit list, a lesson or a conversation. It is dimmed while a recording, conversation or test is running, and hidden on the grade list, in Settings, in Test room and on the license page.
 

@@ -142,7 +142,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
     GetWindowTextW(d.hwndItem, text, 128);
     if (nav) {
         if (id == SidebarToggle) {
-            glyph(dc, (w - 20) / 2, (h - 20) / 2, compact ? Next : Prev, fg);
+            glyph(dc, (w - 20) / 2, (h - 20) / 2, SidebarToggle, fg);
             return;
         }
         if (compact) {

@@ -102,6 +102,37 @@ int actionIcon(int id, const wchar_t *caption) const {
     }
 }
 
+// A window with a side panel: filled while the sidebar is open, outlined while it is
+// collapsed. The chevron points to where the panel will move.
+static void panelIcon(Gdiplus::Graphics &g, Gdiplus::Color line, Gdiplus::Color fill, bool closed) {
+    using namespace Gdiplus;
+    Pen pen(line, 1.6f);
+    pen.SetLineCap(LineCapRound, LineCapRound, DashCapRound);
+    pen.SetLineJoin(LineJoinRound);
+    if (!closed) {
+        GraphicsPath panel;
+        panel.AddArc(3.5f, 4.5f, 4.f, 4.f, 180, 90);
+        panel.AddLine(5.5f, 4.5f, 8.f, 4.5f);
+        panel.AddLine(8.f, 15.5f, 5.5f, 15.5f);
+        panel.AddArc(3.5f, 11.5f, 4.f, 4.f, 90, 90);
+        panel.CloseFigure();
+        LinearGradientBrush shade(PointF(3.f, 4.f), PointF(8.f, 16.f), line, fill);
+        g.FillPath(&shade, &panel);
+    }
+    GraphicsPath frame;
+    frame.AddArc(1.f, 2.f, 8.f, 8.f, 180, 90);
+    frame.AddArc(11.f, 2.f, 8.f, 8.f, 270, 90);
+    frame.AddArc(11.f, 10.f, 8.f, 8.f, 0, 90);
+    frame.AddArc(1.f, 10.f, 8.f, 8.f, 90, 90);
+    frame.CloseFigure();
+    g.DrawPath(&pen, &frame);
+    if (closed)
+        g.DrawLine(&pen, 6.5f, 6.5f, 6.5f, 13.5f);
+    float tip = closed ? 14.5f : 11.5f, back = closed ? 11.8f : 14.2f;
+    PointF chevron[] = {PointF(back, 7.3f), PointF(tip, 10.f), PointF(back, 12.7f)};
+    g.DrawLines(&pen, chevron, 3);
+}
+
 void glyph(HDC dc, int x, int y, int id, COLORREF color) {
     using namespace Gdiplus;
     Graphics g(dc);
@@ -112,7 +143,9 @@ void glyph(HDC dc, int x, int y, int id, COLORREF color) {
     pen.SetLineCap(LineCapRound, LineCapRound, DashCapRound);
     auto stroke = [&](int a, int b, int c, int d) { g.DrawLine(&pen, a, b, c, d); };
     SolidBrush brush(rgb(color));
-    if (id == Prev || id == Next) {
+    if (id == SidebarToggle) {
+        panelIcon(g, rgb(color), rgb(primaryFill), compact);
+    } else if (id == Prev || id == Next) {
         int tip = id == Prev ? 6 : 14;
         stroke(20 - tip, 3, tip, 10);
         stroke(tip, 10, 20 - tip, 17);
