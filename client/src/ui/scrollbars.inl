@@ -23,7 +23,7 @@ static bool readScrollBar(HWND h, SCROLLBARINFO &info) {
 }
 
 // Compose off screen and copy once. The target rectangle has the size of the bar.
-void drawScrollBar(HDC dest, int left, int top, const SCROLLBARINFO &info, bool rail, bool pressed) {
+void drawScrollBar(HDC dest, int left, int top, const SCROLLBARINFO &info, bool sidebar, bool pressed) {
     RECT bar = {0, 0, info.rcScrollBar.right - info.rcScrollBar.left,
                 info.rcScrollBar.bottom - info.rcScrollBar.top};
     int w = bar.right;
@@ -35,10 +35,10 @@ void drawScrollBar(HDC dest, int left, int top, const SCROLLBARINFO &info, bool 
         return;
     }
     HGDIOBJ old = SelectObject(dc, buffer);
-    COLORREF track = rail ? blend(navy, white, UI_SIDEBAR_SCROLLBAR_TRACK_PERCENT)
+    COLORREF track = sidebar ? blend(rail, railText, UI_SIDEBAR_SCROLLBAR_TRACK_PERCENT)
         : blend(surface, accent, UI_SCROLLBAR_TRACK_PERCENT);
-    COLORREF thumb = rail ? lavender : blend(accent, muted, UI_SCROLLBAR_THUMB_PERCENT);
-    COLORREF arrow = rail ? lavender : accent;
+    COLORREF thumb = sidebar ? railMuted : blend(accent, muted, UI_SCROLLBAR_THUMB_PERCENT);
+    COLORREF arrow = sidebar ? railMuted : accent;
     fill(dc, bar, track);
     {
         Gdiplus::Graphics g(dc);
@@ -79,17 +79,17 @@ void updateScrollBar(HWND h) {
     map<HWND, ScrollCover>::iterator found = scrollCovers.find(h);
     if (found == scrollCovers.end()) {
         if (!visible) return;
-        bool rail = false;
+        bool sidebar = false;
         for (int id = StudyProgress; id <= AudioSource; ++id) {
             if (!controls.count(id)) continue;
             COMBOBOXINFO combo = {sizeof(combo)};
-            if (GetComboBoxInfo(get(id), &combo) && combo.hwndList == h) rail = true;
+            if (GetComboBoxInfo(get(id), &combo) && combo.hwndList == h) sidebar = true;
         }
         RECT outer;
         GetWindowRect(h, &outer);
         HDC dc = GetWindowDC(h);
         if (!dc) return;
-        drawScrollBar(dc, info.rcScrollBar.left - outer.left, info.rcScrollBar.top - outer.top, info, rail,
+        drawScrollBar(dc, info.rcScrollBar.left - outer.left, info.rcScrollBar.top - outer.top, info, sidebar,
                       GetCapture() == h);
         ReleaseDC(h, dc);
         return;

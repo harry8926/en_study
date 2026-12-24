@@ -7,9 +7,7 @@
 #include <stdexcept>
 #include <sstream>
 #include <string>
-#define PICOJSON_USE_RVALUE_REFERENCE 0
-#define PICOJSON_ASSERT(x) do {if(!(x)) throw std::runtime_error("Invalid JSON response.");} while(0)
-#include "../../include/picojson.h"
+#include "../json.h"
 #include "../app_values.h"
 #include "rejoin.h"
 namespace classroom {

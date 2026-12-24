@@ -55,7 +55,8 @@ int neededHeight() const {
     if (editing)
         return UI_SETTINGS_PAGE_MIN_HEIGHT - voiceLift();
     if (catalog)
-        return grade ? UI_UNIT_PAGE_HEIGHT_WITHOUT_CARDS + UI_UNIT_CARD_ROW_MIN_HEIGHT * int(stories().size()) : UI_GRADE_PAGE_MIN_HEIGHT;
+        return grade ? UI_UNIT_PAGE_HEIGHT_WITHOUT_CARDS + UI_UNIT_CARD_ROW_MIN_HEIGHT * int(stories().size())
+                     : UI_GRADE_PAGE_HEIGHT_WITHOUT_CARDS + UI_GRADE_CARD_ROW_MIN_HEIGHT * gradeRows();
     return silentReview() || (!study && finished) ? UI_REVIEW_PAGE_MIN_HEIGHT : UI_LESSON_PAGE_MIN_HEIGHT;
 }
 

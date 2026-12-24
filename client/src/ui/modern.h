@@ -107,7 +107,10 @@ void paint() {
     if (picking && !onLicense)
         paintPicker(dc);
     else {
-        fill(dc, bounds(0, 0, px(UI_SIDEBAR_WIDTH(compact)), rc.bottom), navy);
+        fill(dc, bounds(0, 0, px(UI_SIDEBAR_WIDTH(compact)), rc.bottom), rail);
+        // A light sidebar needs a line between it and the page.
+        if (lightRail())
+            fill(dc, bounds(px(UI_SIDEBAR_WIDTH(compact)) - 1, 0, px(UI_SIDEBAR_WIDTH(compact)), rc.bottom), outline);
         const int iconSize = px(UI_LOGO_SIZE(compact));
         auto icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON,
                                iconSize, iconSize, LR_SHARED);
@@ -117,11 +120,11 @@ void paint() {
             wchar_t product[PRODUCT_NAME_BUFFER_LETTERS] = {};
             LoadStringW(GetModuleHandleW(nullptr), IDS_PRODUCT, product, PRODUCT_NAME_BUFFER_LETTERS);
             label(dc, UI_PRODUCT_NAME_LEFT, UI_PRODUCT_NAME_TOP, UI_PRODUCT_NAME_WIDTH,
-                  UI_PRODUCT_NAME_HEIGHT, product, bold, white);
+                  UI_PRODUCT_NAME_HEIGHT, product, bold, railText);
             box(dc, UI_STATUS_DOT_LEFT, UI_STATUS_DOT_TOP, UI_STATUS_DOT_SIZE, UI_STATUS_DOT_SIZE,
                 UI_STATUS_DOT_SIZE / 2, UI_STATUS_DOT_COLOR);
             label(dc, UI_ONLINE_TEXT_LEFT, UI_ONLINE_TEXT_TOP, UI_ONLINE_TEXT_WIDTH, UI_ONLINE_TEXT_HEIGHT,
-                  room.signedIn() ? uiText(IDS_SIGNED_IN) : uiText(IDS_OFFLINE), normal, lavender);
+                  room.signedIn() ? uiText(IDS_SIGNED_IN) : uiText(IDS_OFFLINE), normal, railMuted);
             if (editing && !picking && !onLicense && !room.visible) {
                 const wchar_t *captions[] = {uiText(IDS_SENTENCE_PROGRESSION),
                                              uiText(IDS_DELAY_AFTER_SCORING), uiText(IDS_MINIMUM_TOTAL),
@@ -131,18 +134,18 @@ void paint() {
                         label(dc, UI_SIDEBAR_CONTENT_LEFT, UI_SIDEBAR_OPTION_LABEL_TOP
                               + UI_SIDEBAR_OPTION_ROW_HEIGHT * (i - railTop), UI_SIDEBAR_CONTENT_WIDTH,
                               UI_SIDEBAR_OPTION_LABEL_HEIGHT, captions[i], i ? normal : bold,
-                              i ? lavender : white);
+                              i ? railMuted : railText);
             } else if (!picking)
                 label(dc, UI_UNIT_LIST_TITLE_LEFT, UI_UNIT_LIST_TITLE_TOP, UI_UNIT_LIST_TITLE_WIDTH,
                       UI_UNIT_LIST_TITLE_HEIGHT,
                       customStudy() ? wstring(uiText(IDS_MY_SENTENCE_HEADING))
-                      : grade ? uiText(IDS_GRADE_HEADING) + num(grade) + uiText(IDS_UNITS_HEADING)
+                      : grade ? capitals(gradeName(grade)) + uiText(IDS_UNITS_HEADING)
                           : wstring(uiText(IDS_CHOOSE_A_GRADE_HEADING)),
-                      smallFont, lavender);
+                      smallFont, railMuted);
             fill(dc, bounds(px(UI_SIDEBAR_CONTENT_LEFT), px(viewHeight - UI_SIDEBAR_DIVIDER_BOTTOM),
                             px(UI_SIDEBAR_CONTENT_LEFT + UI_SIDEBAR_CONTENT_WIDTH),
                             px(viewHeight - UI_SIDEBAR_DIVIDER_BOTTOM + 1)),
-                                blend(navy, white, UI_SIDEBAR_DIVIDER_PERCENT));
+                                blend(rail, railText, UI_SIDEBAR_DIVIDER_PERCENT));
         }
         if (room.visible && !onLicense)
             paintRoom(dc);

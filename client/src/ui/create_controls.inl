@@ -14,8 +14,7 @@ void create(HWND h) {
     title = font(UI_FONT_TITLE_SIZE, UI_FONT_TITLE_WEIGHT);
     setupHanFonts();
     startup.step(STARTUP_PERCENT_LESSONS, uiText(IDS_READING_LESSONS));
-    units = readUnits(Language::English, projectDir() + "materials");
-    conversations = readConversations(Language::English, projectDir() + "materials");
+    lessons = readLessons(Language::English);
     speech.reset(new Speech);
     wchar_t dir[MAX_PATH] = {};
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE, nullptr, 0, dir)))
@@ -69,8 +68,8 @@ void create(HWND h) {
     button(Done, uiText(IDS_SAVE_SETTINGS));
     for (int i = 0; i < UnitSlots; ++i)
         button(FirstUnit + i, L"");
-    for (int i = 0; i < GradeCount; ++i)
-        button(FirstGrade + i, (uiText(IDS_GRADE_NUMBER) + num(i + 1)).c_str());
+    for (int i = 0; i < GRADES_MAX; ++i)
+        button(FirstGrade + i, L"");
     for (int i = 0; i < UnitSlots; ++i)
         button(FirstCard + i, L"");
     add(SentenceList, L"LISTBOX", L"",
@@ -180,9 +179,9 @@ void create(HWND h) {
         ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL | ES_NOHIDESEL);
     SendMessageW(get(ThemeBox), CB_SETCURSEL, bounded(pref(SETTING_THEME, 0), 0, int(_countof(themes)) - 1), 0);
     SendMessageW(get(Results), EM_EXLIMITTEXT, 0, RESULT_TEXT_MAX_LETTERS);
-    int i = 0;
-    for (size_t k = 0; k < units.size(); ++k)
-        item(UnitBox, num(++i) + L"   " + wide(units[k].title));
+    // This hidden list keeps the number of the chosen unit.
+    for (int i = 0; i < UnitSlots; ++i)
+        item(UnitBox, num(i + 1));
     const wchar_t *roles[] = {uiText(IDS_ROLE_ANNA), uiText(IDS_ROLE_BEN), uiText(IDS_ROLE_CLARA)};
     for (size_t q = 0; q < _countof(roles); ++q) {
         const wchar_t *s = roles[q];

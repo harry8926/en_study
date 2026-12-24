@@ -60,13 +60,14 @@ void chooseLanguage(int index) {
                 return;
             }
         }
-        vector<Unit> next = readUnits(target, projectDir() + "materials");
-        if (next.size() != (target == Language::English ? 5u : 6u))
-            throw runtime_error("Incomplete lesson pack.");
-        vector<vector<Unit> > nextConversations = readConversations(target, projectDir() + "materials");
+        // Read again each time, so that changes in the files appear without a restart.
+        Lessons next = readLessons(target);
         checkPack(target);
-        units.swap(next);
-        conversations.swap(nextConversations);
+        // The new lists can be shorter, so leave the old grade first.
+        grade = 0;
+        catalog = true;
+        lessons.study.swap(next.study);
+        lessons.conversation.swap(next.conversation);
         if (currentLanguage != target)
             personalUnit.lines.clear();
         currentLanguage = target;
@@ -82,19 +83,15 @@ void chooseLanguage(int index) {
         sync();
         return;
     }
-    int previous = selected(UnitBox);
-    SendMessageW(get(UnitBox), CB_RESETCONTENT, 0, 0);
-    for (size_t i = 0; i < units.size(); ++i) {
-        item(UnitBox, num(int(i) + 1) + L"   " + wide(units[i].title));
-    }
-    SendMessageW(get(UnitBox), CB_SETCURSEL, previous >= 0 && previous < int(units.size()) ? previous : 0, 0);
+    if (selected(UnitBox) >= int(stories().size()))
+        SendMessageW(get(UnitBox), CB_SETCURSEL, 0, 0);
     caption(LanguageBox, name.c_str());
     save(uiText(IDS_LANGUAGE), index);
     picking = false;
     onLicense = false;
     study = true;
     catalog = pendingWave.empty();
-    grade = catalog ? 0 : GradeCount;
+    grade = catalog ? 0 : gradeCount();
     populateLines();
     reset();
     SetFocus(get(catalog ? FirstGrade : MainAction));

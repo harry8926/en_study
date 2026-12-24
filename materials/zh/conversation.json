@@ -1,0 +1,472 @@
+{
+  "grades": [
+    {
+      "name": "Grade 1",
+      "units": [
+        {
+          "title": "你好！",
+          "summary": "认识一位新朋友。",
+          "sentences": [
+            {"speaker": "Anna", "text": "你好！我是安娜。", "pinyin": "Nǐ hǎo! Wǒ shì Ān Nà."},
+            {"speaker": "Ben", "text": "你好，安娜！我是小本。", "pinyin": "Nǐ hǎo, Ān Nà! Wǒ shì Xiǎo Běn."},
+            {"speaker": "Clara", "text": "早上好！我是克拉拉。", "pinyin": "Zǎo shang hǎo! Wǒ shì Kè Lā Lā."},
+            {"speaker": "Anna", "text": "你好吗，克拉拉？", "pinyin": "Nǐ hǎo ma, Kè Lā Lā?"},
+            {"speaker": "Clara", "text": "我很好，谢谢。", "pinyin": "Wǒ hěn hǎo, xiè xie."},
+            {"speaker": "Ben", "text": "很高兴认识你！", "pinyin": "Hěn gāo xìng rèn shi nǐ!"}
+          ]
+        },
+        {
+          "title": "我的宠物",
+          "summary": "说说小狗和小猫。",
+          "sentences": [
+            {"speaker": "Ben", "text": "这是我的狗。", "pinyin": "Zhè shì wǒ de gǒu."},
+            {"speaker": "Anna", "text": "它叫什么名字？", "pinyin": "Tā jiào shén me míng zi?"},
+            {"speaker": "Ben", "text": "它叫小黄。", "pinyin": "Tā jiào Xiǎo Huáng."},
+            {"speaker": "Clara", "text": "我有一只猫。", "pinyin": "Wǒ yǒu yì zhī māo."},
+            {"speaker": "Anna", "text": "你的猫是黑色的吗？", "pinyin": "Nǐ de māo shì hēi sè de ma?"},
+            {"speaker": "Clara", "text": "不是，它是白色的。", "pinyin": "Bú shì, tā shì bái sè de."}
+          ]
+        },
+        {
+          "title": "颜色",
+          "summary": "找一找红色的球。",
+          "sentences": [
+            {"speaker": "Clara", "text": "这是什么颜色？", "pinyin": "Zhè shì shén me yán sè?"},
+            {"speaker": "Anna", "text": "这是蓝色。", "pinyin": "Zhè shì lán sè."},
+            {"speaker": "Ben", "text": "我喜欢红色。", "pinyin": "Wǒ xǐ huan hóng sè."},
+            {"speaker": "Clara", "text": "红色的球在哪儿？", "pinyin": "Hóng sè de qiú zài nǎr?"},
+            {"speaker": "Anna", "text": "它在椅子下面。", "pinyin": "Tā zài yǐ zi xià mian."},
+            {"speaker": "Ben", "text": "对，我看见了！", "pinyin": "Duì, wǒ kàn jian le!"}
+          ]
+        },
+        {
+          "title": "点心时间",
+          "summary": "一起吃点东西。",
+          "sentences": [
+            {"speaker": "Anna", "text": "我饿了。", "pinyin": "Wǒ è le."},
+            {"speaker": "Clara", "text": "你想吃苹果吗？", "pinyin": "Nǐ xiǎng chī píng guǒ ma?"},
+            {"speaker": "Anna", "text": "想，谢谢。", "pinyin": "Xiǎng, xiè xie."},
+            {"speaker": "Ben", "text": "我想喝牛奶。", "pinyin": "Wǒ xiǎng hē niú nǎi."},
+            {"speaker": "Clara", "text": "给你。", "pinyin": "Gěi nǐ."},
+            {"speaker": "Ben", "text": "谢谢！", "pinyin": "Xiè xie!"}
+          ]
+        },
+        {
+          "title": "我的家人",
+          "summary": "看一张全家福。",
+          "sentences": [
+            {"speaker": "Ben", "text": "这是谁？", "pinyin": "Zhè shì shuí?"},
+            {"speaker": "Clara", "text": "这是我妈妈。", "pinyin": "Zhè shì wǒ mā ma."},
+            {"speaker": "Anna", "text": "这是你弟弟吗？", "pinyin": "Zhè shì nǐ dì di ma?"},
+            {"speaker": "Clara", "text": "是的，他五岁。", "pinyin": "Shì de, tā wǔ suì."},
+            {"speaker": "Ben", "text": "他真高！", "pinyin": "Tā zhēn gāo!"},
+            {"speaker": "Anna", "text": "你的家人真好。", "pinyin": "Nǐ de jiā rén zhēn hǎo."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 2",
+      "units": [
+        {
+          "title": "在学校",
+          "summary": "准备上课。",
+          "sentences": [
+            {"speaker": "Anna", "text": "你有铅笔吗？", "pinyin": "Nǐ yǒu qiān bǐ ma?"},
+            {"speaker": "Ben", "text": "有，我有两支铅笔。", "pinyin": "Yǒu, wǒ yǒu liǎng zhī qiān bǐ."},
+            {"speaker": "Clara", "text": "可以借我一支吗？", "pinyin": "Kě yǐ jiè wǒ yì zhī ma?"},
+            {"speaker": "Ben", "text": "可以，用这支绿色的吧。", "pinyin": "Kě yǐ, yòng zhè zhī lǜ sè de ba."},
+            {"speaker": "Anna", "text": "我们第一节是什么课？", "pinyin": "Wǒ men dì yī jié shì shén me kè?"},
+            {"speaker": "Clara", "text": "星期一第一节是音乐课。", "pinyin": "Xīng qī yī dì yī jié shì yīn yuè kè."}
+          ]
+        },
+        {
+          "title": "我最喜欢的食物",
+          "summary": "想一想午饭吃什么。",
+          "sentences": [
+            {"speaker": "Clara", "text": "你喜欢吃什么？", "pinyin": "Nǐ xǐ huan chī shén me?"},
+            {"speaker": "Ben", "text": "我喜欢吃鸡肉和米饭。", "pinyin": "Wǒ xǐ huan chī jī ròu hé mǐ fàn."},
+            {"speaker": "Anna", "text": "我不喜欢吃鱼。", "pinyin": "Wǒ bù xǐ huan chī yú."},
+            {"speaker": "Clara", "text": "你喜欢喝汤吗？", "pinyin": "Nǐ xǐ huan hē tāng ma?"},
+            {"speaker": "Anna", "text": "喜欢，我最爱喝西红柿汤。", "pinyin": "Xǐ huan, wǒ zuì ài hē xī hóng shì tāng."},
+            {"speaker": "Ben", "text": "那我们午饭喝汤吧。", "pinyin": "Nà wǒ men wǔ fàn hē tāng ba."}
+          ]
+        },
+        {
+          "title": "现在几点？",
+          "summary": "不要错过公共汽车。",
+          "sentences": [
+            {"speaker": "Ben", "text": "现在几点了？", "pinyin": "Xiàn zài jǐ diǎn le?"},
+            {"speaker": "Anna", "text": "现在七点半。", "pinyin": "Xiàn zài qī diǎn bàn."},
+            {"speaker": "Clara", "text": "公共汽车八点来。", "pinyin": "Gōng gòng qì chē bā diǎn lái."},
+            {"speaker": "Ben", "text": "我的鞋在哪儿？", "pinyin": "Wǒ de xié zài nǎr?"},
+            {"speaker": "Clara", "text": "在门旁边。", "pinyin": "Zài mén páng biān."},
+            {"speaker": "Anna", "text": "快一点儿，小本！", "pinyin": "Kuài yì diǎnr, Xiǎo Běn!"}
+          ]
+        },
+        {
+          "title": "在动物园",
+          "summary": "看看大动物。",
+          "sentences": [
+            {"speaker": "Anna", "text": "快看那头大象！", "pinyin": "Kuài kàn nà tóu dà xiàng!"},
+            {"speaker": "Clara", "text": "它的鼻子真长。", "pinyin": "Tā de bí zi zhēn cháng."},
+            {"speaker": "Ben", "text": "我们可以去看猴子吗？", "pinyin": "Wǒ men kě yǐ qù kàn hóu zi ma?"},
+            {"speaker": "Anna", "text": "猴子在那棵树后面。", "pinyin": "Hóu zi zài nà kē shù hòu mian."},
+            {"speaker": "Clara", "text": "有一只猴子在吃香蕉。", "pinyin": "Yǒu yì zhī hóu zi zài chī xiāng jiāo."},
+            {"speaker": "Ben", "text": "它很像我弟弟！", "pinyin": "Tā hěn xiàng wǒ dì di!"}
+          ]
+        },
+        {
+          "title": "我的房间",
+          "summary": "一起收拾房间。",
+          "sentences": [
+            {"speaker": "Clara", "text": "你的房间不太干净。", "pinyin": "Nǐ de fáng jiān bú tài gān jìng."},
+            {"speaker": "Anna", "text": "我知道，床上有很多玩具。", "pinyin": "Wǒ zhī dao, chuáng shàng yǒu hěn duō wán jù."},
+            {"speaker": "Ben", "text": "我可以帮你。", "pinyin": "Wǒ kě yǐ bāng nǐ."},
+            {"speaker": "Anna", "text": "请把书放在书架上。", "pinyin": "Qǐng bǎ shū fàng zài shū jià shàng."},
+            {"speaker": "Clara", "text": "这个盒子放在哪儿？", "pinyin": "Zhè ge hé zi fàng zài nǎr?"},
+            {"speaker": "Anna", "text": "放在桌子下面。", "pinyin": "Fàng zài zhuō zi xià mian."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 3",
+      "units": [
+        {
+          "title": "冷天",
+          "summary": "选一件暖和的衣服。",
+          "sentences": [
+            {"speaker": "Ben", "text": "今天天气怎么样？", "pinyin": "Jīn tiān tiān qì zěn me yàng?"},
+            {"speaker": "Clara", "text": "今天很冷，正在下雪。", "pinyin": "Jīn tiān hěn lěng, zhèng zài xià xuě."},
+            {"speaker": "Anna", "text": "我们可以出去玩吗？", "pinyin": "Wǒ men kě yǐ chū qu wán ma?"},
+            {"speaker": "Clara", "text": "可以，但是你们要穿上大衣。", "pinyin": "Kě yǐ, dàn shì nǐ men yào chuān shang dà yī."},
+            {"speaker": "Ben", "text": "我找不到我的手套。", "pinyin": "Wǒ zhǎo bu dào wǒ de shǒu tào."},
+            {"speaker": "Anna", "text": "小本，手套就在你手上！", "pinyin": "Xiǎo Běn, shǒu tào jiù zài nǐ shǒu shang!"}
+          ]
+        },
+        {
+          "title": "在公园",
+          "summary": "一起玩游戏。",
+          "sentences": [
+            {"speaker": "Anna", "text": "那些孩子在做什么？", "pinyin": "Nà xiē hái zi zài zuò shén me?"},
+            {"speaker": "Ben", "text": "他们在放一个大风筝。", "pinyin": "Tā men zài fàng yí ge dà fēng zheng."},
+            {"speaker": "Clara", "text": "你会玩滑板吗？", "pinyin": "Nǐ huì wán huá bǎn ma?"},
+            {"speaker": "Ben", "text": "不会，但是我跑得很快。", "pinyin": "Bú huì, dàn shì wǒ pǎo de hěn kuài."},
+            {"speaker": "Anna", "text": "我们比一比，看谁先跑到桥边。", "pinyin": "Wǒ men bǐ yi bǐ, kàn shuí xiān pǎo dào qiáo biān."},
+            {"speaker": "Clara", "text": "各就各位，预备，跑！", "pinyin": "Gè jiù gè wèi, yù bèi, pǎo!"}
+          ]
+        },
+        {
+          "title": "在厨房",
+          "summary": "做一份水果沙拉。",
+          "sentences": [
+            {"speaker": "Clara", "text": "我正在做水果沙拉。", "pinyin": "Wǒ zhèng zài zuò shuǐ guǒ shā lā."},
+            {"speaker": "Anna", "text": "我们需要几个橙子？", "pinyin": "Wǒ men xū yào jǐ ge chéng zi?"},
+            {"speaker": "Clara", "text": "需要三个橙子和一些葡萄。", "pinyin": "Xū yào sān ge chéng zi hé yì xiē pú tao."},
+            {"speaker": "Ben", "text": "我可以切香蕉吗？", "pinyin": "Wǒ kě yǐ qiè xiāng jiāo ma?"},
+            {"speaker": "Anna", "text": "小心，那把刀很快。", "pinyin": "Xiǎo xīn, nà bǎ dāo hěn kuài."},
+            {"speaker": "Ben", "text": "别担心，我一直很小心。", "pinyin": "Bié dān xīn, wǒ yì zhí hěn xiǎo xīn."}
+          ]
+        },
+        {
+          "title": "在商店",
+          "summary": "买一份生日礼物。",
+          "sentences": [
+            {"speaker": "Anna", "text": "我们想给克拉拉买一份礼物。", "pinyin": "Wǒ men xiǎng gěi Kè Lā Lā mǎi yí fèn lǐ wù."},
+            {"speaker": "Clara", "text": "需要我帮忙吗？", "pinyin": "Xū yào wǒ bāng máng ma?"},
+            {"speaker": "Ben", "text": "这个拼图多少钱？", "pinyin": "Zhè ge pīn tú duō shǎo qián?"},
+            {"speaker": "Clara", "text": "九十块钱。", "pinyin": "Jiǔ shí kuài qián."},
+            {"speaker": "Anna", "text": "有没有小一点儿的？", "pinyin": "Yǒu méi yǒu xiǎo yì diǎnr de?"},
+            {"speaker": "Clara", "text": "有，这个五十块钱。", "pinyin": "Yǒu, zhè ge wǔ shí kuài qián."}
+          ]
+        },
+        {
+          "title": "生病了",
+          "summary": "照顾生病的朋友。",
+          "sentences": [
+            {"speaker": "Ben", "text": "安娜，你的脸色不太好。", "pinyin": "Ān Nà, nǐ de liǎn sè bú tài hǎo."},
+            {"speaker": "Anna", "text": "我头疼。", "pinyin": "Wǒ tóu téng."},
+            {"speaker": "Clara", "text": "你应该喝点儿水。", "pinyin": "Nǐ yīng gāi hē diǎnr shuǐ."},
+            {"speaker": "Ben", "text": "你想躺一会儿吗？", "pinyin": "Nǐ xiǎng tǎng yí huìr ma?"},
+            {"speaker": "Anna", "text": "想，我觉得很累。", "pinyin": "Xiǎng, wǒ jué de hěn lèi."},
+            {"speaker": "Clara", "text": "我们会很安静，你好好睡一觉。", "pinyin": "Wǒ men huì hěn ān jìng, nǐ hǎo hǎo shuì yí jiào."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 4",
+      "units": [
+        {
+          "title": "周末计划",
+          "summary": "商量一下做什么。",
+          "sentences": [
+            {"speaker": "Anna", "text": "你星期六打算做什么？", "pinyin": "Nǐ xīng qī liù dǎ suan zuò shén me?"},
+            {"speaker": "Ben", "text": "我打算去看爷爷奶奶。", "pinyin": "Wǒ dǎ suan qù kàn yé ye nǎi nai."},
+            {"speaker": "Clara", "text": "听起来真不错。你们怎么去？", "pinyin": "Tīng qǐ lai zhēn bú cuò. Nǐ men zěn me qù?"},
+            {"speaker": "Ben", "text": "我们坐火车去。", "pinyin": "Wǒ men zuò huǒ chē qù."},
+            {"speaker": "Anna", "text": "火车比公共汽车快吗？", "pinyin": "Huǒ chē bǐ gōng gòng qì chē kuài ma?"},
+            {"speaker": "Ben", "text": "是的，而且坐火车更舒服。", "pinyin": "Shì de, ér qiě zuò huǒ chē gèng shū fu."},
+            {"speaker": "Clara", "text": "我打算在家画画。", "pinyin": "Wǒ dǎ suan zài jiā huà huà."},
+            {"speaker": "Anna", "text": "星期天你想跟我去游泳吗？", "pinyin": "Xīng qī tiān nǐ xiǎng gēn wǒ qù yóu yǒng ma?"},
+            {"speaker": "Clara", "text": "我非常想去！", "pinyin": "Wǒ fēi cháng xiǎng qù!"}
+          ]
+        },
+        {
+          "title": "去图书馆",
+          "summary": "向别人问路。",
+          "sentences": [
+            {"speaker": "Clara", "text": "请问，这附近有图书馆吗？", "pinyin": "Qǐng wèn, zhè fù jìn yǒu tú shū guǎn ma?"},
+            {"speaker": "Ben", "text": "有，就在绿树街的路口。", "pinyin": "Yǒu, jiù zài lǜ shù jiē de lù kǒu."},
+            {"speaker": "Anna", "text": "离这儿远吗？", "pinyin": "Lí zhèr yuǎn ma?"},
+            {"speaker": "Ben", "text": "不远，走路只要五分钟。", "pinyin": "Bù yuǎn, zǒu lù zhǐ yào wǔ fēn zhōng."},
+            {"speaker": "Clara", "text": "到了银行，我们应该往左走还是往右走？", "pinyin": "Dào le yín háng, wǒ men yīng gāi wǎng zuǒ zǒu hái shi wǎng yòu zǒu?"},
+            {"speaker": "Ben", "text": "往左走，经过邮局就到了。", "pinyin": "Wǎng zuǒ zǒu, jīng guò yóu jú jiù dào le."},
+            {"speaker": "Anna", "text": "图书馆今天开门吗？", "pinyin": "Tú shū guǎn jīn tiān kāi mén ma?"},
+            {"speaker": "Ben", "text": "开门，六点才关门，时间还很多。", "pinyin": "Kāi mén, liù diǎn cái guān mén, shí jiān hái hěn duō."},
+            {"speaker": "Clara", "text": "谢谢你的帮助。", "pinyin": "Xiè xie nǐ de bāng zhù."}
+          ]
+        },
+        {
+          "title": "学校球队",
+          "summary": "为大比赛做准备。",
+          "sentences": [
+            {"speaker": "Ben", "text": "我们球队明天有比赛。", "pinyin": "Wǒ men qiú duì míng tiān yǒu bǐ sài."},
+            {"speaker": "Clara", "text": "你们队里谁踢得最好？", "pinyin": "Nǐ men duì lǐ shuí tī de zuì hǎo?"},
+            {"speaker": "Ben", "text": "玛雅跑得比所有人都快。", "pinyin": "Mǎ Yǎ pǎo de bǐ suǒ yǒu rén dōu kuài."},
+            {"speaker": "Anna", "text": "比赛几点开始？", "pinyin": "Bǐ sài jǐ diǎn kāi shǐ?"},
+            {"speaker": "Ben", "text": "下午三点开始。", "pinyin": "Xià wǔ sān diǎn kāi shǐ."},
+            {"speaker": "Clara", "text": "我们会去给你们加油。", "pinyin": "Wǒ men huì qù gěi nǐ men jiā yóu."},
+            {"speaker": "Anna", "text": "我要给球队做一块大牌子。", "pinyin": "Wǒ yào gěi qiú duì zuò yí kuài dà pái zi."},
+            {"speaker": "Clara", "text": "这次别忘了带球鞋！", "pinyin": "Zhè cì bié wàng le dài qiú xié!"},
+            {"speaker": "Ben", "text": "我今天晚上就收拾书包。", "pinyin": "Wǒ jīn tiān wǎn shang jiù shōu shi shū bāo."}
+          ]
+        },
+        {
+          "title": "在餐厅",
+          "summary": "点三个人的晚饭。",
+          "sentences": [
+            {"speaker": "Clara", "text": "晚上好，可以点菜了吗？", "pinyin": "Wǎn shang hǎo, kě yǐ diǎn cài le ma?"},
+            {"speaker": "Anna", "text": "可以，我要一份蔬菜面。", "pinyin": "Kě yǐ, wǒ yào yí fèn shū cài miàn."},
+            {"speaker": "Ben", "text": "比萨饼比这个盘子大吗？", "pinyin": "Bǐ sà bǐng bǐ zhè ge pán zi dà ma?"},
+            {"speaker": "Clara", "text": "大多了，两个人可以一起吃。", "pinyin": "Dà duō le, liǎng ge rén kě yǐ yì qǐ chī."},
+            {"speaker": "Ben", "text": "那我们两个人要一份比萨饼。", "pinyin": "Nà wǒ men liǎng ge rén yào yí fèn bǐ sà bǐng."},
+            {"speaker": "Clara", "text": "你们想喝点儿什么？", "pinyin": "Nǐ men xiǎng hē diǎnr shén me?"},
+            {"speaker": "Anna", "text": "请给我们两杯柠檬水。", "pinyin": "Qǐng gěi wǒ men liǎng bēi níng méng shuǐ."},
+            {"speaker": "Ben", "text": "吃完饭可以吃冰淇淋吗？", "pinyin": "Chī wán fàn kě yǐ chī bīng qi lín ma?"},
+            {"speaker": "Anna", "text": "我们先把比萨饼吃完吧。", "pinyin": "Wǒ men xiān bǎ bǐ sà bǐng chī wán ba."}
+          ]
+        },
+        {
+          "title": "新宠物",
+          "summary": "选一只合适的动物。",
+          "sentences": [
+            {"speaker": "Anna", "text": "这个周末我们家要养一只宠物。", "pinyin": "Zhè ge zhōu mò wǒ men jiā yào yǎng yì zhī chǒng wù."},
+            {"speaker": "Clara", "text": "你想养什么动物？", "pinyin": "Nǐ xiǎng yǎng shén me dòng wù?"},
+            {"speaker": "Anna", "text": "我想养兔子，因为兔子很安静。", "pinyin": "Wǒ xiǎng yǎng tù zi, yīn wèi tù zi hěn ān jìng."},
+            {"speaker": "Ben", "text": "乌龟比兔子更安静。", "pinyin": "Wū guī bǐ tù zi gèng ān jìng."},
+            {"speaker": "Clara", "text": "谁每天喂它呢？", "pinyin": "Shuí měi tiān wèi tā ne?"},
+            {"speaker": "Anna", "text": "我每天上学以前喂它。", "pinyin": "Wǒ měi tiān shàng xué yǐ qián wèi tā."},
+            {"speaker": "Ben", "text": "我可以每个星期五打扫笼子。", "pinyin": "Wǒ kě yǐ měi ge xīng qī wǔ dǎ sǎo lóng zi."},
+            {"speaker": "Clara", "text": "它在哪儿睡觉？", "pinyin": "Tā zài nǎr shuì jiào?"},
+            {"speaker": "Anna", "text": "我的房间里有一个暖和的角落。", "pinyin": "Wǒ de fáng jiān lǐ yǒu yí ge nuǎn huo de jiǎo luò."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 5",
+      "units": [
+        {
+          "title": "丢了的钥匙",
+          "summary": "想一想去过哪里。",
+          "sentences": [
+            {"speaker": "Ben", "text": "我打不开门，因为我把钥匙弄丢了。", "pinyin": "Wǒ dǎ bu kāi mén, yīn wèi wǒ bǎ yào shi nòng diū le."},
+            {"speaker": "Clara", "text": "你最后一次看见钥匙是什么时候？", "pinyin": "Nǐ zuì hòu yí cì kàn jian yào shi shì shén me shí hou?"},
+            {"speaker": "Ben", "text": "今天下午离开学校的时候还在。", "pinyin": "Jīn tiān xià wǔ lí kāi xué xiào de shí hou hái zài."},
+            {"speaker": "Anna", "text": "回家的路上你去过别的地方吗？", "pinyin": "Huí jiā de lù shang nǐ qù guò bié de dì fang ma?"},
+            {"speaker": "Ben", "text": "我去面包店买了一些面包。", "pinyin": "Wǒ qù miàn bāo diàn mǎi le yì xiē miàn bāo."},
+            {"speaker": "Clara", "text": "也许你把钥匙忘在柜台上了。", "pinyin": "Yě xǔ nǐ bǎ yào shi wàng zài guì tái shàng le."},
+            {"speaker": "Anna", "text": "我给面包店打了电话，他们找到了一把钥匙。", "pinyin": "Wǒ gěi miàn bāo diàn dǎ le diàn huà, tā men zhǎo dào le yì bǎ yào shi."},
+            {"speaker": "Ben", "text": "上面有没有一个蓝色的小机器人？", "pinyin": "Shàng mian yǒu méi yǒu yí ge lán sè de xiǎo jī qì rén?"},
+            {"speaker": "Anna", "text": "有，那一定是你的钥匙！", "pinyin": "Yǒu, nà yí dìng shì nǐ de yào shi!"}
+          ]
+        },
+        {
+          "title": "科学作业",
+          "summary": "做一座会喷发的火山。",
+          "sentences": [
+            {"speaker": "Anna", "text": "昨天我们的火山没有成功。", "pinyin": "Zuó tiān wǒ men de huǒ shān méi yǒu chéng gōng."},
+            {"speaker": "Clara", "text": "你们加了醋以后，发生了什么？", "pinyin": "Nǐ men jiā le cù yǐ hòu, fā shēng le shén me?"},
+            {"speaker": "Anna", "text": "什么也没发生，因为我们忘了放小苏打。", "pinyin": "Shén me yě méi fā shēng, yīn wèi wǒ men wàng le fàng xiǎo sū dá."},
+            {"speaker": "Ben", "text": "我们还把水洒了一桌子。", "pinyin": "Wǒ men hái bǎ shuǐ sǎ le yì zhuō zi."},
+            {"speaker": "Clara", "text": "如果先把材料量好，就会容易一些。", "pinyin": "Rú guǒ xiān bǎ cái liào liáng hǎo, jiù huì róng yì yì xiē."},
+            {"speaker": "Ben", "text": "那我们开始以前先写一张清单吧。", "pinyin": "Nà wǒ men kāi shǐ yǐ qián xiān xiě yì zhāng qīng dān ba."},
+            {"speaker": "Anna", "text": "明天我带一个大一点儿的瓶子来。", "pinyin": "Míng tiān wǒ dài yí ge dà yì diǎnr de píng zi lái."},
+            {"speaker": "Clara", "text": "别忘了戴上护目镜。", "pinyin": "Bié wàng le dài shang hù mù jìng."},
+            {"speaker": "Ben", "text": "这次一定会非常精彩！", "pinyin": "Zhè cì yí dìng huì fēi cháng jīng cǎi!"}
+          ]
+        },
+        {
+          "title": "帐篷里的夜晚",
+          "summary": "听听奇怪的声音。",
+          "sentences": [
+            {"speaker": "Clara", "text": "你们听见帐篷外面的声音了吗？", "pinyin": "Nǐ men tīng jiàn zhàng peng wài mian de shēng yīn le ma?"},
+            {"speaker": "Anna", "text": "听起来好像有人在吃东西。", "pinyin": "Tīng qǐ lai hǎo xiàng yǒu rén zài chī dōng xī."},
+            {"speaker": "Ben", "text": "我本来睡着了，是你们把我叫醒的！", "pinyin": "Wǒ běn lái shuì zháo le, shì nǐ men bǎ wǒ jiào xǐng de!"},
+            {"speaker": "Clara", "text": "也许是熊闻到了我们的三明治。", "pinyin": "Yě xǔ shì xióng wén dào le wǒ men de sān míng zhì."},
+            {"speaker": "Anna", "text": "这片树林里没有熊。", "pinyin": "Zhè piàn shù lín lǐ méi yǒu xióng."},
+            {"speaker": "Ben", "text": "那我拿手电筒出去看看。", "pinyin": "Nà wǒ ná shǒu diàn tǒng chū qu kàn kan."},
+            {"speaker": "Clara", "text": "你看见什么了？", "pinyin": "Nǐ kàn jian shén me le?"},
+            {"speaker": "Ben", "text": "只是一只肚子饿的小刺猬。", "pinyin": "Zhǐ shì yì zhī dù zi è de xiǎo cì wei."},
+            {"speaker": "Anna", "text": "睡觉以前，我们应该把食物收好。", "pinyin": "Shuì jiào yǐ qián, wǒ men yīng gāi bǎ shí wù shōu hǎo."}
+          ]
+        },
+        {
+          "title": "学校演出",
+          "summary": "鼓励紧张的小演员。",
+          "sentences": [
+            {"speaker": "Anna", "text": "演出开始以前，我非常紧张。", "pinyin": "Yǎn chū kāi shǐ yǐ qián, wǒ fēi cháng jǐn zhāng."},
+            {"speaker": "Ben", "text": "为什么？你已经把台词都背下来了。", "pinyin": "Wèi shén me? Nǐ yǐ jing bǎ tái cí dōu bèi xià lai le."},
+            {"speaker": "Anna", "text": "灯一亮，我就忘了第一句话。", "pinyin": "Dēng yí liàng, wǒ jiù wàng le dì yī jù huà."},
+            {"speaker": "Clara", "text": "可是后来你笑了笑，说了一句很有意思的话。", "pinyin": "Kě shì hòu lái nǐ xiào le xiào, shuō le yí jù hěn yǒu yì si de huà."},
+            {"speaker": "Ben", "text": "大家都笑了，所以没有人发现你说错了。", "pinyin": "Dà jiā dōu xiào le, suǒ yǐ méi yǒu rén fā xiàn nǐ shuō cuò le."},
+            {"speaker": "Anna", "text": "老师说那是最精彩的部分。", "pinyin": "Lǎo shī shuō nà shì zuì jīng cǎi de bù fen."},
+            {"speaker": "Clara", "text": "明年你应该试试更重要的角色。", "pinyin": "Míng nián nǐ yīng gāi shì shi gèng zhòng yào de jué sè."},
+            {"speaker": "Anna", "text": "你们俩答应再来看，我就去试。", "pinyin": "Nǐ men liǎ dā ying zài lái kàn, wǒ jiù qù shì."},
+            {"speaker": "Ben", "text": "我们一定不会错过！", "pinyin": "Wǒ men yí dìng bú huì cuò guò!"}
+          ]
+        },
+        {
+          "title": "搬到新的城市",
+          "summary": "告别朋友，约好再见。",
+          "sentences": [
+            {"speaker": "Ben", "text": "下个月我们家要搬到另一个城市。", "pinyin": "Xià ge yuè wǒ men jiā yào bān dào lìng yí ge chéng shì."},
+            {"speaker": "Anna", "text": "不会吧！你们为什么要搬走？", "pinyin": "Bú huì ba! Nǐ men wèi shén me yào bān zǒu?"},
+            {"speaker": "Ben", "text": "我妈妈在那里的医院找到了新工作。", "pinyin": "Wǒ mā ma zài nà li de yī yuàn zhǎo dào le xīn gōng zuò."},
+            {"speaker": "Clara", "text": "你担心新学校吗？", "pinyin": "Nǐ dān xīn xīn xué xiào ma?"},
+            {"speaker": "Ben", "text": "有一点儿，因为我在那儿谁也不认识。", "pinyin": "Yǒu yì diǎnr, yīn wèi wǒ zài nàr shuí yě bú rèn shi."},
+            {"speaker": "Anna", "text": "你来这里的第一天就和我们成了朋友。", "pinyin": "Nǐ lái zhè lǐ de dì yī tiān jiù hé wǒ men chéng le péng yǒu."},
+            {"speaker": "Clara", "text": "我们每个周末都会给你打电话，告诉你这里的新鲜事。", "pinyin": "Wǒ men měi ge zhōu mò dōu huì gěi nǐ dǎ diàn huà, gào su nǐ zhè lǐ de xīn xiān shì."},
+            {"speaker": "Ben", "text": "暑假的时候你们会来看我吗？", "pinyin": "Shǔ jià de shí hou nǐ men huì lái kàn wǒ ma?"},
+            {"speaker": "Anna", "text": "当然会！我们已经查好火车时间了。", "pinyin": "Dāng rán huì! Wǒ men yǐ jing chá hǎo huǒ chē shí jiān le."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 6",
+      "units": [
+        {
+          "title": "红色自行车",
+          "summary": "一张照片让大家想起了姑姑学骑车的故事。",
+          "sentences": [
+            {"speaker": "Anna", "text": "快看那辆鲜红的自行车！", "pinyin": "Kuài kàn nà liàng xiānhóng de zìxíngchē!"},
+            {"speaker": "Ben", "text": "你姑姑就是骑这辆车学会骑车的。", "pinyin": "Nǐ gūgu jiù shì qí zhè liàng chē xuéhuì qí chē de."},
+            {"speaker": "Clara", "text": "我记得那顶黄色的头盔！", "pinyin": "Wǒ jìde nà dǐng huángsè de tóukuī!"},
+            {"speaker": "Anna", "text": "她一直骑到了家吗？", "pinyin": "Tā yìzhí qí dào le jiā ma?"},
+            {"speaker": "Clara", "text": "她只骑到了花店。", "pinyin": "Tā zhǐ qí dào le huādiàn."},
+            {"speaker": "Ben", "text": "然后她停下来买冰淇淋。", "pinyin": "Ránhòu tā tíng xiàlai mǎi bīngqílín."},
+            {"speaker": "Anna", "text": "谁教她骑车的？", "pinyin": "Shéi jiāo tā qí chē de?"},
+            {"speaker": "Ben", "text": "你爷爷在她旁边跟着跑。", "pinyin": "Nǐ yéye zài tā pángbiān gēnzhe pǎo."},
+            {"speaker": "Clara", "text": "快到桥边的时候，他就松手了。", "pinyin": "Kuài dào qiáobiān de shíhou, tā jiù sōngshǒu le."},
+            {"speaker": "Anna", "text": "她害怕吗？", "pinyin": "Tā hàipà ma?"},
+            {"speaker": "Clara", "text": "她一直在笑。", "pinyin": "Tā yìzhí zài xiào."},
+            {"speaker": "Ben", "text": "第二天她就骑车去上学了。", "pinyin": "Dì èr tiān tā jiù qí chē qù shàngxué le."}
+          ]
+        },
+        {
+          "title": "周日的煎饼",
+          "summary": "三位大厨一起想办法做好早餐。",
+          "sentences": [
+            {"speaker": "Ben", "text": "谁能把面粉递给我？", "pinyin": "Shéi néng bǎ miànfěn dì gěi wǒ?"},
+            {"speaker": "Anna", "text": "爸爸，给你。", "pinyin": "Bàba, gěi nǐ."},
+            {"speaker": "Clara", "text": "我们要做蓝莓煎饼吗？", "pinyin": "Wǒmen yào zuò lánméi jiānbǐng ma?"},
+            {"speaker": "Ben", "text": "我们只有一根香蕉。", "pinyin": "Wǒmen zhǐ yǒu yì gēn xiāngjiāo."},
+            {"speaker": "Clara", "text": "我在冰箱冷冻室里看到了一些浆果。", "pinyin": "Wǒ zài bīngxiāng lěngdòngshì li kàndào le yìxiē jiāngguǒ."},
+            {"speaker": "Anna", "text": "我去拿。", "pinyin": "Wǒ qù ná."},
+            {"speaker": "Ben", "text": "谁想给第一张煎饼翻面？", "pinyin": "Shéi xiǎng gěi dì yī zhāng jiānbǐng fānmiàn?"},
+            {"speaker": "Anna", "text": "这次让我试试吧。", "pinyin": "Zhè cì ràng wǒ shìshi ba."},
+            {"speaker": "Clara", "text": "小心天花板！", "pinyin": "Xiǎoxīn tiānhuābǎn!"},
+            {"speaker": "Ben", "text": "落得真准！", "pinyin": "Luò de zhēn zhǔn!"},
+            {"speaker": "Clara", "text": "给奶奶留一张大的。", "pinyin": "Gěi nǎinai liú yì zhāng dà de."},
+            {"speaker": "Anna", "text": "我把它放在她最喜欢的盘子里。", "pinyin": "Wǒ bǎ tā fàng zài tā zuì xǐhuan de pánzi li."}
+          ]
+        },
+        {
+          "title": "雨天野餐",
+          "summary": "一家人换了个地方吃午饭。",
+          "sentences": [
+            {"speaker": "Clara", "text": "外面在打雷吗？", "pinyin": "Wàimian zài dǎléi ma?"},
+            {"speaker": "Anna", "text": "天越来越暗了。", "pinyin": "Tiān yuè lái yuè àn le."},
+            {"speaker": "Ben", "text": "我们得把野餐篮拿进屋里。", "pinyin": "Wǒmen děi bǎ yěcānlán ná jìn wū li."},
+            {"speaker": "Clara", "text": "那我们还去公园吗？", "pinyin": "Nà wǒmen hái qù gōngyuán ma?"},
+            {"speaker": "Ben", "text": "等雨停了再去吧。", "pinyin": "Děng yǔ tíng le zài qù ba."},
+            {"speaker": "Anna", "text": "我们为什么不在客厅吃午饭呢？", "pinyin": "Wǒmen wèishénme bú zài kètīng chī wǔfàn ne?"},
+            {"speaker": "Clara", "text": "我可以把毯子铺开。", "pinyin": "Wǒ kěyǐ bǎ tǎnzi pūkāi."},
+            {"speaker": "Anna", "text": "铺在窗户旁边吧。", "pinyin": "Pū zài chuānghu pángbiān ba."},
+            {"speaker": "Ben", "text": "我去拿三明治。", "pinyin": "Wǒ qù ná sānmíngzhì."},
+            {"speaker": "Clara", "text": "我们能叫小狗一起来吗？", "pinyin": "Wǒmen néng jiào xiǎogǒu yìqǐ lái ma?"},
+            {"speaker": "Ben", "text": "只要它不碰我的午饭就行。", "pinyin": "Zhǐyào tā bú pèng wǒ de wǔfàn jiù xíng."},
+            {"speaker": "Anna", "text": "它已经把你的三明治叼走了！", "pinyin": "Tā yǐjīng bǎ nǐ de sānmíngzhì diāozǒu le!"}
+          ]
+        },
+        {
+          "title": "惊喜派对",
+          "summary": "大家悄悄准备生日派对。",
+          "sentences": [
+            {"speaker": "Anna", "text": "我们需要多少根蜡烛？", "pinyin": "Wǒmen xūyào duōshao gēn làzhú?"},
+            {"speaker": "Clara", "text": "我们需要十根蓝色的蜡烛。", "pinyin": "Wǒmen xūyào shí gēn lánsè de làzhú."},
+            {"speaker": "Ben", "text": "我下班后可以去买。", "pinyin": "Wǒ xiàbān hòu kěyǐ qù mǎi."},
+            {"speaker": "Anna", "text": "我们把蛋糕藏在哪儿呢？", "pinyin": "Wǒmen bǎ dàngāo cáng zài nǎr ne?"},
+            {"speaker": "Ben", "text": "车库里的冰箱是空的。", "pinyin": "Chēkù li de bīngxiāng shì kōng de."},
+            {"speaker": "Clara", "text": "我要做一张生日贺卡。", "pinyin": "Wǒ yào zuò yì zhāng shēngrì hèkǎ."},
+            {"speaker": "Anna", "text": "你能画一枚小火箭吗？", "pinyin": "Nǐ néng huà yì méi xiǎo huǒjiàn ma?"},
+            {"speaker": "Clara", "text": "我还可以画月亮。", "pinyin": "Wǒ hái kěyǐ huà yuèliang."},
+            {"speaker": "Ben", "text": "大家几点到？", "pinyin": "Dàjiā jǐ diǎn dào?"},
+            {"speaker": "Anna", "text": "他们应该六点前就能到。", "pinyin": "Tāmen yīnggāi liù diǎn qián jiù néng dào."},
+            {"speaker": "Clara", "text": "我听见有车开进院子了！", "pinyin": "Wǒ tīngjiàn yǒu chē kāi jìn yuànzi le!"},
+            {"speaker": "Ben", "text": "快，关灯！", "pinyin": "Kuài, guān dēng!"}
+          ]
+        },
+        {
+          "title": "拿错的行李箱",
+          "summary": "一条熟悉的丝带帮大家找到了行李箱。",
+          "sentences": [
+            {"speaker": "Ben", "text": "有人看见我的行李箱了吗？", "pinyin": "Yǒu rén kànjiàn wǒ de xínglixiāng le ma?"},
+            {"speaker": "Clara", "text": "是门口那个黑色的吗？", "pinyin": "Shì ménkǒu nàge hēisè de ma?"},
+            {"speaker": "Anna", "text": "那是邻居的。", "pinyin": "Nà shì línjū de."},
+            {"speaker": "Ben", "text": "我的行李箱上有一条绿色的丝带。", "pinyin": "Wǒ de xínglixiāng shang yǒu yì tiáo lǜsè de sīdài."},
+            {"speaker": "Anna", "text": "我想它还在车里。", "pinyin": "Wǒ xiǎng tā hái zài chē li."},
+            {"speaker": "Clara", "text": "我去后座看看。", "pinyin": "Wǒ qù hòuzuò kànkan."},
+            {"speaker": "Ben", "text": "请再检查一下后备箱。", "pinyin": "Qǐng zài jiǎnchá yíxià hòubèixiāng."},
+            {"speaker": "Clara", "text": "我找到了一个系着丝带的包。", "pinyin": "Wǒ zhǎodào le yí ge jìzhe sīdài de bāo."},
+            {"speaker": "Anna", "text": "丝带是什么颜色的？", "pinyin": "Sīdài shì shénme yánsè de?"},
+            {"speaker": "Ben", "text": "在这个光线下看起来是蓝色的。", "pinyin": "Zài zhège guāngxiàn xià kàn qǐlai shì lánsè de."},
+            {"speaker": "Anna", "text": "拿到窗户旁边去看看。", "pinyin": "Ná dào chuānghu pángbiān qù kànkan."},
+            {"speaker": "Clara", "text": "果然是绿色的！", "pinyin": "Guǒrán shì lǜsè de!"}
+          ]
+        },
+        {
+          "title": "坐火车去海边",
+          "summary": "一家人在车站找站台和座位。",
+          "sentences": [
+            {"speaker": "Anna", "text": "我们去哪儿？", "pinyin": "Wǒmen qù nǎr?"},
+            {"speaker": "Ben", "text": "我们去海边。", "pinyin": "Wǒmen qù hǎibiān."},
+            {"speaker": "Clara", "text": "火车几点开？", "pinyin": "Huǒchē jǐ diǎn kāi?"},
+            {"speaker": "Anna", "text": "早上九点。", "pinyin": "Zǎoshang jiǔ diǎn."},
+            {"speaker": "Ben", "text": "我们的车票在哪儿？", "pinyin": "Wǒmen de chēpiào zài nǎr?"},
+            {"speaker": "Clara", "text": "在我的包里。", "pinyin": "Zài wǒ de bāo lǐ."},
+            {"speaker": "Anna", "text": "我们在哪个站台上车？", "pinyin": "Wǒmen zài nǎge zhàntái shàng chē?"},
+            {"speaker": "Ben", "text": "三号站台，就在大钟旁边。", "pinyin": "Sān hào zhàntái, jiù zài dàzhōng pángbiān."},
+            {"speaker": "Clara", "text": "离开车还有十分钟。", "pinyin": "Lí kāichē hái yǒu shí fēnzhōng."},
+            {"speaker": "Anna", "text": "我们再看一下车厢号吧。", "pinyin": "Wǒmen zài kàn yíxià chēxiāng hào ba."},
+            {"speaker": "Ben", "text": "我们在五号车厢，座位靠窗。", "pinyin": "Wǒmen zài wǔ hào chēxiāng, zuòwèi kào chuāng."},
+            {"speaker": "Clara", "text": "快看，从窗户就能看到大海了！", "pinyin": "Kuài kàn, cóng chuānghu jiù néng kàndào dàhǎi le!"}
+          ]
+        }
+      ]
+    }
+  ]
+}

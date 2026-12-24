@@ -260,8 +260,7 @@ struct App : Palette {
     wstring hanFamily;
     HBRUSH surfaceBrush, editBrush;
     COLORREF editColor;
-    vector<Unit> units;
-    vector<vector<Unit> > conversations; // grades 1 to GradeCount - 1
+    Lessons lessons; // grades, units and sentences of the current language
     unique_ptr<Speech> speech;
     wstring ini;
     int dpi, width, height;
@@ -274,7 +273,7 @@ struct App : Palette {
     int summaryStart;
     bool study, running, paused, finished;
     bool showingScore;
-    static const int UnitSlots = UNIT_SLOTS;
+    static const int UnitSlots = UNITS_MAX;
     bool followChat;
 
     enum TurnStage { Waiting, Announced, Revealed } turnStage;
@@ -342,24 +341,41 @@ struct App : Palette {
 
     bool customStudy() const { return study && !catalog && grade == 0; }
 
-    const Unit &unit() const { return customStudy() ? personalUnit : stories().at(selected(UnitBox)); }
+    const Unit &unit() const { 
+        if (customStudy())
+            return personalUnit;
+        // A grade can have fewer units than the previous one.
+        int index = selected(UnitBox);
+        return stories().at(index >= 0 && index < int(stories().size()) ? index : 0);
+    }
 
-    // Units of the chosen grade. The last Conversation grade uses the complete Study units.
+    // Study and Conversation have separate lists of grades.
+    const vector<Grade> &grades() const { return study ? lessons.study : lessons.conversation; }
+
+    int gradeCount() const { return int(grades().size()); }
+
+    int gradeRows() const { return (gradeCount() + GRADE_CARD_COLUMNS - 1) / GRADE_CARD_COLUMNS; }
+
+    wstring gradeName(int level) const { return wide(grades().at(level - 1).name); }
+
+    static wstring capitals(wstring text) {
+        if (!text.empty())
+            CharUpperBuffW(&text[0], DWORD(text.size()));
+        return text;
+    }
+
+    // Units of a grade. Before one is chosen, those of the first grade.
     const vector<Unit> &gradeUnits(int level) const {
-        return !study && level > 0 && level <= int(conversations.size()) ? conversations[level - 1] : units;
+        return grades().at(max(level, 1) - 1).units;
     }
 
     const vector<Unit> &stories() const { return gradeUnits(grade); }
-
-    int gradeLines(const Unit &entry, int level) const {
-        return study ? gradeLength(entry, level) : int(entry.lines.size());
-    }
 
 #include "sentence_dialog.inl"
 
 #include "pronunciation_guides.inl"
 
-    int lineCount() const { return study && grade ? gradeLength(unit(), grade) : int(unit().lines.size()); }
+    int lineCount() const { return int(unit().lines.size()); }
 
     bool allLines() const { return study && selected(LineBox) == lineCount(); }
 
@@ -406,7 +422,7 @@ struct App : Palette {
     }
 
     wstring bestKey() const {
-        wstring level = !study && grade > 0 && grade < GradeCount ? SETTING_GRADE + num(grade) + L"." : wstring();
+        wstring level = grade > 0 && grade != GRADE_WITH_OLD_NAMES ? SETTING_GRADE + num(grade) + L"." : wstring();
         return L"Best." + level + num(selected(UnitBox)) + L"." + num(selected(Role)) + L"." +
                num(english() ? selected(Evaluation) : 0) +
                (english() ? wstring() : L".Lang" + num(language()));

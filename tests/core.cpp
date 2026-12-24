@@ -19,13 +19,85 @@ static Logits fixture(string name) {
     for(auto& row:x) for(auto& v:row) { auto bits=next(); memcpy(&v,&bits,4); }
     return x;
 }
+static Line spoken(const string& text,int role,int voice=-1) {
+    Line line;
+    line.text=text; line.role=role; line.voice=voice;
+    return line;
+}
+static void write(const string& path,const string& text) {
+    ofstream file(path.c_str(),ios::binary);
+    file<<text;
+    assert(file.good());
+}
+// Small lesson files with every option, then one mistake at a time.
+static void checkLessonFiles(const string& root) {
+    const string studyFile=root+"/en/study.json",talkFile=root+"/en/conversation.json";
+    const string talk="{\"grades\":[{\"name\":\"Easy\",\"units\":[{\"title\":\"Hi\",\"sentences\":[{\"text\":\"Hello.\",\"speaker\":\"B\"}]}]}]}";
+    auto study=[](const string& sentence) {
+        return "{\"grades\":[{\"name\":\"One\",\"units\":[{\"title\":\"Morning\",\"summary\":\"Greetings\",\"sentences\":["+sentence+"]}]},"
+            "{\"name\":\"Two\",\"units\":[{\"title\":\"A\",\"sentences\":[{\"text\":\"a\"}]},{\"title\":\"B\",\"sentences\":[{\"text\":\"b\"}]}]}]}";
+    };
+    write(talkFile,talk);
+    write(studyFile,"\xef\xbb\xbf"+study("{\"text\":\" Good morning! \",\"speaker\":\"Anna\",\"voice\":66,\"audio\":\"greeting.mp3\"},"
+        "{\"text\":\"A good day.\"},{\"text\":\"Bye|now\",\"speaker\":\"Clara\",\"pinyin\":\"test\"}")+"\r\n");
+    auto lessons=readLessons(Language::English,root);
+    assert(lessons.study.size()==2 && lessons.conversation.size()==1);
+    assert(lessons.study[0].units.size()==1 && lessons.study[1].units.size()==2);
+    assert(lessons.study[1].units[1].lines[0].reference==root+"/en/study/2/2/001.mp3");
+    const auto& lines=lessons.study[0].units[0].lines;
+    assert(lines[0].text=="Good morning!" && lines[0].role==0 && lines[0].voice==66);
+    assert(lines[0].reference==root+"/en/study/1/1/greeting.mp3" && lines[1].reference==root+"/en/study/1/1/002.mp3");
+    assert(lines[1].text=="A good day." && lines[1].role==-1 && lines[1].voice==-1 && lines[1].speakerRole(2)==2);
+    assert(lines[2].text=="Bye|now" && lines[2].role==2 && lines[2].pinyin=="test");
+    assert(lessons.conversation[0].name=="Easy" && lessons.conversation[0].units[0].lines[0].role==1);
+    assert(lessons.conversation[0].units[0].lines[0].reference==root+"/en/conversation/1/1/001.mp3");
+    const string ok=study("{\"text\":\"Hi\"}");
+    auto refused=[&](const string& studyText,const string& talkText,const string& reason) {
+        write(studyFile,studyText);
+        write(talkFile,talkText);
+        try {readLessons(Language::English,root);}
+        catch(const runtime_error& error) {
+            if(string(error.what()).find(reason)==string::npos) {cerr<<error.what()<<endl;assert(false);}
+            return;
+        }
+        cerr<<"Accepted: "<<reason<<endl;
+        assert(false);
+    };
+    const char* const mistakes[][2]={
+        {"{\"text\":\"\"}","grade 1, unit 1, sentence 1: Missing \"text\""},
+        {"{\"text\":5}","\"text\" must be a text"},
+        {"{\"text\":\"Hi\"},{\"text\":\"Hi\",\"speaker\":\"Dan\"}","unit 1, sentence 2: The speaker"},
+        {"{\"text\":\"Hi\",\"voice\":904}","0-903"},
+        {"{\"text\":\"Hi\",\"voice\":-1}","0-903"},
+        {"{\"text\":\"Hi\",\"voice\":1.5}","0-903"},
+        {"{\"text\":\"Hi\",\"voice\":\"66\"}","0-903"},
+        {"{\"text\":\"Hi\",\"audio\":\"../bad.mp3\"}","MP3"},
+        {"{\"text\":\"Hi\",\"audio\":\"voice.wav\"}","MP3"},
+        {"{\"text\":\"Hi\",\"speker\":\"Anna\"}","Unknown name \"speker\""},
+        {"\"Hi\"","Expected an object"},
+        {"","empty list \"sentences\""},
+        {"{\"text\":\"Hi\"},","study.json: syntax error at line 1"}};
+    for(const auto& mistake:mistakes) refused(study(mistake[0]),talk,mistake[1]);
+    refused("",talk,"syntax error");
+    refused(ok+"}",talk,"after the last");
+    refused("{\"grades\":[]}",talk,"empty list \"grades\"");
+    refused(ok,"{\"grades\":[{\"name\":\"Easy\"}]}","conversation.json: grade 1: Missing or empty list \"units\"");
+    refused(ok,"{\"grades\":[{\"units\":1}]}","grade 1: Missing \"name\"");
+    const string one="{\"name\":\"x\",\"units\":[{\"title\":\"t\",\"sentences\":[{\"text\":\"s\"}]}]}";
+    string many="{\"grades\":["+one;
+    for(int i=0;i<GRADES_MAX;++i) many+=","+one;
+    refused(ok,many+"]}","The most is 20");
+    try {readLessons(Language::Russian,root);assert(false);}
+    catch(const runtime_error& error) {assert(string(error.what()).find("study.json: Cannot open")!=string::npos);}
+}
 int main(int argc,char** argv) {
     {
-        vector<Unit> cards(2);
-        cards[0].lines.push_back(parseUnitLine("B Good morning."));
+        vector<Grade> cards(2,Grade());
+        for(auto& card:cards) card.units.resize(1);
+        cards[0].units[0].lines.push_back(spoken("Good morning.",1));
         assert(promptRole(cards,"Good morning.",0)==1);
         assert(promptRole(cards,"Unlisted",2)==2);
-        cards[1].lines.push_back(parseUnitLine("A Good morning."));
+        cards[1].units[0].lines.push_back(spoken("Good morning.",0));
         assert(promptRole(cards,"Good morning.",2)==2);
     }
     assert(!Progression::advance(0,100,80,0,2,false));
@@ -39,11 +111,6 @@ int main(int argc,char** argv) {
     assert(localGuide(Language::Mandarin,"银行音乐",false)=="yín háng yīn yuè");
     assert(localGuide(Language::Mandarin,"你好",false,"test")=="test");
     assert(localGuide(Language::Russian,"Молоко",false).find("Молоко́")==0);
-    assert(parseUnitLine("Hello|Anna|66|greeting.mp3").reference=="greeting.mp3");
-    assert(parseUnitLine("Hello|||greeting.mp3").voice==-1);
-    for(const char* bad:{"Hi|||../bad.mp3","Hi|||voice.wav","Hi|||a/b.mp3","Hi|||x.mp3|b.mp3"}) {
-        try {parseUnitLine(bad);assert(false);} catch(const runtime_error&) {}
-    }
     const string mp3=projectDir()+"tests/bride.mp3";
     const Audio decoded=recordedExample(mp3,Reference::Auto);
     assert(decoded.size()>16000 && basicSimilarity(decoded,decoded)==100);
@@ -57,8 +124,8 @@ int main(int argc,char** argv) {
     for(int k=0;k<3;++k) {
         const auto lang=Language::Value(k);
         const char* dir=k==0?"en":k==1?"ru":"zh";
-        auto lesson=readUnits(lang,"dummy");
-        assert(lesson[0].lines[0].reference==string("dummy/")+dir+"/1/001.mp3");
+        auto lesson=readLessons(lang).study.back().units;
+        assert(lesson[0].lines[0].reference==projectDir()+"materials/"+dir+"/study/6/1/001.mp3");
         auto line=lesson[0].lines[0];
         if(argc>1) {
             Speech fallback;
@@ -69,51 +136,28 @@ int main(int argc,char** argv) {
         assert(engine.example(line,0,1,lang,Reference::Auto)==decoded);
     }
     cout<<"MP3 reference lookup, playback and matching passed"<<endl;
-    Line plain=parseUnitLine("Look at that bright red bicycle!");
+    Line plain=spoken("Look at that bright red bicycle!",-1);
     assert(plain.speakerRole(2)==2 && plain.speakerVoice(Language::English,66)==66);
-    Line legacy=parseUnitLine("B Your aunt learned to ride on that bike.");
+    Line legacy=spoken("Your aunt learned to ride on that bike.",1);
     assert(legacy.role==1 && legacy.text=="Your aunt learned to ride on that bike.");
-    Line paired=parseUnitLine("  A photo | Clara  ");
+    Line paired=spoken("A photo",2);
     assert(paired.text=="A photo" && paired.speakerRole(0)==2 && paired.voice<0);
-    assert(parseUnitLine("Hello|B").role==1);
-    assert(parseUnitLine("A photo|").text=="A photo");
-    Line custom=parseUnitLine("Hello|0");
+    Line custom=spoken("Hello",-1,0);
     assert(custom.speakerRole(1)==1 && custom.speakerVoice(Language::English,66)==0);
     assert(custom.speakerVoice(Language::English,66,true)==66);
-    Line named=parseUnitLine("Hello | Ben | 903");
+    Line named=spoken("Hello",1,903);
     assert(named.text=="Hello" && named.speakerRole(2)==1);
     assert(named.speakerVoice(Language::English,0)==903);
     assert(named.speakerVoice(Language::English,0,true)==0);
     assert(named.speakerVoice(Language::Mandarin,66,true)==66);
-    assert(parseUnitLine("Hello|C|").speakerVoice(Language::English,42)==42);
-    assert(parseUnitLine("Hello|903").speakerVoice(Language::English,4)==903);
-    assert(parseUnitLine("Hello|66").speakerVoice(Language::Russian,7)==0);
-    assert(parseUnitLine("Hello|66").speakerVoice(Language::Russian,2)==2);
+    assert(spoken("Hello",2).speakerVoice(Language::English,42)==42);
+    assert(spoken("Hello",-1,903).speakerVoice(Language::English,4)==903);
+    assert(spoken("Hello",-1,66).speakerVoice(Language::Russian,7)==0);
+    assert(spoken("Hello",-1,66).speakerVoice(Language::Russian,2)==2);
     assert(named.speakerVoice(Language::Mandarin,174)==174);
     assert(named.speakerVoice(Language::Mandarin,175)==0);
-    for(const char* bad:{"|Ben","Hello|904","Hello|-1","Hello|Ben|Clara","Hello|Unknown","Hi|C|904","Hi|D|12"}) {
-        try {parseUnitLine(bad);assert(false);} catch(const runtime_error&) {}
-    }
-    auto units=readUnits();
-    if(const char* root=getenv("UNIT_TEST_MATERIALS")) {
-        auto customUnits=readUnits(Language::English,root);
-        assert(customUnits.size()==units.size() && customUnits[0].lines.size()==6);
-        assert(customUnits[1].lines.size()==units[1].lines.size());
-        const auto& plain=customUnits[2].lines;
-        assert(plain.size()==5 && customUnits[2].title==units[2].title);
-        for(int i=0;i<4;i++) {
-            assert(plain[i].text=="Good morning!" && plain[i].role==(i<3?0:-1));
-            assert(plain[i].voice==(i<2?66:-1));
-            assert(plain[i].reference==string(root)+"/en/3/00"+char('1'+i)+".mp3");
-        }
-        assert(plain[4].text=="A good day.");
-        const auto& lines=customUnits[0].lines;
-        assert(lines[0].role==0 && lines[1].role==1 && lines[2].role==2);
-        assert(lines[2].speakerVoice(Language::English,4)==66 && lines[2].speakerVoice(Language::English,4,true)==4);
-        assert(lines[3].speakerRole(1)==1 && lines[3].speakerRole(2)==2);
-        assert(lines[4].speakerVoice(Language::English,4)==66 && lines[5].role==1);
-        for(size_t i=0;i<lines.size();++i) assert(lines[i].text==units[0].lines[i].text);
-    }
+    auto units=readLessons().study.back().units;
+    if(const char* root=getenv("UNIT_TEST_MATERIALS")) checkLessonFiles(root);
     assert(silentTake(Audio()) && silentTake(Audio(16000,0.f)));
     assert(silentTake(Audio(16000,.001f)));
     assert(!silentTake(loadWave(projectDir()+"tests/bride.wav")));
@@ -140,7 +184,7 @@ int main(int argc,char** argv) {
     assert(wordMatch("紅色自行車", "红色自行车")==100);
     assert(wordMatch("你好", "你们")==50);
     for(int k=1;k<=2;++k) {
-        auto units=readUnits(Language::Value(k));
+        auto units=readLessons(Language::Value(k)).study.back().units;
         assert(units.size()==6);
         for(auto& unit:units) {
             assert(unit.lines.size()==12);
@@ -155,8 +199,10 @@ int main(int argc,char** argv) {
     // Conversations for grades 1 to 5: same shape in every language, all roles take turns.
     for(int k=0;k<3;++k) {
         auto lang=Language::Value(k);
-        auto grades=readConversations(lang,"materials");
-        assert(grades.size()==GradeCount-1);
+        auto lessons=readLessons(lang);
+        assert(lessons.study.size()==6 && lessons.conversation.size()==6 && lessons.conversation[5].units.size()==lessons.study[5].units.size());
+        vector<vector<Unit> > grades;
+        for(int g=0;g<5;++g) grades.push_back(lessons.conversation[g].units);
         size_t previous=0;
         for(size_t g=0;g<grades.size();++g) {
             assert(grades[g].size()==5);
@@ -179,7 +225,7 @@ int main(int argc,char** argv) {
                 for(int n:counts) assert(n>=1);
             }
         }
-        assert(grades[1][2].lines[3].reference==string("materials/")+(k==0?"en":k==1?"ru":"zh")+"/conversation/2/3/004.mp3");
+        assert(grades[1][2].lines[3].reference==projectDir()+"materials/"+(k==0?"en":k==1?"ru":"zh")+"/conversation/2/3/004.mp3");
     }
     for(const auto& u:units) for(const auto& l:u.lines)
         assert(!dict.pronunciation(l.text).empty());
@@ -215,7 +261,6 @@ int main(int argc,char** argv) {
     auto both=dict.passage(vector<Line>(2,units[0].lines[0]),twice);
     assert(both.lineScores.size()==2 && both.score>90 && both.words.size()==good.words.size()*2);
     assert(both.words.back().phones.back().endMs>good.words.back().phones.back().endMs);
-    for(int grade=1;grade<=GradeCount;grade++) assert(gradeLength(units[0],grade)==2*grade);
     assert(!good.heardPhones.empty() && good.heardPhones!=other.heardPhones);
     assert(Report::detectedPhones(fixture("bride"))==other.heardPhones);
     assert(Report().pronunciation<0 && good.pronunciation==good.score && both.pronunciation==both.score);
@@ -236,7 +281,7 @@ int main(int argc,char** argv) {
         Speech speech;
         for(int k: {0,1,2,0}) {
             auto lang=Language::Value(k);
-            const string phrase=readUnits(lang).front().lines.front().text;
+            const string phrase=readLessons(lang).study.back().units.front().lines.front().text;
             speech.prepareRecognizer(lang);
             speech.prepareVoice(0,lang);
             if(lang==Language::English) speech.preparePronunciation();
@@ -269,7 +314,7 @@ int main(int argc,char** argv) {
     }
     if(argc>1 && string(argv[1])=="russian-voices") {
         Speech speech;
-        Line row=parseUnitLine("Доброе утро! Сегодня прекрасная погода.|Anna|66");
+        Line row=spoken("Доброе утро! Сегодня прекрасная погода.",0,66);
         row.reference=mp3+".missing";
         Audio previous;
         for(int id:{0,1,2,3,4,5,6,0}) {
@@ -292,7 +337,7 @@ int main(int argc,char** argv) {
     }
     if(argc>1) {
         Speech speech;
-        Line example=parseUnitLine("Good morning! It is a beautiful day.|Anna|66");
+        Line example=spoken("Good morning! It is a beautiful day.",0,66);
         example.reference=mp3+".missing";
         Audio previous;
         for(int model:{1,2,0,1}) {
@@ -314,7 +359,7 @@ int main(int argc,char** argv) {
         if(string(argv[1])=="english-voices") return 0;
         for(int k=1;k<=2;++k) {
             auto lang=Language::Value(k);
-            string phrase=readUnits(lang)[0].lines[0].text;
+            string phrase=readLessons(lang).study.back().units[0].lines[0].text;
             for(int choice:{0,1,k==1?2:174,0}) {
                 auto audio=speech.speak(phrase,choice,1.f,lang);
                 assert(audio.size()>1600);
@@ -330,7 +375,7 @@ int main(int argc,char** argv) {
         }
         for(int k=1;k<=2;++k) {
             auto lang=Language::Value(k);
-            for(auto& unit:readUnits(lang)) {
+            for(auto& unit:readLessons(lang).study.back().units) {
                 auto text=unit.lines.front().text;
                 auto clip=speech.speak(text,0,1.f,lang);
                 auto direct=speech.evaluate(text,clip,Mode::Words,true,lang,&clip);

@@ -38,8 +38,12 @@ void updatePage(bool idle) {
     enable(StudyGoal, selected(StudyProgress) == Progression::PassScore);
     bool browse = catalog && !editing && !onLicense && !room.visible;
     bool lesson = study && !catalog && !editing && !onLicense && !room.visible;
-    for (int i = 0; i < GradeCount; ++i)
-        show(FirstGrade + i, browse && !grade);
+    for (int i = 0; i < GRADES_MAX; ++i) {
+        bool exists = i < gradeCount();
+        if (exists)
+            caption(FirstGrade + i, gradeName(i + 1).c_str());
+        show(FirstGrade + i, exists && browse && !grade);
+    }
     for (int i = 0; i < UnitSlots; ++i) {
         bool exists = i < int(stories().size());
         if (exists) {

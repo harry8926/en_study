@@ -22,6 +22,7 @@ if errorlevel 1 exit /b 1
 for %%L in (en ru zh) do (
   xcopy "%models%\%%L" "%out%\english\models\%%L" /I /E /Y /Q || exit /b 1
 )
+xcopy "materials" "%out%\english\materials" /I /E /Y /Q || exit /b 1
 xcopy "%models%\study" "%data%\study" /I /E /Y /Q
 if errorlevel 1 exit /b 1
 xcopy "%models%\voice" "%data%\voice" /I /E /Y /Q

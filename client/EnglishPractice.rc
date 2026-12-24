@@ -184,11 +184,11 @@ BEGIN
 
     // ui/buttons.inl
     IDS_PREPARING_PERCENT L"Preparing  "
-    IDS_FAMILY_ALBUM L"FAMILY ALBUM"
     IDS_CONVERSATIONS L"CONVERSATIONS"
-    IDS_GRADE_NUMBER L"Grade "
     IDS_UNITS_SUFFIX L" units"
+    IDS_ONE_UNIT_SUFFIX L" unit"
     IDS_SENTENCES_SUFFIX L" sentences"
+    IDS_ONE_SENTENCE_SUFFIX L" sentence"
 
     // ui/commands.inl
     IDS_EXPAND_SIDEBAR L"Expand sidebar"
@@ -383,20 +383,17 @@ BEGIN
     IDS_LOCKED L"Locked"
 
     // ui/lesson_view.inl
-    IDS_STUDY_FAMILY_ALBUM L"STUDY    /    FAMILY ALBUM"
+    IDS_STUDY_HEADING L"STUDY"
     IDS_CONVERSATION_HEADING L"CONVERSATION"
     IDS_CHOOSE_A_UNIT L"   /   Choose a unit"
     IDS_CHOOSE_A_GRADE L"Choose a grade"
     IDS_SELECT_STORY_HINT L"Select a story below or use the numbered units on the left."
-    IDS_STUDY_GRADES_HINT L"Start with two sentences and progress to the complete story."
-    IDS_CONVERSATION_GRADES_HINT L"Start with short greetings and progress to the complete family stories."
+    IDS_GRADES_HINT L"Each grade has its own units. Start with the first and work your way up."
     IDS_STUDY_CUSTOM L"STUDY    /    CUSTOM"
     IDS_CONVERSATION_TITLE L"CONVERSATION    /    "
-    IDS_GRADE_HEADING L"GRADE "
-    IDS_UNIT_NUMBER_HEADING L"    /    UNIT 0"
+    IDS_UNIT_NUMBER_HEADING L"    /    UNIT "
     IDS_READ_ALOUD_TITLE L"READ ALOUD    /    "
     IDS_SESSION_COMPLETE L"SESSION COMPLETE"
-    IDS_FAMILY_ALBUM_TITLE L"FAMILY ALBUM    /    "
     IDS_LINES_HEADING L" LINES"
     IDS_YOUR_TURN_HEADING L"    /    YOUR TURN"
     IDS_YOUR_SCORES L"Your scores"
@@ -607,7 +604,7 @@ BEGIN
     IDS_SETTING_UP_THE_WINDOW L"Setting up the window..."
 
     // ui/tooltips.inl
-    IDS_TIP_GRADE L"Show the units of grade "
+    IDS_TIP_GRADE L"Show the units of "
     IDS_TIP_ROLE L"Play the role of "
     IDS_TIP_PICK_LANGUAGE L"Practice this language"
     IDS_TIP_HOME L"Choose another practice language"

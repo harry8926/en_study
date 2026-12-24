@@ -61,13 +61,16 @@ struct Line {
         return configured>=EnglishVoice::Lessac || useMyVoices || voice<0?configured:voice;
     }
 };
-Line parseUnitLine(const std::string& row);
 struct Unit { std::string title, summary; std::vector<Line> lines; };
+struct Grade { std::string name; std::vector<Unit> units; };
+// The contents of study.json and conversation.json in materials/LANGUAGE.
+struct Lessons { std::vector<Grade> study, conversation; };
 // Classroom prompts contain plain text, with no role field.
-inline int promptRole(const std::vector<Unit>& units,const std::string& text,int fallback) {
+inline int promptRole(const std::vector<Grade>& grades,const std::string& text,int fallback) {
     int match=-1;
-    for(size_t u=0;u<units.size();++u) {
-        const std::vector<Line>& lines=units[u].lines;
+    for(size_t g=0;g<grades.size();++g)
+    for(size_t u=0;u<grades[g].units.size();++u) {
+        const std::vector<Line>& lines=grades[g].units[u].lines;
         for(size_t i=0;i<lines.size();++i) {
             if(lines[i].text!=text) continue;
             int role=lines[i].speakerRole(fallback);
@@ -111,9 +114,8 @@ struct Report {
     std::vector<Word> words;
     std::vector<int> lineScores;
 };
-std::vector<Unit> readUnits(Language::Value lang=Language::English,const std::string& materials="");
-// Conversations written for grades 1 to GradeCount-1. The last grade uses the complete units.
-std::vector<std::vector<Unit> > readConversations(Language::Value lang,const std::string& materials="");
+// Without a folder, the materials folder of this project is used.
+Lessons readLessons(Language::Value lang=Language::English,const std::string& materials="");
 #ifdef _WIN32
 typedef std::wstring WavePath;
 #else
@@ -121,8 +123,6 @@ typedef std::string WavePath;
 #endif
 Audio recordedExample(const std::string& path,int policy);
 Audio loadWave(const WavePath& path,int maxSeconds=RECORDING_MAX_SECONDS);
-enum { GradeCount=GRADE_COUNT };
-int gradeLength(const Unit& unit,int grade);
 template<class T> T bounded(T v,T lo,T hi) {return std::max(lo,std::min(v,hi));}
 inline int rounded(double v) {return int(std::floor(v+0.5));}
 int autoSeconds(const std::string& text);

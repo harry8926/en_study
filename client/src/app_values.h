@@ -43,7 +43,9 @@
 #define CAPTION_BUFFER_LETTERS 128
 
 // ---- Lesson controls ---------------------------------------------------------
-#define GRADE_CARD_ROWS 3
+#define GRADE_CARD_COLUMNS 2
+// Grade 6 keeps its scores and recordings from the time when only it had complete stories.
+#define GRADE_WITH_OLD_NAMES 6
 
 // ---- Lesson page -------------------------------------------------------------
 #define SOUND_WAVE_BAR_COUNT 36
@@ -108,7 +110,6 @@
 #define CLASS_NAME_BUFFER_LETTERS 16
 
 // ---- Windows and dialogs -----------------------------------------------------
-#define UNIT_SLOTS 6 // most units in one grade
 #define PARENT_FOLDERS_TO_SEARCH 8
 #define WINDOW_TITLE_BUFFER_LETTERS 100
 #define KEY_WAS_ALREADY_DOWN (1L << 30) // bit in the lParam of WM_KEYDOWN

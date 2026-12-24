@@ -22,13 +22,21 @@ wstring importedPath(int index) const {
            (english()                         ? L"en"
             : language() == Language::Russian ? L"ru"
                                               : L"zh") +
-           L"-" + num(selected(UnitBox) + 1) + L"-" + num(index + 1) + L".mp3";
+           (grade == GRADE_WITH_OLD_NAMES ? wstring() : L"-grade" + num(grade)) + L"-" + num(selected(UnitBox) + 1) + L"-" + num(index + 1) + L".mp3";
 }
 
 void useImported(Line &entry, int index) const {
-    // Imported recordings belong to the Study units, which only the last Conversation grade shares.
-    if (entry.reference.empty() || &stories() != &units)
+    if (entry.reference.empty() || !grade)
         return;
+    // Recordings are imported in Study. Conversation uses them where it has the same sentence.
+    if (!study) {
+        size_t unitIndex = size_t(max(0, selected(UnitBox)));
+        if (size_t(grade) > lessons.study.size() || unitIndex >= lessons.study[grade - 1].units.size())
+            return;
+        const vector<Line> &lines = lessons.study[grade - 1].units[unitIndex].lines;
+        if (size_t(index) >= lines.size() || lines[index].text != entry.text)
+            return;
+    }
     wstring file = importedPath(index);
     if (GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES)
         entry.reference = classroom::utf8(file);

@@ -154,7 +154,7 @@ The perpetual license applies to the installation ID in this Windows user profil
 
 Choose **Russian** or **Mandarin Chinese** at startup or through **Settings → Practice language**. Select **Study → grade → unit → Hear example** to hear the current sentence. Use **Record my voice** and **Submit reply** to see the transcript and match score. In **Conversation**, pick a role and start a unit. English has five units. Russian and Mandarin each have six. Switching languages resets the current line and keeps separate best scores. The interface remains in English. Classroom tests support all three languages.
 
-Try **Study → Grade 1 → Unit 6** for the opening exchange in **Поезд к морю** (Russian) or **坐火车去海边** (Mandarin). Each grade adds two lines. Grade 6 and Conversation use all 12 lines, four per role. Mandarin Study includes pinyin.
+Try **Study → Grade 6 → Unit 6** for the story in **Поезд к морю** (Russian) or **坐火车去海边** (Mandarin). It has 12 lines, four per role. Mandarin Study includes pinyin.
 
 | Practice language | Voice | Recognition | Feedback |
 | --- | --- | --- | --- |
@@ -170,7 +170,7 @@ Compare the [Russian voices](../samples/russian-voices.wav) in the order Irina, 
 
 Phoneme-level GOP remains English-only. Transcript scores measure how closely the recognized text matches the script. Recognition can confuse words and homophones, even in synthesized examples. Mandarin comparison accepts [common Traditional forms in the lessons](../coredata/zh/variants.txt) while showing the original transcript. It does not evaluate tones.
 
-Mandarin prompts, sentence lists and visible conversation turns include tone-marked [pinyin](../coredata/zh/pinyin.txt). Each row pairs the exact script text with its reading, separated by `|`. Update both files when editing a Mandarin script. Hiding a script also hides its pinyin.
+Mandarin prompts, sentence lists and visible conversation turns include tone-marked pinyin. It is the `pinyin` of the sentence in the [lesson files](#change-grades-units-and-sentences). Hiding a script also hides its pinyin.
 
 The Windows installer and portable export include [Russian Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2) and [Mandarin Zipformer CTC](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2) from sherpa-onnx. Recognition models and their token files are under each language's `asr/` directory. The voice models, speech synthesis tokens and lesson scripts are one level above. The Russian pack occupies about 259 MiB and the Mandarin pack about 153 MiB. Piper uses the existing eSpeak data. [AISHELL-3](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/vits.html) uses its own lexicon and produces 8 kHz audio. The [Mandarin model archive](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-icefall-zh-aishell3.tar.bz2) provides the files under `../coredata/zh/multi/`. See the [dataset page](https://www.openslr.org/93/) for attribution.
 
@@ -362,7 +362,7 @@ The Resource Editor previews the layout. The running app draws the themed contro
 
 - `_TOP`, `_LEFT`, `_BOTTOM` and `_RIGHT` are distances in logical pixels. `_PERCENT` is the strength of a color mix. `_CORNER` is a corner radius.
 - Controls from `EnglishPractice.rc` keep their position there. If you move one, also move its label in `ui_metrics.h`.
-- Theme colors are in [themes.h](client/src/ui/themes.h).
+- Theme colors are in [themes.h](client/src/ui/themes.h). The last color of the Light theme is its near-white navigation sidebar. A theme without this color has a dark sidebar with light text.
 - Font names, sizes and weights are the `UI_FONT_` macros in `ui_metrics.h`.
 - To give a new button an existing look, add it to a group at the top of [buttons.inl](client/src/ui/buttons.inl), such as `IS_MAIN_BUTTON` or `IS_SIDEBAR_BUTTON`.
 
@@ -442,19 +442,19 @@ Choose English, Russian or Mandarin. Open **Study**, select one sentence in a un
 
 In **Settings → Reference audio**, **Automatic** (default) checks each sentence for an imported MP3, then a packaged MP3. If both are missing, the selected voice generates the reference for playback and sound comparison. A whole unit can mix MP3 recordings and generated voices. Older **MP3 only** preferences now use Automatic. Choose **Voice only** to ignore all recordings. A damaged recording should be replaced. MP3s play at their original speed and pitch with the configured playback volume. **My sentence** continues to use Piper.
 
-**All sentences** plays the references in order. **Conversation** grade 6 uses the same recordings for the bots and compares your replies with the corresponding files. MP3 similarity compares sound using MFCC features and dynamic time warping. It can change with the speaker, microphone, background noise and recording quality. It is separate from the English GOP score and the Russian word or Mandarin character score. English Basic Conversation uses 70% similarity and 30% word match. Classroom test grading stays unchanged.
+**All sentences** plays the references in order. **Conversation** also uses a recording imported in Study when its sentence at the same grade, unit and line has the same text. MP3 similarity compares sound using MFCC features and dynamic time warping. It can change with the speaker, microphone, background noise and recording quality. It is separate from the English GOP score and the Russian word or Mandarin character score. English Basic Conversation uses 70% similarity and 30% word match. Classroom test grading stays unchanged.
 
-For shared lesson packs, put files under `stt-dev/english/materials/`. Use the one-based unit number, then a three-digit sentence number. The same file is used across grades. Recheck recordings after reordering the script.
+For shared lesson packs, put the files next to the lessons, in `materials/LANGUAGE/study/GRADE/UNIT/` or `materials/LANGUAGE/conversation/GRADE/UNIT/`. Grades and units count from 1, and the file name is a three-digit sentence number. Recheck recordings after you reorder grades, units or sentences.
 
 ```text
-materials/en/1/001.mp3
-materials/ru/1/001.mp3
-materials/zh/1/001.mp3
+materials/en/study/1/1/001.mp3
+materials/ru/study/6/2/003.mp3
+materials/zh/conversation/1/1/001.mp3
 ```
 
-On Windows, the app reads the materials folder at runtime. Personal imports are stored in `%LOCALAPPDATA%\VoiceNotes` by language, unit and sentence. Use **Reference MP3…** again to replace or remove the imported copy. **Open WAV** still loads the student's recording. If **Show details** displays word playback controls, hide those details first.
+On Windows, the app reads the materials folder at runtime. Personal imports are stored in `%LOCALAPPDATA%\VoiceNotes` by language, grade, unit and sentence. Use **Reference MP3…** again to replace or remove the imported copy. **Open WAV** still loads the student's recording. If **Show details** displays word playback controls, hide those details first.
 
-A lesson override in `materials/en/1.txt` can optionally give a fourth field, for example `Good morning!|Anna|66|greeting.mp3`. Place the file in `materials/en/1/greeting.mp3`. Use a filename without directory separators. Android packages the same TXT and MP3 files at build time. The shared [minimp3](https://github.com/lieff/minimp3) decoder is bundled under `client/include`.
+To use another file name, add `"audio": "greeting.mp3"` to the sentence in the lesson file and put the MP3 in the same unit folder. The shared [minimp3](https://github.com/lieff/minimp3) decoder is bundled under `client/include`.
 
 ### Speaker portraits
 
@@ -510,8 +510,8 @@ The selector controls reference IPA. Piper remains the playback voice. HuBERT sc
 The Windows client reads the shared lesson lexicon first and adds the [full CMU dictionary](../coredata/en/cmudict.dict) ([license](../coredata/en/LICENSE.cmudict), [upstream](https://github.com/cmusphinx/cmudict)). Keep both files in `coredata/en` when copying the project offline. The included `sherpa-onnx-c-api.dll` exports eSpeak NG and uses `coredata/voice/espeak-ng-data`. No separate eSpeak executable or internet connection is required. For Linux speech tests, set `TEST_ESPEAK=1` with `libespeak-ng.so.1` on the library path and run `bash tests/run.sh models`.
 
 
-1. Choose **Study**, then **Grade 1** through **Grade 6**. Each grade uses the Family Album units in the selected language. Grades progressively reveal the first 2, 4, 6, 8, 10 or all 12 sentences. These are reading lengths, not school proficiency ratings.
-2. Open a story from the main view or the numbered sidebar. Click **Back** beside **Home** to return to the unit list. Click **Back** again to choose a grade. **Study** goes directly to grade selection. Conversation always uses the complete story.
+1. Choose **Study**, then **Grade 1** through **Grade 6**. Each grade has its own units. Grades 1–5 have short texts written for their level, and grade 6 has the complete Family Album stories. You can [change the grades, units and sentences](#change-grades-units-and-sentences).
+2. Open a story from the main view or the numbered sidebar. Click **Back** beside **Home** to return to the unit list. Click **Back** again to choose a grade. **Study** goes directly to grade selection.
 3. Pick a sentence in **Practice this line**, in the line menu or with the arrows. **Hear example** plays that speaker. You can also double-click a sentence in the list to play it, or **All sentences** to play them all. **Record my voice** starts a single attempt of up to 15 seconds.
 4. Choose **All sentences** for the selected grade and unit. **Play all** follows each role in the top card, showing the sentence and its pronunciation guide. Use **Previous line** and **Next line** to change the prompt. During recording, you can also select a numbered sentence without interrupting the recording. Choose **Record all sentences**, wait for **Listening**, then read every role in order. Pause briefly between sentences. Click **Submit reply** when done. The time limit is 15 seconds per sentence combined, up to 3 minutes for Grade 6. **Open WAV** accepts a mono PCM recording within the same limit.
 5. English whole readings use short HuBERT windows joined on the 20 ms frame grid. The app aligns the complete script, then calculates pronunciation scores per sentence. The unit score averages the sentence scores and is displayed out of 10. A missed line counts as zero if other lines align. If none align, the total uses word match and pronunciation is marked unavailable. The score and mistakes appear as soon as scoring finishes. Reference similarity can finish later. Russian and Mandarin use transcript matching for the complete reading.
@@ -534,9 +534,9 @@ Choose a grade and a unit, as in Study. Grades 1–5 have five conversations eac
 | 3 | Current actions, can and must, weather | 6 |
 | 4 | Plans, comparisons, directions | 9 |
 | 5 | Past events, reasons, suggestions | 9 |
-| 6 | The complete Study stories | 12 |
+| 6 | The complete Family Album stories | 12 |
 
-The texts for grades 1–5 are in `../coredata/{en,ru,zh}/conversation/1.txt` to `5.txt`. To change them, keep the format of the file and restart the app. For Mandarin, add the pinyin of a new line to `pinyin.txt` in the same folder. Optional MP3 recordings go to `materials/LANGUAGE/conversation/GRADE/UNIT/001.mp3`. Without them the selected voice speaks. Grade 6 uses the Study units, including custom units and imported MP3s, and keeps the earlier personal bests. Grades 1–5 have their own personal bests.
+You can [change the grades, units and sentences](#change-grades-units-and-sentences). Every grade has its own personal bests, which are saved by grade and unit number.
 
 To show your own name, enter it under **Settings → Your name** and choose **Save settings**. It replaces **You** on your messages and appears in the score title and in front of your account in the Test room. The name is saved in `English.ini` on this computer and is not sent to the server. Leave it empty to show the role name.
 
@@ -565,38 +565,54 @@ The reply timer controls when capture ends. Advanced scoring accepts one line wi
 
 The client shows separate **Text** and **Pronunciation** scores for English Advanced mode on each learner turn and at the end of the conversation. Each score uses one decimal place out of 10. The selected evaluation mode still determines the overall score and personal best. Hidden corrections appear after the final turn.
 
-### Writing a unit with optional speakers
+### Change grades, units and sentences
 
-For the Windows client, copy [the example unit](materials/en/1.example.txt) to `english/materials/en/1.txt` and restart the app. This replaces only the first English unit. Use slots `1.txt` through `5.txt` under `en`, `ru` or `zh`. Rename the file to restore the bundled unit. Rebuild Android to include the same lesson.
+Study and Conversation have separate lists for each language (`en`, `ru`, `zh`):
 
-Write one sentence per line in UTF-8. You can mix these formats in the same file.
+| File | Contents |
+| --- | --- |
+| `materials/LANGUAGE/study.json` | Grades, units and sentences of **Study** |
+| `materials/LANGUAGE/conversation.json` | Grades, units and sentences of **Conversation** |
 
-```text
-Good morning!|Anna|66|001.mp3
-Good morning!|Anna|66
-Good morning!|Anna
-Good morning!
+Both files have the same format. Every grade has its own list of units, and you can add or remove grades, units and sentences:
+
+```json
+{
+  "grades": [
+    {
+      "name": "Grade 1",
+      "units": [
+        {
+          "title": "My pet",
+          "summary": "Talk about a dog and a cat.",
+          "sentences": [
+            {"speaker": "Ben", "text": "This is my dog."},
+            {"speaker": "Anna", "text": "What is his name?", "voice": 66, "audio": "name.mp3"}
+          ]
+        }
+      ]
+    }
+  ]
+}
 ```
 
-The optional first line `@Title|Description` replaces the original title and summary. Without it, the unit keeps its title and sentences starting with “A ” are literal. A file can contain a single sentence. Blank lines and lines starting with `#` are ignored.
+| Name | Meaning |
+| --- | --- |
+| `name` | Name of the grade on its card |
+| `title`, `summary` | Title of the unit and the optional text below it |
+| `text` | The sentence |
+| `speaker` | Optional. `Anna`, `Ben` or `Clara`. Without it, **Settings → Piper voices → Default speaker** is used |
+| `pinyin` | Optional, for Mandarin |
+| `voice` | Optional English Piper voice, 0–903. **Use my voices** in Settings overrides it |
+| `audio` | Optional name of an MP3 in the unit folder instead of `001.mp3`, `002.mp3` and so on |
 
-Use Anna, Ben or Clara (A/B/C). English Piper IDs range from 0 to 903. An omitted ID uses the role’s voice. Russian and Mandarin use the saved role voice and ignore English TXT voice IDs. In Automatic mode an omitted filename uses the sentence number, such as `002.mp3` for line two. A missing recording falls back to Piper. An invalid sentence, role, ID or filename produces an error with the file and line number.
-
-Example with a title and legacy fields
-
-```text
-@The red bicycle|A family photo
-Look at that bright red bicycle!|Anna
-Your aunt learned to ride on that bike.|B
-I remember that yellow helmet!|Clara|66
-Did she ride all the way home?|66
-```
-
-- **Anna, Ben, Clara** or **A, B, C** select the conversation role and its configured voice.
-- For a sentence without a speaker, choose **Settings → Piper voices → Default speaker** and save. Anna is the initial default. A numeric English Piper ID (0–903) alone keeps the default role for Conversation.
-- Use `Sentence|Clara|66` to specify both a role and a suggested voice. Clara remains selectable in Conversation regardless of the voice ID.
-- In files with a title, the original prefix format, such as `B Your aunt learned to ride on that bike.`, still works. For a literal sentence beginning with the article A, use a trailing separator as in `A photo brings back a story.|`.
-- Conversation offers only roles present in the unit. Use Study to hear every line. Mandarin pinyin appears for sentences in `coredata/zh/pinyin.txt`.
+- Save the file as UTF-8. Then click **Home** and choose the language again. The app reads the files each time, so it needs no restart or rebuild.
+- Put a comma between two entries, but not after the last one. After a mistake the app shows the file and the line, or the grade, unit and sentence.
+- The limits are 20 grades, 40 units in a grade and 100 sentences in a unit. They are `GRADES_MAX`, `UNITS_MAX` and `SENTENCES_MAX` in [speech_values.h](client/src/speech/speech_values.h).
+- Personal bests and imported recordings are saved by grade and unit number. They do not move when you reorder the list.
+- Conversation offers only the roles that speak in the unit.
+- Installing a new version replaces these files. Keep a copy of your own changes.
+- The Android app and costudy do not use these files.
 
 ### Speaker accents
 
@@ -610,7 +626,7 @@ To regenerate both clients’ tables, put the seven Parler-TTS Parquet splits an
 
 Select **English → Settings → Piper voices**. Use the first dropdown under each role to select **LibriTTS High**, **Lessac Medium** or **Ryan Medium**. Save settings, then play an example for that role. Use **Reference audio → Voice only** to hear the model even if an MP3 is present. Automatic mode uses it when the recording is missing.
 
-Lessac and Ryan each have one fixed voice. They take priority over numeric TXT speaker IDs and hide the ID dropdown. Switching back to LibriTTS restores the saved selection. Settings apply to Study, Conversation and classroom examples. The portraits for the two dedicated models are illustrative.
+Lessac and Ryan each have one fixed voice. They take priority over a `voice` number in the lesson files and hide the ID dropdown. Switching back to LibriTTS restores the saved selection. Settings apply to Study, Conversation and classroom examples. The portraits for the two dedicated models are illustrative.
 
 The [Lessac](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-lessac-medium-int8.tar.bz2) and [Ryan](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-ryan-medium-int8.tar.bz2) int8 packages add about 35.4 MiB combined. Each folder contains its ONNX file, tokens and model card. See [Lessac](../coredata/en/lessac/MODEL_CARD) and [Ryan](../coredata/en/ryan/MODEL_CARD) for dataset terms before distributing. Both files remain unencrypted in the optional encrypted installer.
 

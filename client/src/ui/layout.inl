@@ -49,9 +49,9 @@ void layout() {
     place(PersonScore, x + w - UI_SCORE_BUTTON_RIGHT(finished), UI_HEADER_BUTTON_TOP, UI_SCORE_BUTTON_WIDTH,
           UI_HEADER_BUTTON_HEIGHT);
     int col = (w - UI_GRADE_CARD_COLUMN_GAP) / 2;
-    int row = min(UI_GRADE_CARD_ROW_MAX_HEIGHT, (height - UI_GRADE_PAGE_HEIGHT_WITHOUT_CARDS) / GRADE_CARD_ROWS);
-    for (int i = 0; i < GradeCount; ++i)
-        place(FirstGrade + i, x + (col + UI_GRADE_CARD_COLUMN_GAP) * (i % 2), UI_GRADE_CARDS_TOP + row * (i / 2), col,
+    int row = min(UI_GRADE_CARD_ROW_MAX_HEIGHT, (height - UI_GRADE_PAGE_HEIGHT_WITHOUT_CARDS) / gradeRows());
+    for (int i = 0; i < gradeCount(); ++i)
+        place(FirstGrade + i, x + (col + UI_GRADE_CARD_COLUMN_GAP) * (i % GRADE_CARD_COLUMNS), UI_GRADE_CARDS_TOP + row * (i / GRADE_CARD_COLUMNS), col,
               row - UI_GRADE_CARD_ROW_GAP);
     int unitRow = min(UI_UNIT_CARD_ROW_MAX_HEIGHT,
                       (height - UI_UNIT_PAGE_HEIGHT_WITHOUT_CARDS) / int(stories().size()));

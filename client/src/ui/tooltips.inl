@@ -11,8 +11,8 @@ wstring buttonHint(int id) const {
         return wide(stories()[id - FirstUnit].title);
     if (id >= FirstCard && id < FirstCard + int(stories().size()))
         return wide(stories()[id - FirstCard].summary);
-    if (id >= FirstGrade && id < FirstGrade + GradeCount)
-        return uiText(IDS_TIP_GRADE) + num(id - FirstGrade + 1);
+    if (id >= FirstGrade && id < FirstGrade + gradeCount())
+        return uiText(IDS_TIP_GRADE) + gradeName(id - FirstGrade + 1);
     if (id >= Anna && id <= Clara)
         return uiText(IDS_TIP_ROLE) + wide(names[id - Anna]);
     wchar_t text[CAPTION_BUFFER_LETTERS] = {};

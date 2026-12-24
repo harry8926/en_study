@@ -1,0 +1,454 @@
+{
+  "grades": [
+    {
+      "name": "Grade 1",
+      "units": [
+        {
+          "title": "Hello!",
+          "summary": "Meet a new friend.",
+          "sentences": [
+            {"speaker": "Anna", "text": "Hello! I am Anna."},
+            {"speaker": "Ben", "text": "Hi, Anna! I am Ben."},
+            {"speaker": "Clara", "text": "Good morning! I am Clara."},
+            {"speaker": "Anna", "text": "How are you, Clara?"},
+            {"speaker": "Clara", "text": "I am fine, thank you."},
+            {"speaker": "Ben", "text": "Nice to meet you!"}
+          ]
+        },
+        {
+          "title": "My pet",
+          "summary": "Talk about a dog and a cat.",
+          "sentences": [
+            {"speaker": "Ben", "text": "This is my dog."},
+            {"speaker": "Anna", "text": "What is his name?"},
+            {"speaker": "Ben", "text": "His name is Max."},
+            {"speaker": "Clara", "text": "I have a cat."},
+            {"speaker": "Anna", "text": "Is your cat black?"},
+            {"speaker": "Clara", "text": "No, she is white."}
+          ]
+        },
+        {
+          "title": "Colors",
+          "summary": "Find the red ball.",
+          "sentences": [
+            {"speaker": "Clara", "text": "What color is this?"},
+            {"speaker": "Anna", "text": "It is blue."},
+            {"speaker": "Ben", "text": "I like red."},
+            {"speaker": "Clara", "text": "Where is the red ball?"},
+            {"speaker": "Anna", "text": "It is under the chair."},
+            {"speaker": "Ben", "text": "Yes, I see it!"}
+          ]
+        },
+        {
+          "title": "Snack time",
+          "summary": "Share some food.",
+          "sentences": [
+            {"speaker": "Anna", "text": "I am hungry."},
+            {"speaker": "Clara", "text": "Do you want an apple?"},
+            {"speaker": "Anna", "text": "Yes, please."},
+            {"speaker": "Ben", "text": "I want some milk."},
+            {"speaker": "Clara", "text": "Here you are."},
+            {"speaker": "Ben", "text": "Thank you!"}
+          ]
+        },
+        {
+          "title": "My family",
+          "summary": "Look at a family picture.",
+          "sentences": [
+            {"speaker": "Ben", "text": "Who is this?"},
+            {"speaker": "Clara", "text": "This is my mother."},
+            {"speaker": "Anna", "text": "Is this your brother?"},
+            {"speaker": "Clara", "text": "Yes, he is five."},
+            {"speaker": "Ben", "text": "He is very tall!"},
+            {"speaker": "Anna", "text": "You have a nice family."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 2",
+      "units": [
+        {
+          "title": "At school",
+          "summary": "Get ready for class.",
+          "sentences": [
+            {"speaker": "Anna", "text": "Do you have a pencil?"},
+            {"speaker": "Ben", "text": "Yes, I have two pencils."},
+            {"speaker": "Clara", "text": "Can I use one, please?"},
+            {"speaker": "Ben", "text": "Sure, take the green one."},
+            {"speaker": "Anna", "text": "What is our first class?"},
+            {"speaker": "Clara", "text": "We have music on Monday."}
+          ]
+        },
+        {
+          "title": "My favorite food",
+          "summary": "Choose something for lunch.",
+          "sentences": [
+            {"speaker": "Clara", "text": "What do you like to eat?"},
+            {"speaker": "Ben", "text": "I like chicken and rice."},
+            {"speaker": "Anna", "text": "I do not like fish."},
+            {"speaker": "Clara", "text": "Do you like soup?"},
+            {"speaker": "Anna", "text": "Yes, I love tomato soup."},
+            {"speaker": "Ben", "text": "Let us have soup for lunch."}
+          ]
+        },
+        {
+          "title": "What time is it?",
+          "summary": "Do not miss the bus.",
+          "sentences": [
+            {"speaker": "Ben", "text": "What time is it now?"},
+            {"speaker": "Anna", "text": "It is half past seven."},
+            {"speaker": "Clara", "text": "The bus comes at eight."},
+            {"speaker": "Ben", "text": "Where are my shoes?"},
+            {"speaker": "Clara", "text": "They are next to the door."},
+            {"speaker": "Anna", "text": "Hurry up, Ben!"}
+          ]
+        },
+        {
+          "title": "At the zoo",
+          "summary": "See the big animals.",
+          "sentences": [
+            {"speaker": "Anna", "text": "Look at the elephant!"},
+            {"speaker": "Clara", "text": "It has a very long nose."},
+            {"speaker": "Ben", "text": "Can we see the monkeys?"},
+            {"speaker": "Anna", "text": "They are behind that tree."},
+            {"speaker": "Clara", "text": "One monkey is eating a banana."},
+            {"speaker": "Ben", "text": "He looks like my brother!"}
+          ]
+        },
+        {
+          "title": "My room",
+          "summary": "Help to clean up.",
+          "sentences": [
+            {"speaker": "Clara", "text": "Your room is not very clean."},
+            {"speaker": "Anna", "text": "I know, there are toys on the bed."},
+            {"speaker": "Ben", "text": "I can help you."},
+            {"speaker": "Anna", "text": "Please put the books on the shelf."},
+            {"speaker": "Clara", "text": "Where does this box go?"},
+            {"speaker": "Anna", "text": "It goes under the desk."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 3",
+      "units": [
+        {
+          "title": "A cold day",
+          "summary": "Choose warm clothes.",
+          "sentences": [
+            {"speaker": "Ben", "text": "What is the weather like today?"},
+            {"speaker": "Clara", "text": "It is cold and it is snowing."},
+            {"speaker": "Anna", "text": "Can we play outside?"},
+            {"speaker": "Clara", "text": "Yes, but you must wear your coat."},
+            {"speaker": "Ben", "text": "I cannot find my gloves."},
+            {"speaker": "Anna", "text": "You are wearing them, Ben!"}
+          ]
+        },
+        {
+          "title": "At the park",
+          "summary": "Play a game together.",
+          "sentences": [
+            {"speaker": "Anna", "text": "What are those children doing?"},
+            {"speaker": "Ben", "text": "They are flying a big kite."},
+            {"speaker": "Clara", "text": "Can you ride a skateboard?"},
+            {"speaker": "Ben", "text": "No, but I can run very fast."},
+            {"speaker": "Anna", "text": "Let us have a race to the bridge."},
+            {"speaker": "Clara", "text": "Ready, steady, go!"}
+          ]
+        },
+        {
+          "title": "In the kitchen",
+          "summary": "Make a fruit salad.",
+          "sentences": [
+            {"speaker": "Clara", "text": "I am making a fruit salad."},
+            {"speaker": "Anna", "text": "How many oranges do we need?"},
+            {"speaker": "Clara", "text": "We need three oranges and some grapes."},
+            {"speaker": "Ben", "text": "Can I cut the bananas?"},
+            {"speaker": "Anna", "text": "Be careful with that knife."},
+            {"speaker": "Ben", "text": "Do not worry, I am always careful."}
+          ]
+        },
+        {
+          "title": "At the shop",
+          "summary": "Buy a birthday present.",
+          "sentences": [
+            {"speaker": "Anna", "text": "We are looking for a present for Clara."},
+            {"speaker": "Clara", "text": "May I help you?"},
+            {"speaker": "Ben", "text": "How much is this puzzle?"},
+            {"speaker": "Clara", "text": "It is nine dollars."},
+            {"speaker": "Anna", "text": "Do you have a smaller one?"},
+            {"speaker": "Clara", "text": "Yes, this one costs five dollars."}
+          ]
+        },
+        {
+          "title": "Feeling sick",
+          "summary": "Take care of a friend.",
+          "sentences": [
+            {"speaker": "Ben", "text": "You do not look well, Anna."},
+            {"speaker": "Anna", "text": "I have a headache."},
+            {"speaker": "Clara", "text": "You should drink some water."},
+            {"speaker": "Ben", "text": "Do you want to lie down?"},
+            {"speaker": "Anna", "text": "Yes, I am very tired."},
+            {"speaker": "Clara", "text": "We will be quiet, so you can sleep."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 4",
+      "units": [
+        {
+          "title": "Weekend plans",
+          "summary": "Agree on something to do.",
+          "sentences": [
+            {"speaker": "Anna", "text": "What are you going to do on Saturday?"},
+            {"speaker": "Ben", "text": "I am going to visit my grandparents."},
+            {"speaker": "Clara", "text": "That sounds like fun. How will you get there?"},
+            {"speaker": "Ben", "text": "We are going to take the train."},
+            {"speaker": "Anna", "text": "Is the train faster than the bus?"},
+            {"speaker": "Ben", "text": "Yes, and it is more comfortable too."},
+            {"speaker": "Clara", "text": "I am going to stay at home and paint."},
+            {"speaker": "Anna", "text": "Would you like to go swimming on Sunday?"},
+            {"speaker": "Clara", "text": "I would love to!"}
+          ]
+        },
+        {
+          "title": "Finding the library",
+          "summary": "Ask for directions.",
+          "sentences": [
+            {"speaker": "Clara", "text": "Excuse me, is there a library near here?"},
+            {"speaker": "Ben", "text": "Yes, it is on the corner of Green Street."},
+            {"speaker": "Anna", "text": "Is it far from here?"},
+            {"speaker": "Ben", "text": "No, it only takes five minutes to walk."},
+            {"speaker": "Clara", "text": "Do we turn left or right at the bank?"},
+            {"speaker": "Ben", "text": "Turn left and go past the post office."},
+            {"speaker": "Anna", "text": "Is the library open today?"},
+            {"speaker": "Ben", "text": "It closes at six, so you have enough time."},
+            {"speaker": "Clara", "text": "Thank you for your help."}
+          ]
+        },
+        {
+          "title": "The school team",
+          "summary": "Get ready for a big match.",
+          "sentences": [
+            {"speaker": "Ben", "text": "Our team is playing a match tomorrow."},
+            {"speaker": "Clara", "text": "Who is the best player on your team?"},
+            {"speaker": "Ben", "text": "Maya is faster than everyone else."},
+            {"speaker": "Anna", "text": "What time does the match start?"},
+            {"speaker": "Ben", "text": "It starts at three in the afternoon."},
+            {"speaker": "Clara", "text": "We are going to come and watch you."},
+            {"speaker": "Anna", "text": "I will make a big sign for the team."},
+            {"speaker": "Clara", "text": "Do not forget your boots this time!"},
+            {"speaker": "Ben", "text": "I am going to pack my bag tonight."}
+          ]
+        },
+        {
+          "title": "At the restaurant",
+          "summary": "Order dinner for three.",
+          "sentences": [
+            {"speaker": "Clara", "text": "Good evening. Are you ready to order?"},
+            {"speaker": "Anna", "text": "Yes, I would like the vegetable pasta."},
+            {"speaker": "Ben", "text": "Is the pizza bigger than this plate?"},
+            {"speaker": "Clara", "text": "It is much bigger. You can share it."},
+            {"speaker": "Ben", "text": "Then we will take one pizza for two people."},
+            {"speaker": "Clara", "text": "Would you like anything to drink?"},
+            {"speaker": "Anna", "text": "Two glasses of lemonade, please."},
+            {"speaker": "Ben", "text": "Can we have some ice cream after dinner?"},
+            {"speaker": "Anna", "text": "Let us finish the pizza first."}
+          ]
+        },
+        {
+          "title": "A new pet",
+          "summary": "Choose the right animal.",
+          "sentences": [
+            {"speaker": "Anna", "text": "We are going to get a pet this weekend."},
+            {"speaker": "Clara", "text": "Which animal do you want?"},
+            {"speaker": "Anna", "text": "I want a rabbit because rabbits are quiet."},
+            {"speaker": "Ben", "text": "A turtle is even quieter than a rabbit."},
+            {"speaker": "Clara", "text": "Who is going to feed it every day?"},
+            {"speaker": "Anna", "text": "I will feed it before school."},
+            {"speaker": "Ben", "text": "I can clean the cage on Fridays."},
+            {"speaker": "Clara", "text": "Where is it going to sleep?"},
+            {"speaker": "Anna", "text": "It will have a warm corner in my room."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 5",
+      "units": [
+        {
+          "title": "The lost key",
+          "summary": "Remember where you were.",
+          "sentences": [
+            {"speaker": "Ben", "text": "I cannot open the door because I lost my key."},
+            {"speaker": "Clara", "text": "When did you last have it?"},
+            {"speaker": "Ben", "text": "I had it when I left school this afternoon."},
+            {"speaker": "Anna", "text": "Did you stop anywhere on the way home?"},
+            {"speaker": "Ben", "text": "I went to the bakery and bought some bread."},
+            {"speaker": "Clara", "text": "Maybe you left it on the counter."},
+            {"speaker": "Anna", "text": "I called the bakery, and they found a key."},
+            {"speaker": "Ben", "text": "Was there a small blue robot on it?"},
+            {"speaker": "Anna", "text": "Yes, so it must be yours!"}
+          ]
+        },
+        {
+          "title": "The science project",
+          "summary": "Build a volcano that works.",
+          "sentences": [
+            {"speaker": "Anna", "text": "Our volcano did not work yesterday."},
+            {"speaker": "Clara", "text": "What happened when you added the vinegar?"},
+            {"speaker": "Anna", "text": "Nothing happened because we forgot the baking soda."},
+            {"speaker": "Ben", "text": "We also spilled water all over the table."},
+            {"speaker": "Clara", "text": "If you measure everything first, it will be easier."},
+            {"speaker": "Ben", "text": "Then we should write a list before we start."},
+            {"speaker": "Anna", "text": "I will bring a bigger bottle tomorrow."},
+            {"speaker": "Clara", "text": "Remember to wear your safety glasses."},
+            {"speaker": "Ben", "text": "This time it is going to be amazing!"}
+          ]
+        },
+        {
+          "title": "A night in the tent",
+          "summary": "Listen to a strange noise.",
+          "sentences": [
+            {"speaker": "Clara", "text": "Did you hear that noise outside the tent?"},
+            {"speaker": "Anna", "text": "It sounded like somebody was eating."},
+            {"speaker": "Ben", "text": "I was sleeping until you woke me up!"},
+            {"speaker": "Clara", "text": "Maybe a bear smelled our sandwiches."},
+            {"speaker": "Anna", "text": "There are no bears in this forest."},
+            {"speaker": "Ben", "text": "Then I will take the flashlight and look."},
+            {"speaker": "Clara", "text": "What can you see out there?"},
+            {"speaker": "Ben", "text": "It is only a hungry little hedgehog."},
+            {"speaker": "Anna", "text": "We should put the food away before we sleep."}
+          ]
+        },
+        {
+          "title": "The school play",
+          "summary": "Help a nervous actor.",
+          "sentences": [
+            {"speaker": "Anna", "text": "I felt very nervous before the play started."},
+            {"speaker": "Ben", "text": "Why? You learned all of your lines."},
+            {"speaker": "Anna", "text": "I forgot the first sentence when the lights came on."},
+            {"speaker": "Clara", "text": "But then you smiled and said something funny."},
+            {"speaker": "Ben", "text": "Everybody laughed, so nobody noticed the mistake."},
+            {"speaker": "Anna", "text": "My teacher said it was the best part."},
+            {"speaker": "Clara", "text": "You should try to get a bigger role next year."},
+            {"speaker": "Anna", "text": "Only if you both promise to come again."},
+            {"speaker": "Ben", "text": "We would not miss it for anything!"}
+          ]
+        },
+        {
+          "title": "Moving to a new town",
+          "summary": "Say goodbye and make a plan.",
+          "sentences": [
+            {"speaker": "Ben", "text": "My family is moving to another town next month."},
+            {"speaker": "Anna", "text": "Oh no! Why do you have to leave?"},
+            {"speaker": "Ben", "text": "My mother found a new job at a hospital there."},
+            {"speaker": "Clara", "text": "Are you worried about your new school?"},
+            {"speaker": "Ben", "text": "A little, because I do not know anybody yet."},
+            {"speaker": "Anna", "text": "You made friends with us on your first day here."},
+            {"speaker": "Clara", "text": "We can call you every weekend and tell you the news."},
+            {"speaker": "Ben", "text": "Will you visit me during the summer holidays?"},
+            {"speaker": "Anna", "text": "Of course! We have already looked at the train times."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Grade 6",
+      "units": [
+        {
+          "title": "The red bicycle",
+          "summary": "A photo brings back a story about learning to ride.",
+          "sentences": [
+            {"speaker": "Anna", "text": "Look at that bright red bicycle!"},
+            {"speaker": "Ben", "text": "Your aunt learned to ride on that bike."},
+            {"speaker": "Clara", "text": "I remember that yellow helmet!"},
+            {"speaker": "Anna", "text": "Did she ride all the way home?"},
+            {"speaker": "Clara", "text": "Only as far as the flower shop."},
+            {"speaker": "Ben", "text": "Then she stopped for ice cream."},
+            {"speaker": "Anna", "text": "Who taught her to ride?"},
+            {"speaker": "Ben", "text": "Your grandfather ran beside her."},
+            {"speaker": "Clara", "text": "He let go near the bridge."},
+            {"speaker": "Anna", "text": "Was she scared?"},
+            {"speaker": "Clara", "text": "She was laughing the whole time."},
+            {"speaker": "Ben", "text": "She rode to school the next day."}
+          ]
+        },
+        {
+          "title": "Sunday pancakes",
+          "summary": "Three cooks try to rescue breakfast.",
+          "sentences": [
+            {"speaker": "Ben", "text": "Can someone pass me the flour?"},
+            {"speaker": "Anna", "text": "Here you go, Dad."},
+            {"speaker": "Clara", "text": "Are we making blueberry pancakes?"},
+            {"speaker": "Ben", "text": "We only have one banana."},
+            {"speaker": "Clara", "text": "I saw some berries in the freezer."},
+            {"speaker": "Anna", "text": "I will get them."},
+            {"speaker": "Ben", "text": "Who wants to flip the first one?"},
+            {"speaker": "Anna", "text": "Let me try this time."},
+            {"speaker": "Clara", "text": "Watch out for the ceiling!"},
+            {"speaker": "Ben", "text": "That was a perfect landing."},
+            {"speaker": "Clara", "text": "Save a big one for Grandma."},
+            {"speaker": "Anna", "text": "I will put it on her favorite plate."}
+          ]
+        },
+        {
+          "title": "A rainy picnic",
+          "summary": "The family finds a new place to have lunch.",
+          "sentences": [
+            {"speaker": "Clara", "text": "Is that thunder outside?"},
+            {"speaker": "Anna", "text": "The sky is getting dark."},
+            {"speaker": "Ben", "text": "We should bring the picnic basket inside."},
+            {"speaker": "Clara", "text": "What about our trip to the park?"},
+            {"speaker": "Ben", "text": "We can go after the rain."},
+            {"speaker": "Anna", "text": "Why not have lunch in the living room?"},
+            {"speaker": "Clara", "text": "I can spread out the blanket."},
+            {"speaker": "Anna", "text": "Put it next to the window."},
+            {"speaker": "Ben", "text": "I will bring the sandwiches."},
+            {"speaker": "Clara", "text": "Can we invite the dog?"},
+            {"speaker": "Ben", "text": "Only if he leaves my lunch alone."},
+            {"speaker": "Anna", "text": "He already has your sandwich!"}
+          ]
+        },
+        {
+          "title": "The surprise party",
+          "summary": "Plan a birthday without giving the secret away.",
+          "sentences": [
+            {"speaker": "Anna", "text": "How many candles do we need?"},
+            {"speaker": "Clara", "text": "We need ten blue candles."},
+            {"speaker": "Ben", "text": "I can pick them up after work."},
+            {"speaker": "Anna", "text": "Where should we hide the cake?"},
+            {"speaker": "Ben", "text": "The fridge in the garage is empty."},
+            {"speaker": "Clara", "text": "I will make a birthday card."},
+            {"speaker": "Anna", "text": "Can you draw a little rocket?"},
+            {"speaker": "Clara", "text": "I can draw the moon too."},
+            {"speaker": "Ben", "text": "What time will everyone arrive?"},
+            {"speaker": "Anna", "text": "They should be here by six."},
+            {"speaker": "Clara", "text": "I hear a car in the driveway!"},
+            {"speaker": "Ben", "text": "Quick, turn off the lights!"}
+          ]
+        },
+        {
+          "title": "The wrong suitcase",
+          "summary": "A familiar ribbon helps solve a travel mix-up.",
+          "sentences": [
+            {"speaker": "Ben", "text": "Has anyone seen my suitcase?"},
+            {"speaker": "Clara", "text": "Is it the black one by the door?"},
+            {"speaker": "Anna", "text": "That one belongs to our neighbor."},
+            {"speaker": "Ben", "text": "Mine has a green ribbon."},
+            {"speaker": "Anna", "text": "I think it is still in the car."},
+            {"speaker": "Clara", "text": "I will look in the back seat."},
+            {"speaker": "Ben", "text": "Please check the trunk too."},
+            {"speaker": "Clara", "text": "I found a bag with a ribbon."},
+            {"speaker": "Anna", "text": "What color is the ribbon?"},
+            {"speaker": "Ben", "text": "It looks blue in this light."},
+            {"speaker": "Anna", "text": "Take it over to the window."},
+            {"speaker": "Clara", "text": "It is green after all!"}
+          ]
+        }
+      ]
+    }
+  ]
+}

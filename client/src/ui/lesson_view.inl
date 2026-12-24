@@ -5,23 +5,22 @@ void paintLesson(HDC dc) {
     int x = left, w = span(), top = panel(), n = lineCount();
     if (catalog) {
         label(dc, x, UI_CATALOG_CAPTION_TOP, w, UI_CATALOG_CAPTION_HEIGHT,
-              study ? uiText(IDS_STUDY_FAMILY_ALBUM) : uiText(IDS_CONVERSATION_HEADING), smallFont, accent);
+              study ? uiText(IDS_STUDY_HEADING) : uiText(IDS_CONVERSATION_HEADING), smallFont, accent);
         label(dc, x, UI_CATALOG_TITLE_TOP, w, UI_CATALOG_TITLE_HEIGHT,
-              grade ? uiText(IDS_GRADE_NUMBER) + num(grade) + uiText(IDS_CHOOSE_A_UNIT)
+              grade ? gradeName(grade) + uiText(IDS_CHOOSE_A_UNIT)
                   : wstring(uiText(IDS_CHOOSE_A_GRADE)), title,
               ink);
         label(dc, x, UI_CATALOG_HELP_TOP, w, UI_CATALOG_HELP_HEIGHT,
               grade   ? uiText(IDS_SELECT_STORY_HINT)
-              : study ? uiText(IDS_STUDY_GRADES_HINT)
-                      : uiText(IDS_CONVERSATION_GRADES_HINT),
+                      : uiText(IDS_GRADES_HINT),
               normal, muted);
         return;
     }
     label(dc, x, UI_LESSON_CAPTION_TOP, w, UI_LESSON_CAPTION_HEIGHT,
           customStudy() ? wstring(uiText(IDS_STUDY_CUSTOM))
                         : (study ? wstring() : wstring(uiText(IDS_CONVERSATION_TITLE)))
-                            + uiText(IDS_GRADE_HEADING) + num(grade) + uiText(IDS_UNIT_NUMBER_HEADING) +
-                              num(selected(UnitBox) + 1),
+                            + capitals(gradeName(grade)) + uiText(IDS_UNIT_NUMBER_HEADING) +
+                              unitNumber(selected(UnitBox)),
           smallFont, accent);
     label(dc, x, UI_LESSON_TITLE_TOP,
           w - (silentReview() ? UI_REVIEW_TITLE_SIDE_SPACE
@@ -46,8 +45,7 @@ void paintLesson(HDC dc) {
                 + wide(names[roleOf(line())])
             : study    ? uiText(IDS_READ_ALOUD_TITLE) + wide(names[roleOf(line())])
             : finished ? uiText(IDS_SESSION_COMPLETE)
-            : !running ? (grade == GradeCount ? uiText(IDS_FAMILY_ALBUM_TITLE)
-                          : uiText(IDS_CONVERSATION_TITLE)) + num(n) + uiText(IDS_LINES_HEADING)
+            : !running ? uiText(IDS_CONVERSATION_TITLE) + num(n) + uiText(IDS_LINES_HEADING)
             : mine()   ? learnerName() + uiText(IDS_YOUR_TURN_HEADING)
                        : wide(names[roleOf(line())]);
         int inset = UI_SENTENCE_CARD_PADDING;

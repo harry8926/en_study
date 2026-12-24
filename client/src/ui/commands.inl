@@ -328,7 +328,7 @@ void command(int id, int event) {
         sync();
         return;
     }
-    if (id >= FirstGrade && id < FirstGrade + GradeCount) {
+    if (id >= FirstGrade && id < FirstGrade + gradeCount()) {
         grade = id - FirstGrade + 1;
         if (selected(UnitBox) >= int(stories().size()))
             SendMessageW(get(UnitBox), CB_SETCURSEL, 0, 0);
@@ -401,7 +401,7 @@ void command(int id, int event) {
         catalog = true;
         grade = 0;
         // The same cards describe Study and Conversation grades.
-        for (int i = 0; i < GradeCount; ++i)
+        for (int i = 0; i < gradeCount(); ++i)
             InvalidateRect(get(FirstGrade + i), NULL, FALSE);
         populateLines();
         reset();

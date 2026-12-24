@@ -233,7 +233,7 @@ void paintRoom(HDC dc) {
                     uiText(IDS_SELECT_TEST_HINT),normal,muted,true);
         } else if(room.library && i>=0 && i<int(room.items.size())) {
             string sentence=classroom::str(room.items[i],"sentence");
-            int role=promptRole(units,sentence,defaultRole());
+            int role=promptRole(lessons.study,sentence,defaultRole());
             drawRoomRole(dc,role,px(textX),px(UI_ROOM_MATERIAL_AVATAR_TOP),px(UI_ROOM_MATERIAL_AVATAR_SIZE));
             label(dc,x+UI_ROOM_MATERIAL_TEXT_LEFT,UI_ROOM_MATERIAL_TEXT_TOP,
                     w-UI_ROOM_MATERIAL_TEXT_LEFT-UI_PANEL_PADDING,UI_ROOM_MATERIAL_TEXT_HEIGHT,wide(sentence),brand,ink,true);
@@ -276,7 +276,7 @@ void paintRoom(HDC dc) {
         label(dc,textX,UI_ROOM_TIMER_TOP,showingPrompt?w-UI_PANEL_PADDING-UI_ROOM_TIMER_RIGHT:textWidth,UI_ROOM_TIMER_HEIGHT,timer,
                 brand,accent);
         if(showingPrompt) {
-            int role=promptRole(units,room.prompts()[room.index()].get<string>(),defaultRole());
+            int role=promptRole(lessons.study,room.prompts()[room.index()].get<string>(),defaultRole());
             drawRoomRole(dc,role,px(x+w-UI_ROOM_SPEAKER_AVATAR_RIGHT),px(UI_ROOM_SPEAKER_AVATAR_TOP),
                     px(UI_ROOM_SPEAKER_AVATAR_SIZE));
             label(dc,x+w-UI_ROOM_SPEAKER_NAME_RIGHT,UI_ROOM_TIMER_TOP,UI_ROOM_SPEAKER_NAME_WIDTH,UI_ROOM_TIMER_HEIGHT,
@@ -555,7 +555,7 @@ void roomCommand(int id) {
         if(room.library) {
             control.reset();
             string target=classroom::str(room.items[index],"sentence");
-            int role=promptRole(units,target,defaultRole());
+            int role=promptRole(lessons.study,target,defaultRole());
             int speaker=english()?classroomVoice(role):max(0,selected(VoiceA+role)),
                 volume=number(Volume,0,VOLUME_MAX_PERCENT);
             float speed=number(Speed,SPEED_MIN_PERCENT,SPEED_MAX_PERCENT)/100.f;

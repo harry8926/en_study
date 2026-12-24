@@ -124,8 +124,10 @@
 #define COVERAGE_FACTOR 1.5 // no loss until one recording is this much longer
 
 // ---- Lessons ----------------------------------------------------------------
-#define GRADE_COUNT 6
-#define SENTENCES_PER_GRADE 2 // grade 1 has 2 sentences of a unit, grade 2 has 4
+// Limits of study.json and conversation.json. The window has a button for each possible grade and unit.
+#define GRADES_MAX 20
+#define UNITS_MAX 40 // in one grade
+#define SENTENCES_MAX 100 // in one unit
 #define MP3_NAME_MIN_LETTERS 5 // one letter and .mp3
 #define MP3_NAME_MAX_LETTERS 128
 #define MP3_NUMBER_DIGITS 3 // 001.mp3
@@ -209,7 +211,9 @@
 #define FOLDER_VOICE "voice/"
 #define FOLDER_SEVERAL_VOICES "multi/"
 #define FOLDER_RECOGNITION "asr/"
-#define FOLDER_CONVERSATION "/conversation/"
+#define FOLDER_MATERIALS "materials/"
+#define FOLDER_STUDY "study/"
+#define FOLDER_CONVERSATION "conversation/"
 #define FOLDER_ESPEAK_DATA "voice/espeak-ng-data"
 
 // ---- Files ------------------------------------------------------------------
@@ -217,8 +221,8 @@
 #define FILE_PRONUNCIATION_MODEL "study/hubert.onnx"
 #define FILE_LESSON_WORDS "study/lexicon.txt"
 #define FILE_CMU_DICTIONARY "en/cmudict.dict"
-#define FILE_LESSONS "family.txt"
-#define FILE_PINYIN "pinyin.txt"
+#define FILE_STUDY "study.json" // grades, units and sentences of Study
+#define FILE_CONVERSATION "conversation.json" // the same for Conversation
 #define FILE_READINGS "readings.idx"
 #define FILE_CHINESE_VARIANTS "variants.txt"
 #define FILE_TOKENS "tokens.txt"

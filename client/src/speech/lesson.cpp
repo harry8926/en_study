@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #endif
 #include "lesson.h"
+#include "../json.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -259,7 +260,7 @@ string modelDir() {
     return ifstream(FOLDER_SHARED_DATA FILE_LESSON_WORDS).good()?FOLDER_SHARED_DATA:assets;
 }
 string packDir() {
-    return ifstream(FOLDER_SHARED_DATA FOLDER_RUSSIAN FILE_LESSONS).good()?
+    return ifstream(FOLDER_SHARED_DATA FOLDER_RUSSIAN FILE_READINGS).good()?
         FOLDER_SHARED_DATA:projectDir()+FOLDER_INSTALLED_MODELS;
 }
 string languageDir(Language::Value lang) {
@@ -356,163 +357,165 @@ string localGuide(Language::Value lang,const string& text,bool ipaOnly,const str
 }
 
 static string trimField(const string& field) {
-    size_t first=field.find_first_not_of(" \t\r");
+    size_t first=field.find_first_not_of(" \t\r\n");
     if(first==string::npos) return "";
-    return field.substr(first,field.find_last_not_of(" \t\r")-first+1);
-}
-Line parseUnitLine(const string& row) {
-    Line line;
-    string s=trimField(row);
-    size_t sep=s.find('|');
-    line.text=trimField(s.substr(0,sep));
-    if(sep==string::npos) {
-        // Original family.txt files prefix a role. A trailing | forces literal text.
-        if(s.size()>=2 && s[0]>='A' && s[0]<='C' && s[1]==' ') {
-            line.role=s[0]-'A';
-            line.text=trimField(s.substr(2));
-        }
-    } else {
-        size_t voiceSep=s.find('|',sep+1);
-        string speaker=trimField(s.substr(sep+1,voiceSep-sep-1));
-        for(int i=0;i<SPEAKER_COUNT;++i)
-            if(speaker==names[i] || speaker==string(1,char('A'+i))) line.role=i;
-        string id;
-        if(voiceSep!=string::npos) {
-            if(line.role<0 && !speaker.empty()) throw runtime_error(MESSAGE_SPEAKER_EXPECTED);
-            size_t audioSep=s.find('|',voiceSep+1);
-            id=trimField(s.substr(voiceSep+1,audioSep-voiceSep-1));
-            if(audioSep!=string::npos) {
-                string name=trimField(s.substr(audioSep+1));
-                if(!name.empty()) {
-                    if(name.size()<MP3_NAME_MIN_LETTERS || name.size()>MP3_NAME_MAX_LETTERS || name[0]=='.' ||
-                       name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=string::npos ||
-                       name.substr(name.size()-strlen(MP3_ENDING))!=MP3_ENDING)
-                        throw runtime_error(MESSAGE_MP3_NAME_EXPECTED);
-                    line.reference=name;
-                }
-            }
-        } else if(line.role<0) id=speaker;
-        if(!id.empty()) {
-            if(id.size()>ENGLISH_VOICE_MAX_DIGITS || id.find_first_not_of("0123456789")!=string::npos)
-                throw runtime_error(MESSAGE_SPEAKER_OR_VOICE_EXPECTED);
-            istringstream input(id);
-            input>>line.voice;
-            if(line.voice>=ENGLISH_VOICE_COUNT) throw runtime_error(MESSAGE_VOICE_NUMBER_LIMIT);
-        }
-    }
-    if(line.text.empty()) throw runtime_error(MESSAGE_MISSING_SENTENCE);
-    return line;
-}
-static vector<Unit> readUnitFile(istream& input,const string& path,Language::Value lang,map<string,string>& readings,const Unit* original=NULL) {
-    vector<Unit> units;
-    bool plain=false;
-    int rowNumber=0;
-    for(string s;getline(input,s);) {
-        ++rowNumber;
-        if(rowNumber==1 && s.compare(0,UTF8_FILE_MARK_BYTES,UTF8_FILE_MARK)==0) s.erase(0,UTF8_FILE_MARK_BYTES);
-        s=trimField(s);
-        if(s.empty() || s[0]=='#') continue;
-        if(s[0]=='@') {
-            auto i=s.find('|');
-            if(i==string::npos || trimField(s.substr(1,i-1)).empty() || trimField(s.substr(i+1)).empty()) {
-                ostringstream message;
-                message<<path<<MESSAGE_LINE<<rowNumber<<MESSAGE_TITLE_EXPECTED;
-                throw runtime_error(message.str());
-            }
-            Unit u; u.title=s.substr(1,i-1); u.summary=s.substr(i+1);
-            units.push_back(u);
-        } else {
-            if(units.empty() && original) {
-                Unit u;
-                u.title=original->title;
-                u.summary=original->summary;
-                units.push_back(u);
-                plain=true;
-            }
-            if(units.empty()) throw runtime_error(MESSAGE_TITLE_BEFORE_SENTENCES);
-            Line line;
-            // Headerless overrides use literal text, including an initial "A ".
-            try {line=parseUnitLine(plain && s.find('|')==string::npos ? s+"|" : s);}
-            catch(const runtime_error& error) {
-                ostringstream message;
-                message<<path<<MESSAGE_LINE<<rowNumber<<": "<<error.what();
-                throw runtime_error(message.str());
-            }
-            if(lang==Language::Mandarin) line.pinyin=readings[line.text];
-            units.back().lines.push_back(line);
-        }
-    }
-    if(units.empty()) throw runtime_error(MESSAGE_MISSING_OR_EMPTY_LESSON+path);
-    for(size_t i=0;i<units.size();++i) {
-        if(units[i].lines.empty()) throw runtime_error(MESSAGE_EMPTY_UNIT+units[i].title);
-    }
-    return units;
+    return field.substr(first,field.find_last_not_of(" \t\r\n")-first+1);
 }
 static const char* languageCode(Language::Value lang) {
     return lang==Language::English?"en":lang==Language::Russian?"ru":"zh";
 }
-static map<string,string> readPinyin(const string& path) {
-    map<string,string> readings;
-    ifstream file(path.c_str());
-    for(string row;getline(file,row);) {
-        if(!row.empty() && row[row.size()-1]=='\r') row.resize(row.size()-1);
-        size_t sep=row.find('|');
-        if(sep!=string::npos) readings[row.substr(0,sep)]=row.substr(sep+1);
-    }
-    return readings;
+// Reads study.json and conversation.json. Every error names the place, such as "grade 2, unit 3, sentence 4".
+namespace {
+typedef picojson::value Json;
+typedef picojson::object JsonObject;
+typedef picojson::array JsonList;
+
+string numbered(const string& place,const char* name,size_t index) {
+    ostringstream out;
+    if(!place.empty()) out<<place<<", ";
+    out<<name<<" "<<index+1;
+    return out.str();
 }
-vector<vector<Unit> > readConversations(Language::Value lang,const string& materials) {
-    const string code=languageCode(lang),folder=packDir()+code+FOLDER_CONVERSATION;
-    map<string,string> readings;
-    if(lang==Language::Mandarin) readings=readPinyin(folder+FILE_PINYIN);
-    vector<vector<Unit> > grades;
-    for(int grade=1;grade<GradeCount;++grade) {
-        ostringstream name;
-        name<<folder<<grade<<".txt";
-        ifstream input(name.str().c_str());
-        grades.push_back(readUnitFile(input,name.str(),lang,readings));
-        if(materials.empty()) continue;
-        vector<Unit>& units=grades.back();
-        for(size_t i=0;i<units.size();++i)
-            for(size_t j=0;j<units[i].lines.size();++j) {
-                Line& entry=units[i].lines[j];
-                ostringstream audio;
-                audio<<materials<<"/"<<code<<FOLDER_CONVERSATION<<grade<<"/"<<i+1<<"/";
-                if(entry.reference.empty()) audio<<setfill('0')<<setw(MP3_NUMBER_DIGITS)<<j+1<<MP3_ENDING;
-                else audio<<entry.reference;
-                entry.reference=audio.str();
-            }
-    }
-    return grades;
+void lessonError(const string& place,const string& message) {
+    throw runtime_error(place+": "+message);
 }
-vector<Unit> readUnits(Language::Value lang,const string& materials) {
-    string path=languageDir(lang)+FILE_LESSONS;
-    ifstream input(path.c_str());
-    map<string,string> readings;
-    if(lang==Language::Mandarin) readings=readPinyin(languageDir(lang)+FILE_PINYIN);
-    vector<Unit> units=readUnitFile(input,path,lang,readings);
-    if(!materials.empty()) {
-        const char* code=languageCode(lang);
-        for(size_t i=0;i<units.size();++i) {
+// Refuse names that are not expected, so that a typing error is not ignored silently.
+const JsonObject& jsonObject(const Json& json,const string& place,const char* const* allowed,size_t count) {
+    if(!json.is<JsonObject>()) lessonError(place,MESSAGE_JSON_OBJECT_EXPECTED);
+    const JsonObject& object=json.get<JsonObject>();
+    for(JsonObject::const_iterator it=object.begin();it!=object.end();++it) {
+        size_t i=0;
+        while(i<count && it->first!=allowed[i]) ++i;
+        if(i==count) lessonError(place,MESSAGE_JSON_UNKNOWN_NAME+it->first+"\".");
+    }
+    return object;
+}
+string jsonText(const JsonObject& object,const char* name,const string& place,bool required) {
+    JsonObject::const_iterator it=object.find(name);
+    string text;
+    if(it!=object.end()) {
+        if(!it->second.is<string>()) lessonError(place,"\""+string(name)+MESSAGE_JSON_TEXT_EXPECTED);
+        text=trimField(it->second.get<string>());
+    }
+    if(required && text.empty()) lessonError(place,MESSAGE_JSON_MISSING+string(name)+"\".");
+    return text;
+}
+// A whole number from low to high, or fallback without this name.
+int jsonNumber(const JsonObject& object,const char* name,const string& place,int low,int high,int fallback) {
+    JsonObject::const_iterator it=object.find(name);
+    if(it==object.end()) return fallback;
+    double number=it->second.is<double>()?it->second.get<double>():low-1.;
+    if(!(number>=low && number<=high) || number!=floor(number)) {
+        ostringstream message;
+        message<<"\""<<name<<MESSAGE_JSON_NUMBER_EXPECTED<<low<<"-"<<high<<".";
+        lessonError(place,message.str());
+    }
+    return int(number);
+}
+const JsonList& jsonList(const JsonObject& object,const char* name,const string& place,size_t most) {
+    JsonObject::const_iterator it=object.find(name);
+    if(it==object.end() || !it->second.is<JsonList>() || it->second.get<JsonList>().empty())
+        lessonError(place,MESSAGE_JSON_LIST_EXPECTED+string(name)+"\".");
+    const JsonList& list=it->second.get<JsonList>();
+    if(list.size()>most) {
+        ostringstream message;
+        message<<"\""<<name<<MESSAGE_JSON_LIST_TOO_LONG<<most<<".";
+        lessonError(place,message.str());
+    }
+    return list;
+}
+bool validMp3Name(const string& name) {
+    return name.size()>=MP3_NAME_MIN_LETTERS && name.size()<=MP3_NAME_MAX_LETTERS && name[0]!='.' &&
+        name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")==string::npos &&
+        name.substr(name.size()-strlen(MP3_ENDING))==MP3_ENDING;
+}
+Line readLine(const Json& json,const string& place) {
+    const char* const allowed[]={"text","speaker","voice","pinyin","audio"};
+    const JsonObject& object=jsonObject(json,place,allowed,sizeof(allowed)/sizeof(*allowed));
+    Line line;
+    line.text=jsonText(object,"text",place,true);
+    line.pinyin=jsonText(object,"pinyin",place,false);
+    const string speaker=jsonText(object,"speaker",place,false);
+    for(int i=0;i<SPEAKER_COUNT;++i)
+        if(speaker==names[i] || speaker==string(1,char('A'+i))) line.role=i;
+    if(line.role<0 && !speaker.empty()) lessonError(place,MESSAGE_SPEAKER_EXPECTED);
+    line.voice=jsonNumber(object,"voice",place,0,ENGLISH_VOICE_COUNT-1,-1);
+    line.reference=jsonText(object,"audio",place,false);
+    if(!line.reference.empty() && !validMp3Name(line.reference)) lessonError(place,MESSAGE_MP3_NAME_EXPECTED);
+    return line;
+}
+// Recordings are in the folder audio/UNIT, by default 001.mp3 for the first sentence.
+vector<Unit> readUnitList(const JsonList& list,const string& place,const string& audio) {
+    vector<Unit> units;
+    for(size_t i=0;i<list.size();++i) {
+        const string unitPlace=numbered(place,"unit",i);
+        const char* const allowed[]={"title","summary","sentences"};
+        const JsonObject& object=jsonObject(list[i],unitPlace,allowed,sizeof(allowed)/sizeof(*allowed));
+        Unit unit;
+        unit.title=jsonText(object,"title",unitPlace,true);
+        unit.summary=jsonText(object,"summary",unitPlace,false);
+        const JsonList& sentences=jsonList(object,"sentences",unitPlace,SENTENCES_MAX);
+        for(size_t j=0;j<sentences.size();++j) {
+            Line line=readLine(sentences[j],numbered(unitPlace,"sentence",j));
             ostringstream file;
-            file<<materials<<"/"<<code<<"/"<<i+1<<".txt";
-            ifstream custom(file.str().c_str());
-            if(custom) {
-                vector<Unit> replacement=readUnitFile(custom,file.str(),lang,readings,&units[i]);
-                if(replacement.size()!=1) throw runtime_error(MESSAGE_EXPECTED_ONE_UNIT_IN+file.str());
-                units[i]=replacement.front();
-            }
-            for(size_t j=0;j<units[i].lines.size();++j) {
-                Line& entry=units[i].lines[j];
-                ostringstream audio;
-                audio<<materials<<"/"<<code<<"/"<<i+1<<"/";
-                if(entry.reference.empty()) audio<<setfill('0')<<setw(MP3_NUMBER_DIGITS)<<j+1<<MP3_ENDING;
-                else audio<<entry.reference;
-                entry.reference=audio.str();
-            }
+            file<<audio<<i+1<<"/";
+            if(line.reference.empty()) file<<setfill('0')<<setw(MP3_NUMBER_DIGITS)<<j+1<<MP3_ENDING;
+            else file<<line.reference;
+            line.reference=file.str();
+            unit.lines.push_back(line);
         }
+        units.push_back(unit);
     }
     return units;
+}
+} // namespace
+
+namespace {
+Json readJson(const string& path) {
+    ifstream input(path.c_str(),ios::binary);
+    if(!input) throw runtime_error(MESSAGE_CANNOT_OPEN_FILE);
+    ostringstream buffer;
+    buffer<<input.rdbuf();
+    const string text=buffer.str();
+    Json json;
+    string error;
+    string::const_iterator first=text.begin(),last=text.end();
+    if(!text.compare(0,UTF8_FILE_MARK_BYTES,UTF8_FILE_MARK)) first+=UTF8_FILE_MARK_BYTES;
+    string::const_iterator end=picojson::parse(json,first,last,&error);
+    if(!error.empty()) throw runtime_error(error);
+    if(!trimField(string(end,last)).empty()) throw runtime_error(MESSAGE_JSON_TEXT_AFTER_END);
+    return json;
+}
+// Study and Conversation have the same format: a list of grades, each with its own units.
+vector<Grade> readGrades(const string& file,const string& audio) {
+    vector<Grade> result;
+    try {
+        const Json json=readJson(file);
+        const char* const allowed[]={"grades"};
+        const JsonObject& object=jsonObject(json,MESSAGE_JSON_WHOLE_FILE,allowed,sizeof(allowed)/sizeof(*allowed));
+        const JsonList& grades=jsonList(object,"grades",MESSAGE_JSON_WHOLE_FILE,GRADES_MAX);
+        for(size_t i=0;i<grades.size();++i) {
+            const string place=numbered("","grade",i);
+            const char* const known[]={"name","units"};
+            const JsonObject& entry=jsonObject(grades[i],place,known,sizeof(known)/sizeof(*known));
+            Grade grade;
+            grade.name=jsonText(entry,"name",place,true);
+            ostringstream folder;
+            folder<<audio<<i+1<<"/";
+            grade.units=readUnitList(jsonList(entry,"units",place,UNITS_MAX),place,folder.str());
+            result.push_back(grade);
+        }
+    } catch(const runtime_error& error) {throw runtime_error(file+": "+error.what());}
+    return result;
+}
+} // namespace
+
+Lessons readLessons(Language::Value lang,const string& materials) {
+    const string folder=(materials.empty()?projectDir()+FOLDER_MATERIALS:materials+"/")+languageCode(lang)+"/";
+    Lessons lessons;
+    lessons.study=readGrades(folder+FILE_STUDY,folder+FOLDER_STUDY);
+    lessons.conversation=readGrades(folder+FILE_CONVERSATION,folder+FOLDER_CONVERSATION);
+    return lessons;
 }
 
 struct Lexicon::Data {
@@ -626,10 +629,6 @@ string Lexicon::pronunciation(const string& text,bool useEspeak) const {
         for(size_t j=0;j<phones.size();++j) result+=ipa[phones[j]];
     }
     return result+"/";
-}
-int gradeLength(const Unit& unit,int grade) {
-    int count=int(unit.lines.size());
-    return grade==GradeCount?count:min(count,SENTENCES_PER_GRADE*grade);
 }
 
 // Align the uninterrupted reading once. Use boundaries between phones to

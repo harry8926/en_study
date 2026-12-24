@@ -54,6 +54,7 @@
     <ClInclude Include="src\classroom\monitor.h" />
     <ClInclude Include="src\classroom\room.h" />
     <ClInclude Include="include\picojson.h" />
+    <ClInclude Include="src\json.h" />
     <ClInclude Include="src\speech\audio_win.h" />
     <ClInclude Include="src\licensing\issuer_public.h" />
     <ClInclude Include="include\reference_mp3.h" />

@@ -21,8 +21,9 @@ void drawOption(DRAWITEMSTRUCT &d) {
     bool chosen = d.itemState & ODS_SELECTED;
     bool sidebar = sidebarOption(d.CtlID);
     fill(d.hDC, d.rcItem,
-         sidebar ? (chosen ? blend(navy, primaryFill, UI_SIDEBAR_LIST_SELECTED_PERCENT)
-                    : blend(navy, white, UI_SIDEBAR_LIST_ROW_PERCENT))
+         sidebar ? (chosen ? (lightRail() ? railSelected
+                                       : blend(rail, primaryFill, UI_SIDEBAR_LIST_SELECTED_PERCENT))
+                    : lightRail() ? rail : blend(rail, railText, UI_SIDEBAR_LIST_ROW_PERCENT))
                  : (chosen ? tint : surface));
     RECT r = d.rcItem;
     r.left += px(UI_LIST_ROW_PADDING_LEFT);
@@ -44,7 +45,7 @@ void drawOption(DRAWITEMSTRUCT &d) {
     }
     auto old = SelectObject(d.hDC, chosen ? bold : normal);
     SetBkMode(d.hDC, TRANSPARENT);
-    SetTextColor(d.hDC, sidebar ? (chosen ? white : lavender) : (chosen ? accent : ink));
+    SetTextColor(d.hDC, sidebar ? (chosen ? railSelectedText : railMuted) : (chosen ? accent : ink));
     auto text = optionText(d.hwndItem, int(d.itemID));
     if (d.CtlID >= VoiceA && d.CtlID <= VoiceC) {
         int id = int(d.itemID);
@@ -124,7 +125,7 @@ void paintCombo(HWND combo, HDC dc) {
     bool card = id == IpaSource || id == DefaultRole || id == Timer || id == Evaluation || id == RoomList ||
                 (id >= VoiceA && id <= VoiceC) || (id >= ModelA && id <= ModelC);
     if (sidebar || card)
-        fill(dc, r, sidebar ? navy : surface);
+        fill(dc, r, sidebar ? rail : surface);
     else
         fill(dc, r, paper);
     int border = focus ? UI_FOCUS_BORDER_THICKNESS : UI_BORDER_THICKNESS;
@@ -134,11 +135,12 @@ void paintCombo(HWND combo, HDC dc) {
                                                                                         : surface;
     COLORREF foreground = enabled ? ink : muted, arrow = enabled ? accent : muted;
     if (sidebar) {
-        edge = highlighted ? lavender : blend(navy, white, UI_SIDEBAR_DROPDOWN_BORDER_PERCENT(enabled));
-        face = highlighted ? blend(navy, primaryFill, UI_SIDEBAR_SELECTED_PERCENT)
-                           : blend(navy, white, UI_SIDEBAR_DROPDOWN_FILL_PERCENT(enabled));
-        foreground = enabled ? white : blend(navy, white, UI_SIDEBAR_DROPDOWN_DISABLED_TEXT_PERCENT);
-        arrow = enabled ? lavender : foreground;
+        edge = highlighted ? railMuted : blend(rail, railText, UI_SIDEBAR_DROPDOWN_BORDER_PERCENT(enabled));
+        face = highlighted ? railSelected
+               : lightRail() ? rail
+                             : blend(rail, railText, UI_SIDEBAR_DROPDOWN_FILL_PERCENT(enabled));
+        foreground = enabled ? railText : blend(rail, railText, UI_SIDEBAR_DROPDOWN_DISABLED_TEXT_PERCENT);
+        arrow = enabled ? railMuted : foreground;
     }
     box(dc, 0, 0, w - 1, h - 1, UI_BUTTON_CORNER, edge);
     box(dc, border, border, w - 1 - 2 * border, h - 1 - 2 * border, UI_BUTTON_CORNER - border, face);

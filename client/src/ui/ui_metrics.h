@@ -33,7 +33,6 @@
 // Smallest page heights. A lower window scrolls the page.
 #define UI_LESSON_PAGE_MIN_HEIGHT 673
 #define UI_LANGUAGE_PAGE_MIN_HEIGHT 616
-#define UI_GRADE_PAGE_MIN_HEIGHT 546
 #define UI_REVIEW_PAGE_MIN_HEIGHT 480
 
 // ---- Sidebar ----------------------------------------------------------------
@@ -140,6 +139,7 @@
 #define UI_GRADE_CARDS_TOP 126
 #define UI_GRADE_CARD_COLUMN_GAP 16
 #define UI_GRADE_CARD_ROW_GAP 14
+#define UI_GRADE_CARD_ROW_MIN_HEIGHT 128
 #define UI_GRADE_CARD_ROW_MAX_HEIGHT 148
 #define UI_GRADE_PAGE_HEIGHT_WITHOUT_CARDS 162
 #define UI_GRADE_CARD_TEXT_LEFT 22

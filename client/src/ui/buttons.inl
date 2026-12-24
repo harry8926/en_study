@@ -76,18 +76,19 @@ void drawButton(DRAWITEMSTRUCT &d) {
     bool active = role ? id - Anna == selected(Role) : activeEntry(id);
     bool primary = IS_MAIN_BUTTON(id) || (!unitButton && active);
     bool disabled = IS_DISABLED(d), over = !disabled && (hot == d.hwndItem || IS_PRESSED(d));
-    COLORREF bg = nav    ? (active ? blend(navy, primaryFill, UI_SIDEBAR_SELECTED_PERCENT)
-                            : over ? blend(navy, white, UI_SIDEBAR_HOVER_PERCENT)
-                                   : navy)
+    COLORREF bg = nav    ? (active ? railSelected
+                            : over ? (lightRail() ? tint : blend(rail, railText, UI_SIDEBAR_HOVER_PERCENT))
+                                   : rail)
                   : over ? tint
                          : surface;
     if (primary)
         bg = disabled ? blend(primaryFill, navy, UI_MAIN_BUTTON_DISABLED_PERCENT)
              : over   ? blend(primaryFill, navy, UI_MAIN_BUTTON_HOVER_PERCENT)
                       : primaryFill;
-    COLORREF fg = primary || active ? white
-                  : nav && id == StudyBack && disabled ? blend(navy, lavender, UI_BACK_DISABLED_TEXT_PERCENT)
-                  : nav      ? lavender
+    COLORREF fg = primary ? white
+                  : active   ? (nav ? railSelectedText : white)
+                  : nav && id == StudyBack && disabled ? blend(rail, railMuted, UI_BACK_DISABLED_TEXT_PERCENT)
+                  : nav      ? railMuted
                   : disabled ? muted
                              : accent;
     if (role && !active && !over)
@@ -95,7 +96,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
     bool card = role || IS_ON_WHITE_PANEL(id) || (id == ScoreDetails && study && !silentReview());
     Canvas canvas(d.hDC, d.rcItem);
     HDC dc = canvas.dc;
-    fill(dc, d.rcItem, nav ? navy : card ? surface : paper);
+    fill(dc, d.rcItem, nav ? rail : card ? surface : paper);
     if (id == Prepare && job == Task::PrepareModels) {
         int value = preparePercent.load();
         box(dc, 0, 0, w - 1, h - 1, UI_BUTTON_CORNER, controlBorder(true));
@@ -143,23 +144,23 @@ void drawButton(DRAWITEMSTRUCT &d) {
         if (level) {
             label(dc, UI_GRADE_CARD_TEXT_LEFT, UI_GRADE_CARD_CAPTION_TOP, w - 2 * UI_GRADE_CARD_TEXT_LEFT,
                   UI_GRADE_CARD_SMALL_TEXT_HEIGHT,
-                  study || i + 1 == GradeCount ? uiText(IDS_FAMILY_ALBUM) : uiText(IDS_CONVERSATIONS),
+                  study ? uiText(IDS_STUDY_HEADING) : uiText(IDS_CONVERSATIONS),
                       smallFont, accent);
             label(dc, UI_GRADE_CARD_TEXT_LEFT, UI_GRADE_CARD_TITLE_TOP,
                   w - UI_GRADE_CARD_TEXT_LEFT - UI_CARD_ARROW_RIGHT, UI_GRADE_CARD_TITLE_HEIGHT,
-                  uiText(IDS_GRADE_NUMBER) + num(i + 1), title, ink);
+                  gradeName(i + 1), title, ink);
             const vector<Unit> &list = gradeUnits(i + 1);
-            int low = gradeLines(list.front(), i + 1), high = low;
+            int low = int(list.front().lines.size()), high = low;
             for (size_t j = 1; j < list.size(); ++j) {
-                int count = gradeLines(list[j], i + 1);
+                int count = int(list[j].lines.size());
                 low = min(low, count);
                 high = max(high, count);
             }
             wstring range = low == high ? num(low) : num(low) + L"\u2013" + num(high);
             label(dc, UI_GRADE_CARD_TEXT_LEFT, UI_GRADE_CARD_DETAILS_TOP, w - 2 * UI_GRADE_CARD_TEXT_LEFT,
                   UI_GRADE_CARD_SMALL_TEXT_HEIGHT,
-                  num(int(list.size())) + uiText(IDS_UNITS_SUFFIX) + TEXT_SEPARATOR + range
-                      + uiText(IDS_SENTENCES_SUFFIX), normal, muted);
+                  num(int(list.size())) + uiText(list.size() == 1 ? IDS_ONE_UNIT_SUFFIX : IDS_UNITS_SUFFIX) + TEXT_SEPARATOR + range
+                      + uiText(high == 1 ? IDS_ONE_SENTENCE_SUFFIX : IDS_SENTENCES_SUFFIX), normal, muted);
         } else {
             int numberY = CENTERED(h, UI_UNIT_CARD_NUMBER_SIZE), textY = CENTERED(h, UI_UNIT_CARD_TEXT_HEIGHT);
             const int textWidth = w - UI_UNIT_CARD_TEXT_LEFT - UI_UNIT_CARD_TEXT_RIGHT;
@@ -182,7 +183,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
     int edge = focus ? UI_FOCUS_BORDER_THICKNESS : (!nav ? UI_BORDER_THICKNESS : 0);
     if (edge)
         box(dc, 0, 0, w - 1, h - 1, UI_BUTTON_CORNER,
-            focus     ? (nav ? lavender : accent)
+            focus     ? (nav ? railMuted : accent)
             : primary ? blend(bg, navy, UI_MAIN_BUTTON_BORDER_PERCENT)
             : over    ? accent
                       : controlBorder(!disabled));
@@ -211,9 +212,9 @@ void drawButton(DRAWITEMSTRUCT &d) {
             int badgeY = CENTERED(h, UI_UNIT_ROW_NUMBER_HEIGHT);
             box(dc, UI_UNIT_ROW_NUMBER_LEFT, badgeY, UI_UNIT_ROW_NUMBER_WIDTH, UI_UNIT_ROW_NUMBER_HEIGHT,
                 UI_UNIT_ROW_NUMBER_CORNER,
-                active ? primaryFill : blend(navy, white, UI_UNIT_ROW_NUMBER_PERCENT));
+                active ? primaryFill : blend(rail, railText, UI_UNIT_ROW_NUMBER_PERCENT));
             centered(dc, UI_UNIT_ROW_NUMBER_LEFT, badgeY, UI_UNIT_ROW_NUMBER_WIDTH, UI_UNIT_ROW_NUMBER_HEIGHT,
-                     unitNumber(id - FirstUnit), smallFont, fg);
+                     unitNumber(id - FirstUnit), smallFont, active ? white : fg);
         } else
             glyph(dc, UI_SIDEBAR_BUTTON_ICON_LEFT, CENTERED(h, UI_ICON_SIZE), id, fg);
         label(dc, UI_SIDEBAR_BUTTON_TEXT_LEFT, 0,
