@@ -130,6 +130,7 @@ void layout() {
     place(Volume, textX + third, speedY - lift, textWidth, textHeight);
     PLACE_BOTTOM_LEFT(Devices);
     PLACE_BOTTOM_WIDE(Done);
+    updateBackground();
     InvalidateRect(window, nullptr, TRUE);
 }
 

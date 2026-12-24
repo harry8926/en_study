@@ -361,7 +361,37 @@ The Resource Editor previews the layout. The running app draws the themed contro
 - `_TOP`, `_LEFT`, `_BOTTOM` and `_RIGHT` are distances in logical pixels. `_PERCENT` is the strength of a color mix. `_CORNER` is a corner radius.
 - Controls from `EnglishPractice.rc` keep their position there. If you move one, also move its label in `ui_metrics.h`.
 - Theme colors are in [themes.h](client/src/ui/themes.h).
+- Font names, sizes and weights are the `UI_FONT_` macros in `ui_metrics.h`.
 - To give a new button an existing look, add it to a group at the top of [buttons.inl](client/src/ui/buttons.inl), such as `IS_MAIN_BUTTON` or `IS_SIDEBAR_BUTTON`.
+
+### Change the theme pictures and icons
+
+The pictures are stored inside the program. Replace a file under the same name, then rebuild the client.
+
+| Files | Contents |
+| --- | --- |
+| [client/res/themes](client/res/themes/) | One PNG background for each theme, 1920 x 1200 |
+| [client/res/icons](client/res/icons/) | One SVG for each icon, drawn on a 20 x 20 grid and shared by all themes |
+
+- The program scales a background to cover the page and keeps its lower right corner visible. Keep the shapes faint, because titles and hints are written directly on the picture. Use the `paper` color of the theme (its first color) in `themes.h` as the base color.
+- The program colors the icons, so colors in an SVG file are ignored. Use plain shapes, paths and strokes. Text, filters, masks and embedded pictures are not supported.
+- [theme_backgrounds.py](tools/theme_backgrounds.py) draws the five backgrounds again. It needs Python 3 with Pillow and overwrites the PNG files.
+- To add an icon, give it an `IDR_ICON_` number in [resource.h](client/resource.h), add the file to `EnglishPractice.rc` and connect it to a button in `iconFile` in [drawing.inl](client/src/ui/drawing.inl).
+
+### Change texts, limits and speech settings
+
+Interface texts such as "Male" or "Hear example" are in the string table of [EnglishPractice.rc](client/EnglishPractice.rc). Edit them there or in the Visual Studio resource editor, then rebuild. Keep the spaces at the start and end of a text, because some texts are joined with a number or a name.
+
+To add a text, give it a new `IDS_` name and number from 2000 to 2999 in [resource.h](client/resource.h), add it to the string table and use `uiText(IDS_NAME)` in the code. The file types of Open and Save dialogs use `|` as a separator.
+
+| To change | Edit |
+| --- | --- |
+| Limits, times, counts and default values | [app_values.h](client/src/app_values.h) |
+| Recording, microphone, scoring, voice files and folders | [speech_values.h](client/src/speech/speech_values.h) |
+| Messages of the speech code | [speech_messages.h](client/src/speech/speech_messages.h) |
+| Names shared with the test server | [room_names.h](client/src/classroom/room_names.h) |
+
+Do not change values marked "fixed" in `speech_values.h` or names in `room_names.h` on one side only. Models, dictionaries and the server depend on them.
 
 ## Choose a theme
 
@@ -624,8 +654,8 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | [client/src/classroom](client/src/classroom/) | WinHTTP REST client, test room, countdown and submission |
 | [client/src/speech](client/src/speech/) | Audio capture, speech models, lessons and pronunciation scoring |
 | [client/src/licensing](client/src/licensing/) | Trial, activation and the issuer’s public header |
-| [client/res](client/res/) | Icon, artwork and Windows manifest |
-| [client/include](client/include/) | ONNX Runtime, VS2010 compatibility definitions and PicoJSON |
+| [client/res](client/res/) | Program icon, theme backgrounds, SVG icons, artwork and Windows manifest |
+| [client/include](client/include/) | ONNX Runtime, VS2010 compatibility definitions, PicoJSON and NanoSVG |
 | [shared](shared/) | Signature code shared with the [key generator](keygen/) |
 | [server](server/) | Shared dashboard and MySQL API with Node.js and [native C++](server/msvc/) backends |
 | [tests](tests/) | Client checks, sample audio and screenshots |
@@ -640,7 +670,7 @@ Open [EnglishPractice.sln](EnglishPractice.sln) from this directory. The [Window
 | Language selection and licensing | `language_selection.inl`, `language_view.inl`, `activation.inl` |
 | Settings, themes and controls | `settings_view.inl`, `themes.h`, `selectors.inl`, `buttons.inl` |
 | Control creation and positioning | `create_controls.inl`, `designer.inl`, `layout.inl`, `page_visibility.inl`, `scrollbars.inl` |
-| Drawing and fonts | `drawing.inl`, `fonts.inl`, `rich_text.inl` |
+| Drawing, pictures and fonts | `drawing.inl`, `images.h`, `background.inl`, `fonts.inl`, `rich_text.inl` |
 | Input and session state | `commands.inl`, `session.inl` |
 | Study | `lesson_view.inl`, `sentence_dialog.inl`, `sentence_list.inl`, `pronunciation_guides.inl` |
 | Conversation | `conversation.inl`, `voices.inl`, `avatars.inl` |
@@ -653,5 +683,6 @@ Run `bash tests/run.sh prepare` from the Windows project directory on Linux to t
 
 - [modern.h](client/src/ui/modern.h) draws the sidebar, lesson cards, waveforms and controls with GDI+. [windows.cpp](client/src/ui/windows.cpp) handles the native interface, session state, asynchronous jobs and settings. [audio_win.h](client/src/speech/audio_win.h) uses WinMM.
 - [speech.cpp](client/src/speech/speech.cpp) runs the offline models. [lesson.cpp](client/src/speech/lesson.cpp) implements script loading, alignment and GOP. [basic.cpp](client/src/speech/basic.cpp) implements MFCC/DTW.
+- [nanosvg.h](client/include/nanosvg.h) reads the SVG icons. It is [NanoSVG](https://github.com/memononen/nanosvg) under the [zlib license](client/include/LICENSE.nanosvg).
 - [The ONNX Runtime 1.17.1 header](client/include/onnxruntime_c_api.h) has compatibility guards around optional provider constructors for v100 and is from the Android project's matching runtime version, under the [MIT license](client/include/LICENSE.ort). See the [shared speech assets](../coredata/study/) for model and dictionary notices.
 - On Linux x86-64, run `english/tests/run.sh` from the workspace. Add `--audio` to test the WAV input and actual model inference. This uses the bundled Linux runtime and GCC. The Windows interface was also smoke-tested in Wine with a temporary compatibility forwarder for a Windows API absent from Wine 6. The forwarder is not included in the Windows app. A native MSVC build and physical Windows audio devices still need verification.
