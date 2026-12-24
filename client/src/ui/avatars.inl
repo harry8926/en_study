@@ -1,32 +1,8 @@
 // Speaker portraits and the shared voice grid.
 // Member definitions included inside App.
 
-struct VoiceGrid {
-    IStream *stream;
-    Gdiplus::Bitmap *bitmap;
-
-    VoiceGrid() : stream(NULL), bitmap(NULL) {
-        HMODULE module = GetModuleHandleW(NULL);
-        HRSRC res = FindResourceW(module, MAKEINTRESOURCEW(IDR_SPEAKERS), RT_RCDATA);
-        if (!res)
-            return;
-        HGLOBAL data = LoadResource(module, res);
-        DWORD bytes = SizeofResource(module, res);
-        if (!data || !bytes || FAILED(CreateStreamOnHGlobal(NULL, TRUE, &stream)))
-            return;
-        LARGE_INTEGER zero = {};
-        ULONG count = 0;
-        if (FAILED(stream->Write(LockResource(data), bytes, &count)) || count != bytes ||
-            FAILED(stream->Seek(zero, STREAM_SEEK_SET, NULL)))
-            return;
-        bitmap = Gdiplus::Bitmap::FromStream(stream);
-    }
-
-    ~VoiceGrid() {
-        delete bitmap;
-        if (stream)
-            stream->Release();
-    }
+struct VoiceGrid : PngImage {
+    VoiceGrid() : PngImage(IDR_SPEAKERS) {}
 } voiceGrid;
 
 void drawVoice(HDC dc, int id, int x, int y, int size) {

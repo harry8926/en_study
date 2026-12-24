@@ -75,7 +75,10 @@ void updateScriptSwitches() {
 void paintCheck(HWND check, HDC dc) {
     RECT r;
     GetClientRect(check, &r);
-    fill(dc, r, GetDlgCtrlID(check) == FullScreen ? paper : surface);
+    if (GetDlgCtrlID(check) == FullScreen)
+        paintBackground(dc, r, check);
+    else
+        fill(dc, r, surface);
     bool enabled = IsWindowEnabled(check), on = enabled && checked(GetDlgCtrlID(check));
     bool focus = GetFocus() == check;
     COLORREF track = !enabled ? blend(surface, muted, UI_SWITCH_OFF_COLOR_PERCENT)
@@ -120,7 +123,10 @@ void paintCombo(HWND combo, HDC dc) {
     bool sidebar = sidebarOption(id);
     bool card = id == IpaSource || id == DefaultRole || id == Timer || id == Evaluation || id == RoomList ||
                 (id >= VoiceA && id <= VoiceC) || (id >= ModelA && id <= ModelC);
-    fill(dc, r, sidebar ? navy : card ? surface : paper);
+    if (sidebar || card)
+        fill(dc, r, sidebar ? navy : surface);
+    else
+        paintBackground(dc, r, combo);
     int border = focus ? UI_FOCUS_BORDER_THICKNESS : UI_BORDER_THICKNESS;
     COLORREF edge = highlighted ? accent : controlBorder(enabled), face = !enabled ? blend(surface, muted,
                                                   UI_DROPDOWN_DISABLED_PERCENT)

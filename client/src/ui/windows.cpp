@@ -14,13 +14,13 @@
 #include <commctrl.h>
 #include "themes.h"
 #include "ui_metrics.h"
-#include "icon_shapes.h"
 #include "window_mode.h"
 #include <algorithm>
 // Older Windows SDK GDI+ headers call min and max without qualification.
 using std::max;
 using std::min;
 #include <gdiplus.h>
+#include "images.h"
 #include "../../resource.h"
 #include <commdlg.h>
 #include <shlobj.h>
@@ -30,6 +30,7 @@ using std::min;
 #include "../classroom/classroom.h"
 
 #include <map>
+#include <memory>
 #include <fstream>
 #include <ctime>
 #include <numeric>
@@ -233,13 +234,13 @@ struct App : Palette {
     explicit App(StartupSplash &splash)
         : Palette(themes[0]), startup(splash), onLicense(false), picking(true),
           currentLanguage(Language::English), nextCheck(0), window(NULL), normal(NULL), bold(NULL),
-          large(NULL), title(NULL), pale(CreateSolidBrush(paper)), surfaceBrush(CreateSolidBrush(surface)),
+          large(NULL), title(NULL), surfaceBrush(CreateSolidBrush(surface)),
           editBrush(NULL), editColor(surface), dpi(UI_STANDARD_DPI), width(0), height(0),
           viewHeight(0), pageTop(0), railTop(0), pageKey(-1), railKey(-1), wheelRest(0), grade(0), catalog(true),
           review(false), silent(false), detailRun(0), summaryStart(0), study(true), running(false),
           paused(false), finished(false), showingScore(false), followChat(false), turnStage(Waiting), turn(0),
           mark(-1), personal(-1), advanceAt(0), scoredAt(0), studyNextAt(0), job(Task::None), smallFont(NULL),
-          brand(NULL), editing(false), hot(NULL), after(After::None) {
+          brand(NULL), shownPicture(0), editing(false), hot(NULL), after(After::None) {
         std::fill(bars.begin(), bars.end(), 0);
     }
 
@@ -256,7 +257,7 @@ struct App : Palette {
     HFONT normal, bold, large, title;
     map<HFONT, HFONT> hanFonts;
     wstring hanFamily;
-    HBRUSH pale, surfaceBrush, editBrush;
+    HBRUSH surfaceBrush, editBrush;
     COLORREF editColor;
     vector<Unit> units;
     vector<vector<Unit> > conversations; // grades 1 to GradeCount - 1
@@ -536,7 +537,6 @@ struct App : Palette {
             HFONT h = fonts[q];
             DeleteObject(h);
         }
-        DeleteObject(pale);
         DeleteObject(surfaceBrush);
         DeleteObject(editBrush);
     }

@@ -26,6 +26,7 @@ bool hasBack() const {
 
 #include "scrollbars.inl"
 #include "page_scroll.inl"
+#include "background.inl"
 #include "layout.inl"
 
 #include "page_visibility.inl"
@@ -42,13 +43,11 @@ void applyTheme() {
     if (index < 0 || index >= int(_countof(themes)))
         return;
     static_cast<Palette &>(*this) = themes[index];
-    DeleteObject(pale);
     DeleteObject(surfaceBrush);
     if (editBrush)
         DeleteObject(editBrush);
     editColor = blend(surface, accent, UI_TEXT_BOX_COLOR_PERCENT);
     editBrush = CreateSolidBrush(editColor);
-    pale = CreateSolidBrush(paper);
     surfaceBrush = CreateSolidBrush(surface);
     auto output = get(Results);
     SendMessageW(output, EM_SETBKGNDCOLOR, 0, surface);
@@ -65,6 +64,7 @@ void applyTheme() {
         SendMessageW(output, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&fmt));
     }
     SendMessageW(output, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&saved));
+    updateBackground();
     RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
@@ -103,7 +103,8 @@ void paint() {
     rc.bottom = max(rc.bottom, LONG(px(height)));
     auto bitmap = CreateCompatibleBitmap(dest, rc.right, rc.bottom);
     auto previous = SelectObject(dc, bitmap);
-    FillRect(dc, &rc, pale);
+    updateBackground();
+    paintBackground(dc, rc);
     if (picking && !onLicense)
         paintPicker(dc);
     else {

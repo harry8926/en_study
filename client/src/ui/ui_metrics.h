@@ -11,7 +11,7 @@
 //  * _PERCENT mixes two theme colors: 0 keeps the first, 100 gives the second.
 //  * Buttons, switches and some dropdowns get their position from the dialogs in
 //    EnglishPractice.rc. If you move one there, move its label here as well.
-//  * Theme colors are in themes.h. Icons are drawn in glyph() in drawing.inl.
+//  * Theme colors are in themes.h. Icons are SVG files in res/icons.
 
 // ---- Calculations -----------------------------------------------------------
 #define UI_STANDARD_DPI 96 // 100% display scaling
@@ -858,6 +858,13 @@
 
 // ---- Windows and dialogs -----------------------------------------------------
 #define UI_LIST_ROW_START_HEIGHT 40
+
+// ---- Angles of arcs in degrees ----------------------------------------------
+#define ANGLE_RIGHT 0
+#define ANGLE_BOTTOM 90
+#define ANGLE_LEFT 180
+#define ANGLE_TOP 270
+#define ANGLE_QUARTER_TURN 90
 
 // ---- Placement helpers ------------------------------------------------------
 // Place a control designed in EnglishPractice.rc. The name tells which page edge it
