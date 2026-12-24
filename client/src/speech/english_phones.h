@@ -27,7 +27,8 @@ public:
         const char* path=NULL;
         info(&path);
         // Piper may already have initialized this process-wide engine.
-        if((!path || !*path) && init(2,0,(modelDir()+"voice/espeak-ng-data").c_str(),0x8000)<=0) return;
+        if((!path || !*path) && init(ESPEAK_SYNCHRONOUS,0,(modelDir()+FOLDER_ESPEAK_DATA).c_str(),
+                                     ESPEAK_DONT_EXIT)<=0) return;
         translate=fn;
     }
     string convert(const string& text,bool asIPA,const char* language) const {
@@ -36,7 +37,7 @@ public:
         string result;
         while(p) {
             const void* before=p;
-            const char* part=translate(&p,1,asIPA?2:(1|('|'<<8)));
+            const char* part=translate(&p,ESPEAK_TEXT_UTF8,asIPA?ESPEAK_IPA:ESPEAK_SEPARATED_PHONES);
             if(!part || p==before) return "";
             if(*part) {
                 if(!result.empty()) result+=" ";
@@ -69,7 +70,7 @@ IDs estimatedPhones(const string& word) {
         {"j","Y"},{"z","Z"},{"Z","ZH"}
     };
     string raw=phonemize(word,false);
-    replace(raw.begin(),raw.end(),'|',' ');
+    replace(raw.begin(),raw.end(),ESPEAK_PHONE_SEPARATOR,' ');
     istringstream input(raw);
     IDs phones;
     for(string token;input>>token;) {

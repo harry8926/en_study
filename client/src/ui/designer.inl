@@ -11,18 +11,20 @@ void readDesign(HWND dialog, int resource, int id, int dropHeight = 0) {
     HWND child = GetDlgItem(dialog, resource);
     if (!child)
         throw runtime_error("A layout control is missing. Check the IDC_LAYOUT IDs in EnglishPractice.rc.");
-    RECT rect, scale = {0, 0, 400, 800};
+    RECT rect, scale = {0, 0, DIALOG_MEASURE_WIDTH, DIALOG_MEASURE_HEIGHT};
     GetWindowRect(child, &rect);
     MapWindowPoints(NULL, dialog, reinterpret_cast<POINT *>(&rect), 2);
     MapDialogRect(dialog, &scale);
-    DesignBox box = {MulDiv(rect.left, 800, scale.right), MulDiv(rect.top, 1600, scale.bottom),
-                     MulDiv(rect.right - rect.left, 800, scale.right),
-                     dropHeight ? dropHeight : MulDiv(rect.bottom - rect.top, 1600, scale.bottom)};
+    DesignBox box = {MulDiv(rect.left, DIALOG_UNIT_SIZE * DIALOG_MEASURE_WIDTH, scale.right),
+                     MulDiv(rect.top, DIALOG_UNIT_SIZE * DIALOG_MEASURE_HEIGHT, scale.bottom),
+                     MulDiv(rect.right - rect.left, DIALOG_UNIT_SIZE * DIALOG_MEASURE_WIDTH, scale.right),
+                     dropHeight ? dropHeight : MulDiv(rect.bottom - rect.top,
+                                                      DIALOG_UNIT_SIZE * DIALOG_MEASURE_HEIGHT, scale.bottom)};
     designs[id] = box;
     // Keep dynamic labels (language, license and session state) under application control.
     if (!dropHeight && id != SidebarToggle && id != LanguageBox &&
         (id < PickEnglish || id > PickChinese)) {
-        wchar_t text[128] = {};
+        wchar_t text[CAPTION_BUFFER_LETTERS] = {};
         if (GetWindowTextW(child, text, _countof(text)))
             caption(id, text);
     }
@@ -46,10 +48,10 @@ void loadDesigns() {
     readDesign(dialog, IDC_LAYOUT_TESTROOM, TestRoom);
     readDesign(dialog, IDC_LAYOUT_LICENSEPAGE, LicensePage);
     readDesign(dialog, IDC_LAYOUT_OPTIONS, Options);
-    readDesign(dialog, IDC_LAYOUT_AUDIOSOURCE, AudioSource, 165);
-    readDesign(dialog, IDC_LAYOUT_STUDYPROGRESS, StudyProgress, 165);
-    readDesign(dialog, IDC_LAYOUT_STUDYDELAY, StudyDelay, 210);
-    readDesign(dialog, IDC_LAYOUT_STUDYGOAL, StudyGoal, 210);
+    readDesign(dialog, IDC_LAYOUT_AUDIOSOURCE, AudioSource, UI_REFERENCE_AUDIO_OPEN_LIST_HEIGHT);
+    readDesign(dialog, IDC_LAYOUT_STUDYPROGRESS, StudyProgress, UI_PROGRESSION_OPEN_LIST_HEIGHT);
+    readDesign(dialog, IDC_LAYOUT_STUDYDELAY, StudyDelay, UI_STUDY_DELAY_OPEN_LIST_HEIGHT);
+    readDesign(dialog, IDC_LAYOUT_STUDYGOAL, StudyGoal, UI_STUDY_GOAL_OPEN_LIST_HEIGHT);
     DestroyWindow(dialog);
     dialog = CreateDialogParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_LAYOUT_LANGUAGES), window, designProc, 0);
     if (!dialog) throw runtime_error("Cannot load LANGUAGES layout.");
@@ -61,9 +63,9 @@ void loadDesigns() {
     dialog = CreateDialogParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_LAYOUT_SETTINGS), window, designProc, 0);
     if (!dialog) throw runtime_error("Cannot load SETTINGS layout.");
     readDesign(dialog, IDC_LAYOUT_FULLSCREEN, FullScreen);
-    readDesign(dialog, IDC_LAYOUT_THEMEBOX, ThemeBox, 222);
-    readDesign(dialog, IDC_LAYOUT_TIMER, Timer, 170);
-    readDesign(dialog, IDC_LAYOUT_IPASOURCE, IpaSource, 135);
+    readDesign(dialog, IDC_LAYOUT_THEMEBOX, ThemeBox, UI_THEME_OPEN_LIST_HEIGHT);
+    readDesign(dialog, IDC_LAYOUT_TIMER, Timer, UI_REPLY_TIMER_OPEN_LIST_HEIGHT);
+    readDesign(dialog, IDC_LAYOUT_IPASOURCE, IpaSource, UI_PRONUNCIATION_GUIDE_OPEN_LIST_HEIGHT);
     readDesign(dialog, IDC_LAYOUT_GENERATEAHEAD, GenerateAhead);
     readDesign(dialog, IDC_LAYOUT_ENABLEPREPARE, EnablePrepare);
     readDesign(dialog, IDC_LAYOUT_HIDESTUDY, HideStudy);
@@ -72,7 +74,7 @@ void loadDesigns() {
     readDesign(dialog, IDC_LAYOUT_BOTFIRST, BotFirst);
     readDesign(dialog, IDC_LAYOUT_MINEFIRST, MineFirst);
     readDesign(dialog, IDC_LAYOUT_USEMYVOICES, UseMyVoices);
-    readDesign(dialog, IDC_LAYOUT_DEFAULTROLE, DefaultRole, 160);
+    readDesign(dialog, IDC_LAYOUT_DEFAULTROLE, DefaultRole, UI_DEFAULT_SPEAKER_OPEN_LIST_HEIGHT);
     readDesign(dialog, IDC_LAYOUT_LANGUAGEBOX, LanguageBox);
     readDesign(dialog, IDC_LAYOUT_DEVICES, Devices);
     readDesign(dialog, IDC_LAYOUT_DONE, Done);
@@ -81,7 +83,7 @@ void loadDesigns() {
     if (!dialog) throw runtime_error("Cannot load STUDY layout.");
     readDesign(dialog, IDC_LAYOUT_PREPARE, Prepare);
     readDesign(dialog, IDC_LAYOUT_MAINACTION, MainAction);
-    readDesign(dialog, IDC_LAYOUT_LINEBOX, LineBox, 378);
+    readDesign(dialog, IDC_LAYOUT_LINEBOX, LineBox, UI_LINE_OPEN_LIST_HEIGHT);
     readDesign(dialog, IDC_LAYOUT_PREV, Prev);
     readDesign(dialog, IDC_LAYOUT_NEXT, Next);
     readDesign(dialog, IDC_LAYOUT_CUEBACK, CueBack);
@@ -93,7 +95,7 @@ void loadDesigns() {
     DestroyWindow(dialog);
     dialog = CreateDialogParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_LAYOUT_CONVERSATION), window, designProc, 0);
     if (!dialog) throw runtime_error("Cannot load CONVERSATION layout.");
-    readDesign(dialog, IDC_LAYOUT_EVALUATION, Evaluation, 180);
+    readDesign(dialog, IDC_LAYOUT_EVALUATION, Evaluation, UI_EVALUATION_OPEN_LIST_HEIGHT);
     readDesign(dialog, IDC_LAYOUT_PAUSE, Pause);
     readDesign(dialog, IDC_LAYOUT_SKIP, Skip);
     readDesign(dialog, IDC_LAYOUT_END, End);

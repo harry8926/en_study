@@ -50,6 +50,7 @@
     <ClCompile Include="src\speech\speech.cpp" />
     <ClInclude Include="src\classroom\classroom.h" />
     <ClInclude Include="src\classroom\rejoin.h" />
+    <ClInclude Include="src\classroom\room_names.h" />
     <ClInclude Include="src\classroom\monitor.h" />
     <ClInclude Include="src\classroom\room.h" />
     <ClInclude Include="include\picojson.h" />
@@ -58,10 +59,16 @@
     <ClInclude Include="include\reference_mp3.h" />
     <ClInclude Include="include\minimp3.h" />
     <ClInclude Include="src\speech\lesson.h" />
+    <ClInclude Include="src\speech\speech_values.h" />
+    <ClInclude Include="src\speech\speech_messages.h" />
     <ClInclude Include="src\speech\english_phones.h" />
     <ClInclude Include="src\speech\model.h" />
     <ClInclude Include="src\licensing\license.h" />
     <ClInclude Include="src\ui\modern.h" />
+    <ClInclude Include="src\ui\ui_metrics.h" />
+    <ClInclude Include="src\ui\ui_text.h" />
+    <ClInclude Include="src\ui\icon_shapes.h" />
+    <ClInclude Include="src\app_values.h" />
     <ClInclude Include="src\ui\activation.inl" />
     <ClInclude Include="src\ui\audio_files.inl" />
     <ClInclude Include="src\ui\avatars.inl" />

@@ -10,6 +10,7 @@
 #define PICOJSON_USE_RVALUE_REFERENCE 0
 #define PICOJSON_ASSERT(x) do {if(!(x)) throw std::runtime_error("Invalid JSON response.");} while(0)
 #include "../../include/picojson.h"
+#include "../app_values.h"
 #include "rejoin.h"
 namespace classroom {
 using std::string;
@@ -29,7 +30,7 @@ inline string utf8(const wstring& s) {
 inline string str(const Json& j,const string& name) {return j.get(name).get<string>();}
 inline int number(const Json& j,const string& name) {
     double n=j.get(name).get<double>();
-    if(!(n>=0 && n<=2147483647) || n!=int(n)) throw std::runtime_error("Invalid number from server.");
+    if(!(n>=0 && n<=SERVER_NUMBER_MAX) || n!=int(n)) throw std::runtime_error("Invalid number from server.");
     return int(n);
 }
 struct Handle {
@@ -60,8 +61,10 @@ struct Api {
             throw std::runtime_error("Use HTTPS for remote servers. HTTP is allowed only on localhost.");
         Handle session(WinHttpOpen(L"EnglishPractice/1.3",WINHTTP_ACCESS_TYPE_NO_PROXY,NULL,NULL,0));
         bool monitor=path.find(L"/clock")!=wstring::npos || path.find(L"/incidents")!=wstring::npos;
-        if(monitor) WinHttpSetTimeouts(session.h,2000,2000,2000,3000);
-        else WinHttpSetTimeouts(session.h,5000,5000,10000,15000);
+        if(monitor) WinHttpSetTimeouts(session.h,MONITOR_CONNECT_TIMEOUT_MS,MONITOR_CONNECT_TIMEOUT_MS,
+                                       MONITOR_CONNECT_TIMEOUT_MS,MONITOR_ANSWER_TIMEOUT_MS);
+        else WinHttpSetTimeouts(session.h,SERVER_CONNECT_TIMEOUT_MS,SERVER_CONNECT_TIMEOUT_MS,
+                                SERVER_SEND_TIMEOUT_MS,SERVER_ANSWER_TIMEOUT_MS);
         Handle connection(WinHttpConnect(session.h,host.c_str(),url.nPort,0));
         Handle req(WinHttpOpenRequest(connection.h,verb,(L"/api"+path).c_str(),NULL,NULL,NULL,
                                       secure?WINHTTP_FLAG_SECURE:0));
@@ -78,17 +81,18 @@ struct Api {
             throw std::runtime_error("Missing HTTP response status.");
         string response;
         for(;;) {
-            char buffer[8192];DWORD n=0;
+            char buffer[SERVER_READ_BUFFER_BYTES];DWORD n=0;
             if(!WinHttpReadData(req.h,buffer,sizeof buffer,&n)) throw std::runtime_error("Connection interrupted during download.");
             if(!n) break;
-            if(response.size()+n>4194304) throw std::runtime_error("Response too large.");
+            if(response.size()+n>SERVER_ANSWER_MAX_BYTES) throw std::runtime_error("Response too large.");
             response.append(buffer,n);
         }
-        if(status==401 && !token.empty()) throw std::runtime_error("Sign in again to continue.");
-        if(status>=500 || status==408) throw std::runtime_error("Classroom server unavailable.");
+        if(status==HTTP_STATUS_DENIED && !token.empty()) throw std::runtime_error("Sign in again to continue.");
+        if(status>=HTTP_STATUS_SERVER_ERROR ||
+           status==HTTP_STATUS_REQUEST_TIMEOUT) throw std::runtime_error("Classroom server unavailable.");
         Json result;
         if(!picojson::parse(result,response).empty()) throw std::runtime_error("Expected a JSON response from English Practice.");
-        if(status!=200) throw std::runtime_error(str(result,"error"));
+        if(status!=HTTP_STATUS_OK) throw std::runtime_error(str(result,"error"));
         return result;
     }
     Json stage(const wstring& path,const char* next) const {
@@ -97,17 +101,17 @@ struct Api {
     Json enter(const wstring& path) const {
         Json info=request(L"POST",path+L"/enter");
         const List& lines=info.get("prompts").get<List>();
-        if(lines.empty()||lines.size()>100) throw std::runtime_error("Invalid test length.");
+        if(lines.empty()||lines.size()>TEST_MAX_SENTENCES) throw std::runtime_error("Invalid test length.");
         for(size_t i=0;i<lines.size();++i) lines[i].get<string>();
-        return str(info,"stage")=="entered"?stage(path,"received"):info;
+        return str(info,"stage")==TEST_STAGE_ENTERED?stage(path,TEST_STAGE_RECEIVED):info;
     }
     Json answer(const wstring& path,int index,const string& transcript) const {
         Object b;b["index"]=Json(double(index));b["transcript"]=Json(transcript);
         return request(L"PUT",path+L"/answers",b);
     }
     Json finish(const wstring& path,const string& current) const {
-        if(current=="started") stage(path,"ended");
-        if(current!="evaluating") stage(path,"evaluating");
+        if(current==TEST_STAGE_STARTED) stage(path,TEST_STAGE_ENDED);
+        if(current!=TEST_STAGE_EVALUATING) stage(path,TEST_STAGE_EVALUATING);
         return request(L"POST",path+L"/result");
     }
 };

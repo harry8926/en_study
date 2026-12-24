@@ -2,20 +2,21 @@
 // Member definitions included inside App.
 
 void showMistakes(const Mistakes &list, bool right = false) {
-    wstring counts = language() == Language::Mandarin ? L"Character mistakes   " : L"Word mistakes   ";
-    counts += num(int(list.words.size())) + L"      Pronunciation flags   ";
-    counts += list.assessed ? num(int(list.phones.size())) : wstring(L"not assessed");
-    append(counts, accent, 11, true, right);
+    wstring counts = language() == Language::Mandarin ? uiText(IDS_CHARACTER_MISTAKES_LABEL)
+        : uiText(IDS_WORD_MISTAKES_LABEL);
+    counts += num(int(list.words.size())) + uiText(IDS_SUMMARY_PRONUNCIATION_FLAGS);
+    counts += list.assessed ? num(int(list.phones.size())) : wstring(uiText(IDS_NOT_ASSESSED));
+    append(counts, accent, UI_RESULT_FONT_POINTS, true, right);
     for (size_t i = 0; i < list.words.size(); ++i)
-        append(list.words[i], amber, 11, false, right);
+        append(list.words[i], amber, UI_RESULT_FONT_POINTS, false, right);
     for (size_t i = 0; i < list.phones.size(); ++i)
-        append(list.phones[i], amber, 11, false, right);
+        append(list.phones[i], amber, UI_RESULT_FONT_POINTS, false, right);
     for (size_t i = 0; i < list.notes.size(); ++i)
-        append(list.notes[i], muted, 10, false, right);
+        append(list.notes[i], muted, UI_RESULT_SMALL_FONT_POINTS, false, right);
 }
 
 void appendOriginal(const Line &l, bool right = false) {
-    append(L"Original    " + wide(l.text), ink, 12, true, right);
+    append(uiText(IDS_ORIGINAL_LABEL) + wide(l.text), ink, UI_RESULT_HEADING_FONT_POINTS, true, right);
     appendReading(l, right);
 }
 
@@ -29,14 +30,16 @@ void scrollReview(int start) {
 
 void appendReading(const Line &l, bool right = false) {
     if (!l.pinyin.empty())
-        append(wide(l.pinyin), muted, 11, false, right);
+        append(wide(l.pinyin), muted, UI_RESULT_FONT_POINTS, false, right);
 }
 
 void appendHeard(const Report &r, bool right = false) {
-    append(r.heard.empty() ? L"No words recognized" : L"Recognized    " + wide(r.heard), ink, 12, false,
+    append(r.heard.empty() ? uiText(IDS_NO_WORDS_RECOGNIZED) : uiText(IDS_RECOGNIZED_LABEL) + wide(r.heard),
+           ink, UI_RESULT_HEADING_FONT_POINTS, false,
            right);
     if (!r.heardPhones.empty())
-        append(L"Detected sounds (IPA estimate)    " + wide(r.heardPhones), muted, 10, false, right);
+        append(uiText(IDS_DETECTED_SOUNDS_LABEL) + wide(r.heardPhones), muted, UI_RESULT_SMALL_FONT_POINTS,
+               false, right);
 }
 
 void studyResult(Outcome &out) {
@@ -45,16 +48,17 @@ void studyResult(Outcome &out) {
     review = true;
     clearText();
     SendMessageW(get(WordBox), CB_RESETCONTENT, 0, 0);
-    append(scoreSummary(last.score, last.match, last.pronunciation, last.similarity), accent, 12, true);
+    append(scoreSummary(last.score, last.match, last.pronunciation, last.similarity), accent,
+           UI_RESULT_HEADING_FONT_POINTS, true);
     if (allLines()) {
         Mistakes issues;
         collect(issues, last, -1);
         if (english() && last.pronunciation < 0)
-            append(L"Total uses word match. Pronunciation could not be aligned.", amber, 10);
+            append(uiText(IDS_TOTAL_USES_WORD_MATCH), amber, UI_RESULT_SMALL_FONT_POINTS);
         showMistakes(issues);
     }
     if (!last.source.empty())
-        append(L"Reference    " + wide(last.source), muted, 10);
+        append(uiText(IDS_REFERENCE_LABEL) + wide(last.source), muted, UI_RESULT_SMALL_FONT_POINTS);
     if (!allLines())
         appendOriginal(line());
     else {
@@ -64,7 +68,7 @@ void studyResult(Outcome &out) {
                 script += L" ";
             script += wide(unit().lines[i].text);
         }
-        append(L"Original    " + script, ink, 11, true);
+        append(uiText(IDS_ORIGINAL_LABEL) + script, ink, UI_RESULT_FONT_POINTS, true);
     }
     appendHeard(last);
     if (!english()) {
@@ -72,7 +76,7 @@ void studyResult(Outcome &out) {
             for (int i = 0; i < lineCount(); ++i)
                 appendReading(unit().lines[i]);
         status =
-            L"Similarity compares audio with the reference. It does not grade individual sounds or tones.";
+            uiText(IDS_SIMILARITY_HINT);
     }
     for (size_t i = 0; i < last.words.size(); ++i)
         item(WordBox, num(int(i) + 1) + L"  " + wide(last.words[i].text));
@@ -80,43 +84,43 @@ void studyResult(Outcome &out) {
     SendMessageW(get(Results), EM_SETSEL, 0, 0);
     SendMessageW(get(Results), WM_VSCROLL, SB_TOP, 0);
     if (english())
-        status = L"Practice estimate. Accent, noise and alignment can affect the scores.";
+        status = uiText(IDS_PRACTICE_ESTIMATE_HINT);
     int policy = selected(StudyProgress), goal = selected(StudyGoal) + 1;
     if (allLines()) {
         status =
-            L"Scroll for mistakes and your transcript. Show details opens individual line and sound scores.";
+            uiText(IDS_SCROLL_FOR_MISTAKES_HINT);
         return;
     }
     if (policy <= 0 || customStudy() || (english() && last.pronunciation < 0) ||
         GetForegroundWindow() != window)
         return;
-    if (!Progression::advance(policy, last.score, goal * 10, turn, lineCount(), false)) {
-        status = policy == Progression::PassScore && last.score < goal * 10
-                     ? L"Goal " + num(goal) + L"/10. Record again to retry."
-                     : wstring(L"Last sentence. Review your scores.");
+    if (!Progression::advance(policy, last.score, goal * MARKS_PER_POINT, turn, lineCount(), false)) {
+        status = policy == Progression::PassScore && last.score < goal * MARKS_PER_POINT
+                     ? uiText(IDS_GOAL_LABEL) + num(goal) + uiText(IDS_RECORD_AGAIN_FOR_GOAL)
+                     : wstring(uiText(IDS_LAST_SENTENCE));
         return;
     }
     int delay = selected(StudyDelay) + 1;
-    studyNextAt = GetTickCount64() + delay * 1000;
-    status = L"Next sentence in " + num(delay) + L" s. Press Esc to stay.";
+    studyNextAt = GetTickCount64() + delay * MS_PER_SECOND;
+    status = uiText(IDS_NEXT_SENTENCE_IN) + num(delay) + uiText(IDS_PRESS_ESC_TO_STAY);
 }
 
 void appendStudyDetails() {
     for (size_t k = 0; k < last.lineScores.size(); ++k) {
         int value = last.lineScores[k];
-        append(num(int(k) + 1) + L".   " + (value < 0 ? wstring(L"Unaligned (0)") : num(value) + L"/100") +
+        append(num(int(k) + 1) + L".   " + (value < 0 ? wstring(uiText(IDS_UNALIGNED_WORD)) : num(value) + L"/100") +
                    L"    " + wide(unit().lines[k].text),
-               value < 60 ? amber : ink, 11);
+               value < SOUND_PASS_SCORE ? amber : ink, UI_RESULT_FONT_POINTS);
     }
     if (!last.words.empty())
-        append(L"Select a word above to replay your attempt. Scores below 60 are cues for review.", muted,
-               10);
+        append(uiText(IDS_SELECT_WORD_HINT), muted,
+               UI_RESULT_SMALL_FONT_POINTS);
     for (size_t j = 0; j < last.words.size(); ++j) {
         const Word &w = last.words[j];
         wostringstream heading;
         heading << wide(w.text) << L"      " << w.score() << L" / 100       " << fixed << setprecision(2)
-                << w.phones.front().startMs / 1000. << L" \u2013 " << w.phones.back().endMs / 1000. << L" s";
-        append(heading.str(), accent, 12, true);
+                << w.phones.front().startMs / double(MS_PER_SECOND) << L" \u2013 " << w.phones.back().endMs / double(MS_PER_SECOND) << L" s";
+        append(heading.str(), accent, UI_RESULT_HEADING_FONT_POINTS, true);
         wstring details;
         for (size_t k = 0; k < w.phones.size(); ++k)
             details += L"/" + wide(w.phones[k].ipa) + L"/  " + num(w.phones[k].score()) + L"      ";
@@ -146,7 +150,7 @@ void toggleDetails() {
         if (!allLines())
             showMistakes(list);
         else
-            append(L"Sentence and sound scores", accent, 12, true);
+            append(uiText(IDS_SENTENCE_AND_SOUND_SCORES), accent, UI_RESULT_HEADING_FONT_POINTS, true);
         if (study)
             appendStudyDetails();
         scrollReview(runs[detailRun].start);

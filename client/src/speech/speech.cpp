@@ -19,6 +19,7 @@
 #include <sherpa-onnx/c-api/c-api.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <cstring>
@@ -28,7 +29,7 @@ namespace practice {
 using namespace std;
 namespace {
 template<class T,class F> unique_ptr<const T,F> own(const T* ptr,F release) {
-    if(!ptr) throw runtime_error("Speech engine failed. Check the shared model files.");
+    if(!ptr) throw runtime_error(MESSAGE_ENGINE_FAILED);
     return unique_ptr<const T,F>(ptr,release);
 }
 
@@ -41,7 +42,7 @@ class Hubert {
         if(s) {
             string message=api->GetErrorMessage(s);
             api->ReleaseStatus(s);
-            throw runtime_error("HuBERT: "+message);
+            throw runtime_error(MESSAGE_HUBERT+message);
         }
     }
 public:
@@ -49,32 +50,33 @@ public:
 #ifdef _WIN32
         // sherpa-onnx already links the bundled 1.17.1 runtime.
         auto dll=GetModuleHandleW(L"onnxruntime.dll");
-        if(!dll) throw runtime_error("Missing onnxruntime.dll");
+        if(!dll) throw runtime_error(MESSAGE_MISSING_ONNX_RUNTIME);
         auto address=GetProcAddress(dll,"OrtGetApiBase");
         decltype(&OrtGetApiBase) get=nullptr;
         static_assert(sizeof(get)==sizeof(address),"Unexpected address size");
         memcpy(&get,&address,sizeof(get));
-        if(!get) throw runtime_error("Missing ONNX Runtime API");
+        if(!get) throw runtime_error(MESSAGE_MISSING_ONNX_API);
         api=get()->GetApi(ORT_API_VERSION);
 #else
         api=OrtGetApiBase()->GetApi(ORT_API_VERSION);
 #endif
-        if(!api) throw runtime_error("ONNX Runtime 1.17.1 required.");
+        if(!api) throw runtime_error(MESSAGE_WRONG_ONNX_VERSION);
     }
     void open() {
         check(api->CreateEnv(ORT_LOGGING_LEVEL_WARNING,"English",&env));
         OrtSessionOptions* options=nullptr;
         check(api->CreateSessionOptions(&options));
         unique_ptr<OrtSessionOptions,decltype(api->ReleaseSessionOptions)> guard(options,api->ReleaseSessionOptions);
-        check(api->SetIntraOpNumThreads(options,2));
+        check(api->SetIntraOpNumThreads(options,SPEECH_THREADS));
         check(api->SetInterOpNumThreads(options,1));
         check(api->DisableCpuMemArena(options));
         check(api->DisableMemPattern(options));
-        const string file=modelDir()+"study/hubert.onnx";
+        const string file=modelDir()+FILE_PRONUNCIATION_MODEL;
 #ifdef _WIN32
-        Model model(file.c_str(),0);
+        Model model(file.c_str(),MODEL_KEY_PRONUNCIATION);
         if(!model.bytes.empty())
-            check(api->CreateSessionFromArray(env,&model.bytes[33],model.bytes.size()-33,options,&session));
+            check(api->CreateSessionFromArray(env,&model.bytes[MODEL_HEADER_BYTES],
+                  model.bytes.size()-MODEL_HEADER_BYTES,options,&session));
         else
 #endif
             check(api->CreateSession(env,basic_string<ORTCHAR_T>(file.begin(),file.end()).c_str(),options,&session));
@@ -86,12 +88,12 @@ public:
         if(env) api->ReleaseEnv(env);
     }
     Logits infer(Audio samples) {
-        if(samples.size()<4800 || samples.size()>240000)
-            throw runtime_error("Read the entire line in up to 15 seconds of speech.");
+        if(samples.size()<SCORING_MIN_SAMPLES || samples.size()>RECORDING_MAX_SAMPLES)
+            throw runtime_error(MESSAGE_READ_LINE_IN_15_SECONDS);
         double mean=accumulate(samples.begin(),samples.end(),0.)/samples.size();
         double variance=inner_product(samples.begin(),samples.end(),samples.begin(),0.)/samples.size()-mean*mean;
-        if(!(variance>1e-6)) throw runtime_error("Too quiet. Move closer to the microphone.");
-        for(size_t i=0;i<samples.size();++i) samples[i]=float((samples[i]-mean)/sqrt(variance+1e-7));
+        if(!(variance>TOO_QUIET_VARIANCE)) throw runtime_error(MESSAGE_TOO_QUIET);
+        for(size_t i=0;i<samples.size();++i) samples[i]=float((samples[i]-mean)/sqrt(variance+VARIANCE_OFFSET));
         const int64_t dims[]={1,int64_t(samples.size())};
         OrtValue *input=nullptr,*output=nullptr;
         check(api->CreateTensorWithDataAsOrtValue(cpu,&samples[0],samples.size()*sizeof(float),
@@ -106,11 +108,12 @@ public:
         unique_ptr<OrtTensorTypeAndShapeInfo,decltype(api->ReleaseTensorTypeAndShapeInfo)> shape(info,api->ReleaseTensorTypeAndShapeInfo);
         int64_t sizes[3] = {};
         check(api->GetDimensions(info,sizes,3));
-        if(sizes[0]!=1 || sizes[1]<1 || sizes[1]>750 || sizes[2]!=43) throw runtime_error("Unexpected phoneme output.");
+        if(sizes[0]!=1 || sizes[1]<1 || sizes[1]>PHONE_MODEL_MAX_FRAMES || sizes[2]!=PHONE_MODEL_OUTPUTS)
+            throw runtime_error(MESSAGE_UNEXPECTED_PHONEME_OUTPUT);
         void* raw=nullptr;
         check(api->GetTensorMutableData(output,&raw));
         Logits rows(static_cast<size_t>(sizes[1]));
-        memcpy(&rows[0][0],raw,rows.size()*43*sizeof(float));
+        memcpy(&rows[0][0],raw,rows.size()*PHONE_MODEL_OUTPUTS*sizeof(float));
         return rows;
     }
 };
@@ -142,7 +145,7 @@ Speech::~Speech() {}
 string Speech::pronunciation(const string& script,bool useEspeak) const {return impl->lexicon().pronunciation(script,useEspeak);}
 
 static Audio resample(const float* samples,int count,int rate) {
-    double step=rate/16000.;
+    double step=rate/double(AUDIO_SAMPLES_PER_SECOND);
     Audio audio(static_cast<size_t>(count/step));
     for(size_t i=0;i<audio.size();i++) {
         double pos=i*step;
@@ -158,17 +161,18 @@ Audio loadWave(const WavePath& path,int maxSeconds) {
 #else
     FILE* file=fopen(path.c_str(),"rb");
 #endif
-    if(!file) throw runtime_error("Cannot open WAV file.");
+    if(!file) throw runtime_error(MESSAGE_CANNOT_OPEN_WAV_FILE);
     unique_ptr<FILE,int(*)(FILE*)> stream(file,fclose);
     fseek(file,0,SEEK_END);
     long n=ftell(file);
-    if(n<44 || n>maxSeconds*192000+1048576) throw runtime_error("Choose a smaller mono PCM WAV file.");
+    if(n<WAV_HEADER_BYTES || n>maxSeconds*WAV_MAX_BYTES_PER_SECOND+WAV_EXTRA_BYTES)
+        throw runtime_error(MESSAGE_WAV_TOO_LARGE);
     vector<char> bytes(static_cast<size_t>(n));
     rewind(file);
-    if(fread(&bytes[0],1,bytes.size(),file)!=bytes.size()) throw runtime_error("Cannot read the WAV file.");
+    if(fread(&bytes[0],1,bytes.size(),file)!=bytes.size()) throw runtime_error(MESSAGE_CANNOT_READ_THE_WAV_FILE);
     auto wave=own(SherpaOnnxReadWaveFromBinaryData(&bytes[0],int(bytes.size())),SherpaOnnxFreeWave);
-    if(wave->sample_rate<8000 || wave->sample_rate>96000 || wave->num_samples<1 ||
-       wave->num_samples>maxSeconds*wave->sample_rate) throw runtime_error("Choose a mono PCM WAV within the displayed time limit.");
+    if(wave->sample_rate<WAV_MIN_SAMPLE_RATE || wave->sample_rate>WAV_MAX_SAMPLE_RATE || wave->num_samples<1 ||
+       wave->num_samples>maxSeconds*wave->sample_rate) throw runtime_error(MESSAGE_WAV_WRONG_FORMAT);
     return resample(wave->samples,wave->num_samples,wave->sample_rate);
 }
 
@@ -178,28 +182,28 @@ int Speech::prepareVoice(int speaker,Language::Value lang) {
     const bool single=lang==Language::English && speaker>=EnglishVoice::Lessac;
     const int voiceModel=(single || extra)?speaker:multi?1:0;
     const bool aishell=multi && lang==Language::Mandarin;
-    if(speaker<0 || speaker>(lang==Language::English?int(EnglishVoice::Ryan):lang==Language::Russian?RussianVoice::Last:174))
-        throw runtime_error("Invalid speech voice selection.");
+    if(speaker<0 || speaker>(lang==Language::English?int(EnglishVoice::Ryan):lang==Language::Russian?RussianVoice::Last:MANDARIN_VOICE_COUNT))
+        throw runtime_error(MESSAGE_INVALID_SPEECH_VOICE_SELECTION);
     if(impl->tts && (impl->voiceLanguage!=lang || impl->voiceModel!=voiceModel)) impl->tts.reset();
     if(!impl->tts) {
         SherpaOnnxOfflineTtsConfig cfg = {};
-        cfg.model.num_threads=2;
+        cfg.model.num_threads=SPEECH_THREADS;
         auto& v=cfg.model.vits;
         const string name=speaker==EnglishVoice::Lessac?"lessac":"ryan";
-        const string folder=single?packDir()+"en/"+name+"/":
-            lang==Language::English?modelDir()+"voice/":languageDir(lang)+(extra?string(extra)+"/":multi?"multi/":"");
-        const string model=folder+(single?"en_US-"+name+"-medium.onnx":
-            (multi || extra)?"model.onnx":lang==Language::English?"en_US-libritts-high.onnx":
-            lang==Language::Russian?"ru_RU-irina-medium.onnx":"zh_CN-huayan-medium.onnx");
-        const string tokens=folder+"tokens.txt";
+        const string folder=single?packDir()+FOLDER_ENGLISH+name+"/":
+            lang==Language::English?modelDir()+FOLDER_VOICE:languageDir(lang)+(extra?string(extra)+"/":multi?FOLDER_SEVERAL_VOICES:"");
+        const string model=folder+(single?FILE_SINGLE_VOICE_START+name+FILE_SINGLE_VOICE_END:
+            (multi || extra)?FILE_OTHER_VOICE:lang==Language::English?FILE_ENGLISH_VOICE:
+            lang==Language::Russian?FILE_RUSSIAN_VOICE:FILE_MANDARIN_VOICE);
+        const string tokens=folder+FILE_TOKENS;
         if((single || extra) && (!ifstream(model.c_str()).good() || !ifstream(tokens.c_str()).good()))
-            throw runtime_error("Missing voice files in "+folder+". Choose another voice in Settings.");
-        Model piper(model.c_str(),1);
+            throw runtime_error(MESSAGE_MISSING_VOICE_FILES_IN+folder+MESSAGE_CHOOSE_ANOTHER_VOICE);
+        Model piper(model.c_str(),MODEL_KEY_VOICE);
         v.model=piper.file();
         v.tokens=tokens.c_str();
-        const string lexicon=folder+"lexicon.txt";
-        const string speechData=modelDir()+"voice/espeak-ng-data";
-        const string rules=folder+"phone.fst,"+folder+"date.fst,"+folder+"number.fst";
+        const string lexicon=folder+FILE_VOICE_LEXICON;
+        const string speechData=modelDir()+FOLDER_ESPEAK_DATA;
+        const string rules=folder+FILE_PHONE_RULES ","+folder+FILE_DATE_RULES ","+folder+FILE_NUMBER_RULES;
         if(aishell) {
             v.lexicon=lexicon.c_str();
             cfg.rule_fsts=rules.c_str();
@@ -215,7 +219,7 @@ Audio Speech::speak(const string& text,int speaker,float speed,Language::Value l
     int voice=prepareVoice(speaker,lang);
     auto p=own(SherpaOnnxOfflineTtsGenerate(impl->tts.get(),text.c_str(),voice,speed),
                SherpaOnnxDestroyOfflineTtsGeneratedAudio);
-    if(p->n<1 || p->sample_rate<=0) throw runtime_error("No audio from the selected voice.");
+    if(p->n<1 || p->sample_rate<=0) throw runtime_error(MESSAGE_NO_AUDIO_FROM_THE_SELECTED_VOICE);
     return resample(p->samples,p->n,p->sample_rate);
 }
 
@@ -225,11 +229,11 @@ void Speech::prepareRecognizer(Language::Value lang) {
         SherpaOnnxOfflineRecognizerConfig cfg = {};
         auto& m=cfg.model_config;
         impl->recognitionLanguage=lang;
-        m.num_threads=2;
+        m.num_threads=SPEECH_THREADS;
         if(lang==Language::English) {
-            const string whisper=modelDir()+"whisper/tiny.en-",tokens=whisper+"tokens.txt";
-            Model encoder((whisper+"encoder.int8.onnx").c_str(),2);
-            Model decoder((whisper+"decoder.int8.onnx").c_str(),3);
+            const string whisper=modelDir()+FILE_WHISPER_START,tokens=whisper+FILE_TOKENS;
+            Model encoder((whisper+FILE_ENCODER).c_str(),MODEL_KEY_ENCODER);
+            Model decoder((whisper+FILE_WHISPER_DECODER).c_str(),MODEL_KEY_DECODER);
             m.whisper.encoder=encoder.file();
             m.whisper.decoder=decoder.file();
             m.whisper.task="transcribe";
@@ -237,9 +241,9 @@ void Speech::prepareRecognizer(Language::Value lang) {
             m.tokens=tokens.c_str();
             impl->rec=own(SherpaOnnxCreateOfflineRecognizer(&cfg),SherpaOnnxDestroyOfflineRecognizer);
         } else {
-            const string dir=languageDir(lang)+"asr/";
-            const string tokens=dir+"tokens.txt",encoder=dir+"encoder.int8.onnx",
-                decoder=dir+"decoder.onnx",joiner=dir+"joiner.int8.onnx",model=dir+"model.int8.onnx";
+            const string dir=languageDir(lang)+FOLDER_RECOGNITION;
+            const string tokens=dir+FILE_TOKENS,encoder=dir+FILE_ENCODER,
+                decoder=dir+FILE_DECODER,joiner=dir+FILE_JOINER,model=dir+FILE_MANDARIN_RECOGNITION;
             m.tokens=tokens.c_str();
             if(lang==Language::Russian) {
                 m.transducer.encoder=encoder.c_str();
@@ -254,9 +258,11 @@ void Speech::prepareRecognizer(Language::Value lang) {
 string Speech::transcribe(const Audio& audio,Language::Value lang) {
     prepareRecognizer(lang);
     string heard;
-    for(size_t i=0;i<audio.size();i+=384000) {
+    const size_t part=SAMPLES_OF_SECONDS(RECOGNITION_PART_SECONDS);
+    for(size_t i=0;i<audio.size();i+=part) {
         auto stream=own(SherpaOnnxCreateOfflineStream(impl->rec.get()),SherpaOnnxDestroyOfflineStream);
-        SherpaOnnxAcceptWaveformOffline(stream.get(),16000,&audio[0]+i,int(min<size_t>(384000,audio.size()-i)));
+        SherpaOnnxAcceptWaveformOffline(stream.get(),AUDIO_SAMPLES_PER_SECOND,&audio[0]+i,
+                                        int(min(part,audio.size()-i)));
         SherpaOnnxDecodeOfflineStream(impl->rec.get(),stream.get());
         auto r=own(SherpaOnnxGetOfflineStreamResult(stream.get()),SherpaOnnxDestroyOfflineRecognizerResult);
         string text=r->text?r->text:"";
@@ -270,7 +276,7 @@ Audio recordedExample(const string& path,int policy) {
     if(policy==Reference::Piper || path.empty()) return Audio();
 #ifdef _WIN32
     int len=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,path.c_str(),-1,NULL,0);
-    if(!len) throw runtime_error("Invalid MP3 path.");
+    if(!len) throw runtime_error(MESSAGE_INVALID_MP3_PATH);
     vector<wchar_t> filename(len);
     MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,path.c_str(),-1,&filename[0],len);
     FILE* file=_wfopen(&filename[0],L"rb");
@@ -281,13 +287,13 @@ Audio recordedExample(const string& path,int policy) {
     unique_ptr<FILE,int(*)(FILE*)> stream(file,fclose);
     fseek(file,0,SEEK_END);
     long size=ftell(file);
-    if(size<=0 || size>MP3_MAX_BYTES) throw runtime_error("Reference must be 1 byte to 4 MiB: "+path);
+    if(size<=0 || size>MP3_MAX_BYTES) throw runtime_error(MESSAGE_MP3_WRONG_SIZE+path);
     vector<unsigned char> data(static_cast<size_t>(size));
     rewind(file);
-    if(fread(&data[0],1,data.size(),file)!=data.size()) throw runtime_error("Cannot read "+path);
+    if(fread(&data[0],1,data.size(),file)!=data.size()) throw runtime_error(MESSAGE_CANNOT_READ+path);
     Audio audio(MP3_MAX_SAMPLES);
     int n=decode_reference(&data[0],int(size),&audio[0]);
-    if(!n) throw runtime_error("Invalid, silent or too long MP3 (0.2-30 s): "+path);
+    if(!n) throw runtime_error(MESSAGE_MP3_INVALID+path);
     audio.resize(n);
     return audio;
 }
@@ -308,9 +314,9 @@ Audio Speech::cachedExample(const Line& line,int speaker,float speed,Language::V
             return clip.audio;
     }
     Audio audio=speak(line.text,speaker,speed,lang);
-    if(audio.size()<=30*16000) {
+    if(audio.size()<=SAMPLES_OF_SECONDS(EXAMPLE_CACHE_MAX_SECONDS)) {
         Impl::Example entry={line.text,speaker,speed,lang,audio};
-        if(cache.size()>=3) cache.erase(cache.begin());
+        if(cache.size()>=EXAMPLE_CACHE_COUNT) cache.erase(cache.begin());
         cache.push_back(std::move(entry));
     }
     return audio;
@@ -324,7 +330,7 @@ Audio Speech::example(const Line& line,int speaker,float speed,Language::Value l
 
 Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Value lang,int policy,float speed,
                        function<void(const Report&)> scored) {
-    if(lines.empty() || audio.size()<4800) throw runtime_error("Read the entire unit and submit again.");
+    if(lines.empty() || audio.size()<SCORING_MIN_SAMPLES) throw runtime_error(MESSAGE_READ_ENTIRE_UNIT);
     string script;
     for(size_t i=0;i<lines.size();++i) script+=(i?" ":"")+lines[i].text;
     Report result;
@@ -338,18 +344,19 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
         size_t start=0;
         while(start<audio.size()) {
             size_t end=audio.size();
-            if(end-start>240000) {
-                double best=1e100;
-                for(size_t i=start+160000;i<=start+233600;i+=320) {
-                    double energy=inner_product(audio.begin()+i-800,audio.begin()+i+800,audio.begin()+i-800,0.);
-                    if(energy<=best) {best=energy;end=i+320;}
+            if(end-start>RECORDING_MAX_SAMPLES) {
+                double best=numeric_limits<double>::max();
+                for(size_t i=start+PART_CUT_FROM_SAMPLES;i<=start+PART_CUT_UNTIL_SAMPLES;i+=PHONE_FRAME_SAMPLES) {
+                    const auto from=audio.begin()+i-PART_CUT_HALF_WINDOW_SAMPLES;
+                    double energy=inner_product(from,from+2*PART_CUT_HALF_WINDOW_SAMPLES,from,0.);
+                    if(energy<=best) {best=energy;end=i+PHONE_FRAME_SAMPLES;}
                 }
             }
-            if(end-start<4800) break;
+            if(end-start<SCORING_MIN_SAMPLES) break;
             Logits rows=impl->model->infer(Audio(audio.begin()+start,audio.begin()+end));
             frames.insert(frames.end(),rows.begin(),rows.end());
             if(end==audio.size()) break;
-            start+=rows.size()*320;
+            start+=rows.size()*PHONE_FRAME_SAMPLES;
         }
         try {result=impl->lexicon().passage(lines,frames);}
         catch(const AlignmentError&) {result.lineScores.assign(lines.size(),-1);}
@@ -375,7 +382,7 @@ Report Speech::passage(const vector<Line>& lines,const Audio& audio,Language::Va
         result.similarity=basicSimilarity(audio,reference);
         result.source=source;
     } catch(const runtime_error&) {
-        result.source="Audio comparison unavailable";
+        result.source=MESSAGE_COMPARISON_UNAVAILABLE;
     }
     return result;
 }
@@ -403,11 +410,12 @@ Report Speech::assessPhones(const string& target,const Audio& audio) {
 
 Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode,bool study,Language::Value lang,const Audio* recorded,int speaker,float speed) {
     Report r;
-    if(audio.size()<3200) throw runtime_error("No speech detected. Try again.");
+    if(audio.size()<REPLY_MIN_SAMPLES) throw runtime_error(MESSAGE_NO_SPEECH);
     // Word and Basic retain their own score, with supplemental sound feedback
     // when the take fits HuBERT. Never lose a text result if this extra pass fails.
     bool required=study || mode==Mode::Advanced;
-    if(lang==Language::English && (required || (audio.size()>=4800 && audio.size()<=240000))) {
+    if(lang==Language::English && (required ||
+                                   (audio.size()>=SCORING_MIN_SAMPLES && audio.size()<=RECORDING_MAX_SAMPLES))) {
         try {
             r=assessPhones(target,audio);
         } catch(const runtime_error&) {
@@ -415,7 +423,7 @@ Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode
         }
     }
     r.compare(target,transcribe(audio,lang));
-    if(audio.size()<=180*16000) {
+    if(audio.size()<=SAMPLES_OF_SECONDS(SIMILARITY_MAX_SECONDS)) {
         if(recorded && !recorded->empty()) {
             r.similarity=basicSimilarity(audio,*recorded);
             r.source="MP3";
@@ -426,7 +434,7 @@ Report Speech::evaluate(const string& target,const Audio& audio,Mode::Value mode
     }
     if(lang!=Language::English || (!study && mode!=Mode::Advanced)) {
         r.score=lang==Language::English && mode==Mode::Basic && r.similarity>=0?
-            .7*r.similarity+.3*r.match:r.match;
+            BASIC_SOUND_WEIGHT*r.similarity+BASIC_WORDS_WEIGHT*r.match:r.match;
     }
     return r;
 }

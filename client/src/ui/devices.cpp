@@ -7,6 +7,8 @@
 #include <propsys.h>
 #include <dshow.h>
 #include <string>
+#include "ui_text.h"
+#include "../app_values.h"
 
 namespace {
 template<class T> struct Ref {
@@ -70,22 +72,23 @@ int connectedTestDevices() {
     bool ready=SUCCEEDED(hr)||hr==RPC_E_CHANGED_MODE;
     bool mic=ready&&endpoint(eCapture), headphones=ready&&endpoint(eRender), camera=ready&&usbCamera();
     if(SUCCEEDED(hr)) CoUninitialize();
-    return (mic?1:0)|(headphones?2:0)|(camera?4:0);
+    return (mic?DEVICE_MICROPHONE:0)|(headphones?DEVICE_HEADPHONES:0)|(camera?DEVICE_CAMERA:0);
 }
 bool checkDevices(HWND parent,bool beforeTest) {
     int devices=connectedTestDevices();
-    bool mic=(devices&1)!=0, headphones=(devices&2)!=0, camera=(devices&4)!=0;
-    bool all=devices==7;
+    bool mic=(devices&DEVICE_MICROPHONE)!=0, headphones=(devices&DEVICE_HEADPHONES)!=0,
+        camera=(devices&DEVICE_CAMERA)!=0;
+    bool all=devices==DEVICE_ALL;
     if(all && beforeTest) return true;
-    std::wstring message=L"Microphone: ";
-    message+=mic?L"Connected":L"Not detected";
-    message+=L"\nHeadphones: ";
-    message+=headphones?L"Connected":L"Not detected";
-    message+=L"\nUSB camera: ";
-    message+=camera?L"Connected":L"Not detected";
-    if(!all) message+=L"\n\nCheck cables, drivers and Windows device settings. Some analog headphones appear as speakers.";
-    if(beforeTest) message+=L"\n\nStart the test anyway?";
-    int result=MessageBoxW(parent,message.c_str(),L"Device check",
+    std::wstring message=uiText(IDS_DEVICE_MICROPHONE_LABEL);
+    message+=mic?uiText(IDS_CONNECTED):uiText(IDS_NOT_DETECTED);
+    message+=uiText(IDS_DEVICE_HEADPHONES_LABEL);
+    message+=headphones?uiText(IDS_CONNECTED):uiText(IDS_NOT_DETECTED);
+    message+=uiText(IDS_DEVICE_CAMERA_LABEL);
+    message+=camera?uiText(IDS_CONNECTED):uiText(IDS_NOT_DETECTED);
+    if(!all) message+=uiText(IDS_CHECK_CABLES);
+    if(beforeTest) message+=uiText(IDS_START_TEST_ANYWAY);
+    int result=MessageBoxW(parent,message.c_str(),uiText(IDS_DEVICE_CHECK),
         (beforeTest?MB_YESNO|MB_DEFBUTTON2:MB_OK)|(all?MB_ICONINFORMATION:MB_ICONWARNING));
     return !beforeTest || result==IDYES;
 }

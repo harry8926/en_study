@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <stdexcept>
+#include "room_names.h"
 
 namespace classroom {
 // All requests target the original assignment. A lost HTTP response may mean
@@ -10,11 +11,11 @@ picojson::value rejoin(const Client& api, const std::wstring& path, int pendingI
                        const std::string& answer, bool startRequested, bool finishRequested) {
     picojson::value info=api.enter(path);
     const std::string stage=info.get("stage").get<std::string>();
-    if(stage=="submitted") return info;
-    if(stage=="received") return startRequested?api.stage(path,"started"):info;
-    if(stage=="ended" || stage=="evaluating" || (stage=="started" && finishRequested))
+    if(stage==TEST_STAGE_SUBMITTED) return info;
+    if(stage==TEST_STAGE_RECEIVED) return startRequested?api.stage(path,TEST_STAGE_STARTED):info;
+    if(stage==TEST_STAGE_ENDED || stage==TEST_STAGE_EVALUATING || (stage==TEST_STAGE_STARTED && finishRequested))
         return api.finish(path,stage);
-    if(stage!="started") throw std::runtime_error("Unexpected test state. Check with your teacher.");
+    if(stage!=TEST_STAGE_STARTED) throw std::runtime_error("Unexpected test state. Check with your teacher.");
     if(pendingIndex>=0) {
         double saved=info.get("answered").get<double>();
         if(saved==pendingIndex) return api.answer(path,pendingIndex,answer);

@@ -41,25 +41,32 @@ private:
     Canvas &operator=(const Canvas &);
 };
 
+// A closed outline with four round corners.
+static void addRoundedBox(
+    Gdiplus::GraphicsPath &path, float x, float y, float w, float h, float radius) {
+    const float d = radius * 2, right = x + w - d, bottom = y + h - d;
+    path.AddArc(x, y, d, d, ANGLE_LEFT, ANGLE_QUARTER_TURN);
+    path.AddArc(right, y, d, d, ANGLE_TOP, ANGLE_QUARTER_TURN);
+    path.AddArc(right, bottom, d, d, ANGLE_RIGHT, ANGLE_QUARTER_TURN);
+    path.AddArc(x, bottom, d, d, ANGLE_BOTTOM, ANGLE_QUARTER_TURN);
+    path.CloseFigure();
+}
+
 void box(HDC dc, int x, int y, int w, int h, int radius, COLORREF color, bool hero = false) {
     using namespace Gdiplus;
     Graphics g(dc);
-    g.ScaleTransform(dpi / 96.f, dpi / 96.f);
+    g.ScaleTransform(UI_SCALE, UI_SCALE);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     GraphicsPath path;
-    int d = radius * 2;
-    path.AddArc(x, y, d, d, 180, 90);
-    path.AddArc(x + w - d, y, d, d, 270, 90);
-    path.AddArc(x + w - d, y + h - d, d, d, 0, 90);
-    path.AddArc(x, y + h - d, d, d, 90, 90);
-    path.CloseFigure();
+    addRoundedBox(path, float(x), float(y), float(w), float(h), float(radius));
     if (hero) {
         LinearGradientBrush brush(Point(x, y), Point(x + w, y + h), rgb(color), rgb(gradient));
         g.FillPath(&brush, &path);
         g.SetClip(&path);
-        SolidBrush glow(Color(17, 255, 255, 255));
-        g.FillEllipse(&glow, x + w - 183, y - 163, 310, 310);
-        g.FillEllipse(&glow, x + w - 128, y + 68, 230, 230);
+        SolidBrush glow(Color(UI_CARD_GLOW_COLOR));
+        g.FillEllipse(&glow, x + w - UI_TOP_GLOW_RIGHT, y - UI_TOP_GLOW_ABOVE, UI_TOP_GLOW_SIZE, UI_TOP_GLOW_SIZE);
+        g.FillEllipse(&glow, x + w - UI_BOTTOM_GLOW_RIGHT, y + UI_BOTTOM_GLOW_TOP, UI_BOTTOM_GLOW_SIZE,
+                      UI_BOTTOM_GLOW_SIZE);
     } else {
         SolidBrush brush(rgb(color));
         g.FillPath(&brush, &path);
@@ -70,17 +77,17 @@ static const int SendIcon = -1, LockIcon = -2, SaveIcon = -3, ListIcon = -4;
 
 int actionIcon(int id, const wchar_t *caption) const {
     if (id == MainAction) {
-        if (!wcscmp(caption, L"Submit reply")) return SendIcon;
-        if (!wcscmp(caption, L"Stop")) return End;
+        if (!wcscmp(caption, uiText(IDS_SUBMIT_REPLY))) return SendIcon;
+        if (!wcscmp(caption, uiText(IDS_STOP))) return End;
         if (job != Task::None) return 0;
         return study ? CheckMic : WordPlay;
     }
     if (id == RoomAction) {
-        if (!wcscmp(caption, L"Record answer")) return CheckMic;
-        if (!wcscmp(caption, L"Submit recording") || !wcscmp(caption, L"End, evaluate and submit"))
+        if (!wcscmp(caption, uiText(IDS_RECORD_ANSWER))) return CheckMic;
+        if (!wcscmp(caption, uiText(IDS_SUBMIT_RECORDING)) || !wcscmp(caption, uiText(IDS_END_EVALUATE_AND_SUBMIT)))
             return SendIcon;
-        if (!wcscmp(caption, L"Hear example")) return Example;
-        if (!wcscmp(caption, L"Start test")) return WordPlay;
+        if (!wcscmp(caption, uiText(IDS_HEAR_EXAMPLE))) return Example;
+        if (!wcscmp(caption, uiText(IDS_START_TEST))) return WordPlay;
         return 0;
     }
     switch (id) {
@@ -106,174 +113,161 @@ int actionIcon(int id, const wchar_t *caption) const {
 // collapsed. The chevron points to where the panel will move.
 static void panelIcon(Gdiplus::Graphics &g, Gdiplus::Color line, Gdiplus::Color fill, bool closed) {
     using namespace Gdiplus;
-    Pen pen(line, 1.6f);
+    Pen pen(line, ICON_PANEL_LINE_WIDTH);
     pen.SetLineCap(LineCapRound, LineCapRound, DashCapRound);
     pen.SetLineJoin(LineJoinRound);
     if (!closed) {
+        // Only the left corners are round.
+        const float left = ICON_PANEL_FILL_LEFT, top = ICON_PANEL_FILL_TOP, right = ICON_PANEL_FILL_RIGHT,
+                    bottom = ICON_PANEL_FILL_BOTTOM, radius = ICON_PANEL_FILL_RADIUS, d = radius * 2;
         GraphicsPath panel;
-        panel.AddArc(3.5f, 4.5f, 4.f, 4.f, 180, 90);
-        panel.AddLine(5.5f, 4.5f, 8.f, 4.5f);
-        panel.AddLine(8.f, 15.5f, 5.5f, 15.5f);
-        panel.AddArc(3.5f, 11.5f, 4.f, 4.f, 90, 90);
+        panel.AddArc(left, top, d, d, ANGLE_LEFT, ANGLE_QUARTER_TURN);
+        panel.AddLine(left + radius, top, right, top);
+        panel.AddLine(right, bottom, left + radius, bottom);
+        panel.AddArc(left, bottom - d, d, d, ANGLE_BOTTOM, ANGLE_QUARTER_TURN);
         panel.CloseFigure();
-        LinearGradientBrush shade(PointF(3.f, 4.f), PointF(8.f, 16.f), line, fill);
+        LinearGradientBrush shade(PointF(ICON_PANEL_SHADE_FROM), PointF(ICON_PANEL_SHADE_TO), line, fill);
         g.FillPath(&shade, &panel);
     }
     GraphicsPath frame;
-    frame.AddArc(1.f, 2.f, 8.f, 8.f, 180, 90);
-    frame.AddArc(11.f, 2.f, 8.f, 8.f, 270, 90);
-    frame.AddArc(11.f, 10.f, 8.f, 8.f, 0, 90);
-    frame.AddArc(1.f, 10.f, 8.f, 8.f, 90, 90);
-    frame.CloseFigure();
+    addRoundedBox(frame, ICON_PANEL_FRAME);
     g.DrawPath(&pen, &frame);
     if (closed)
-        g.DrawLine(&pen, 6.5f, 6.5f, 6.5f, 13.5f);
-    float tip = closed ? 14.5f : 11.5f, back = closed ? 11.8f : 14.2f;
-    PointF chevron[] = {PointF(back, 7.3f), PointF(tip, 10.f), PointF(back, 12.7f)};
-    g.DrawLines(&pen, chevron, 3);
+        g.DrawLine(&pen, ICON_PANEL_CLOSED_LINE);
+    const PointF closeArrow[] = {ICON_PANEL_CLOSE_ARROW}, openArrow[] = {ICON_PANEL_OPEN_ARROW};
+    g.DrawLines(&pen, closed ? openArrow : closeArrow, _countof(openArrow));
 }
+
+// Draw the shapes of icon_shapes.h with the pen or brush of glyph().
+#define FOR_EACH_SHAPE(values, draw, ...)                                                          \
+    do {                                                                                           \
+        static const int list[][values] = {__VA_ARGS__};                                           \
+        for (int i = 0; i < int(_countof(list)); ++i) {                                            \
+            const int *s = list[i];                                                                \
+            draw;                                                                                  \
+        }                                                                                          \
+    } while (0)
+#define DRAW_LINES(shapes) FOR_EACH_SHAPE(4, g.DrawLine(&pen, s[0], s[1], s[2], s[3]), shapes)
+#define DRAW_BOXES(shapes) FOR_EACH_SHAPE(4, g.DrawRectangle(&pen, s[0], s[1], s[2], s[3]), shapes)
+#define FILL_BOXES(shapes) FOR_EACH_SHAPE(4, g.FillRectangle(&brush, s[0], s[1], s[2], s[3]), shapes)
+#define DRAW_CIRCLES(shapes) FOR_EACH_SHAPE(4, g.DrawEllipse(&pen, s[0], s[1], s[2], s[3]), shapes)
+#define FILL_CIRCLES(shapes) FOR_EACH_SHAPE(4, g.FillEllipse(&brush, s[0], s[1], s[2], s[3]), shapes)
+#define DRAW_ARCS(shapes)                                                                          \
+    FOR_EACH_SHAPE(6, g.DrawArc(&pen, s[0], s[1], s[2], s[3], float(s[4]), float(s[5])), shapes)
+#define FILL_SHAPE(corners)                                                                        \
+    do {                                                                                           \
+        const Point list[] = {corners};                                                            \
+        g.FillPolygon(&brush, list, _countof(list));                                               \
+    } while (0)
 
 void glyph(HDC dc, int x, int y, int id, COLORREF color) {
     using namespace Gdiplus;
     Graphics g(dc);
-    g.ScaleTransform(dpi / 96.f, dpi / 96.f);
+    g.ScaleTransform(UI_SCALE, UI_SCALE);
     g.TranslateTransform(float(x), float(y));
     g.SetSmoothingMode(SmoothingModeAntiAlias);
-    Pen pen(rgb(color), 1.8f);
+    Pen pen(rgb(color), ICON_LINE_WIDTH);
     pen.SetLineCap(LineCapRound, LineCapRound, DashCapRound);
-    auto stroke = [&](int a, int b, int c, int d) { g.DrawLine(&pen, a, b, c, d); };
     SolidBrush brush(rgb(color));
-    if (id == SidebarToggle) {
+    switch (id) {
+    case SidebarToggle:
         panelIcon(g, rgb(color), rgb(primaryFill), compact);
-    } else if (id == Prev || id == Next) {
-        int tip = id == Prev ? 6 : 14;
-        stroke(20 - tip, 3, tip, 10);
-        stroke(tip, 10, 20 - tip, 17);
-    } else if (id == CheckMic) {
-        g.DrawArc(&pen, 7, 1, 6, 6, 180, 180);
-        g.DrawArc(&pen, 7, 6, 6, 6, 0, 180);
-        stroke(7, 4, 7, 9);
-        stroke(13, 4, 13, 9);
-        g.DrawArc(&pen, 4, 3, 12, 12, 0, 180);
-        stroke(10, 15, 10, 19);
-        stroke(7, 19, 13, 19);
-    } else if (id == SendIcon) {
-        stroke(1, 8, 19, 1);
-        stroke(19, 1, 12, 19);
-        stroke(12, 19, 8, 12);
-        stroke(8, 12, 1, 8);
-        stroke(8, 12, 18, 2);
-    } else if (id == WordPlay || id == Skip) {
-        int x = id == Skip ? 2 : 5;
-        Point triangle[] = {Point(x, 3), Point(x + 12, 10), Point(x, 17)};
-        g.FillPolygon(&brush, triangle, 3);
-        if (id == Skip) stroke(17, 3, 17, 17);
-    } else if (id == Pause) {
-        g.FillRectangle(&brush, 4, 3, 4, 14);
-        g.FillRectangle(&brush, 12, 3, 4, 14);
-    } else if (id == End) {
-        g.FillRectangle(&brush, 4, 4, 12, 12);
-    } else if (id == SaveIcon) {
-        g.DrawRectangle(&pen, 2, 2, 16, 16);
-        g.DrawRectangle(&pen, 6, 2, 8, 5);
-        g.DrawRectangle(&pen, 6, 12, 8, 6);
-    } else if (id == LockIcon) {
-        g.DrawRectangle(&pen, 3, 8, 14, 10);
-        g.DrawArc(&pen, 6, 1, 8, 12, 180, 180);
-        stroke(10, 12, 10, 14);
-    } else if (id == RoomRefresh) {
-        g.DrawArc(&pen, 3, 3, 14, 14, 0, 320);
-        stroke(16, 1, 16, 6);
-        stroke(16, 6, 11, 6);
-    } else if (id == CopyId) {
-        g.DrawRectangle(&pen, 7, 7, 11, 11);
-        stroke(13, 4, 13, 2);
-        stroke(13, 2, 2, 2);
-        stroke(2, 2, 2, 13);
-        stroke(2, 13, 4, 13);
-    } else if (id == CustomSentence) {
-        stroke(2, 18, 3, 13);
-        stroke(3, 13, 15, 1);
-        stroke(15, 1, 19, 5);
-        stroke(19, 5, 7, 17);
-        stroke(7, 17, 2, 18);
-        stroke(12, 4, 16, 8);
-    } else if (id == TestRoom || id == ListIcon) {
-        if (id == TestRoom) g.DrawRectangle(&pen, 2, 1, 16, 18);
-        for (int i = 5; i <= 15; i += 5) {
-            stroke(5, i, 6, i);
-            stroke(10, i, 15, i);
-        }
-    } else if (id == PersonScore) {
-        stroke(2, 18, 18, 18);
-        stroke(5, 14, 5, 10);
-        stroke(10, 14, 10, 3);
-        stroke(15, 14, 15, 7);
-    } else if (id == Prepare) {
-        stroke(12, 1, 3, 11);
-        stroke(3, 11, 9, 11);
-        stroke(9, 11, 8, 19);
-        stroke(8, 19, 17, 9);
-        stroke(17, 9, 11, 9);
-        stroke(11, 9, 12, 1);
-    } else if (id == PickMP3 || id == OpenWave) {
-        stroke(7, 15, 7, 5);
-        stroke(7, 5, 17, 2);
-        stroke(17, 2, 17, 12);
-        g.FillEllipse(&brush, 1, 13, 7, 6);
-        g.FillEllipse(&brush, 11, 10, 7, 6);
-    } else if (id == LanguageBox) {
-        g.DrawEllipse(&pen, 1, 1, 18, 18);
-        g.DrawEllipse(&pen, 6, 1, 8, 18);
-        stroke(1, 10, 19, 10);
-    } else if (id == Home) {
-        stroke(1, 9, 10, 1);
-        stroke(10, 1, 19, 9);
-        stroke(4, 7, 4, 18);
-        stroke(4, 18, 16, 18);
-        stroke(16, 18, 16, 7);
-        stroke(8, 18, 8, 12);
-        stroke(8, 12, 12, 12);
-        stroke(12, 12, 12, 18);
-    } else if (id == StudyBack) {
-        stroke(8, 2, 2, 8);
-        stroke(2, 8, 8, 14);
-        stroke(2, 8, 10, 8);
-        g.DrawArc(&pen, 2, 8, 16, 16, 270, 90);
-        stroke(18, 16, 18, 18);
-    } else if (id == Study) {
-        for (int i = 1; i <= 10; i += 9)
-            g.DrawRectangle(&pen, i, 3, 9, 14);
-        stroke(10, 17, 10, 19);
-    } else if (id == Talk) {
-        stroke(2, 3, 18, 3);
-        stroke(18, 3, 18, 15);
-        stroke(18, 15, 9, 15);
-        stroke(9, 15, 4, 19);
-        stroke(4, 19, 4, 15);
-        stroke(4, 15, 2, 15);
-        stroke(2, 15, 2, 3);
-        stroke(6, 9, 14, 9);
-    } else if (id == Options) {
-        for (int i = 5; i <= 14; i += 9) {
-            int k = 19 - i;
-            stroke(2, i, k - 3, i);
-            stroke(k + 3, i, 18, i);
-            g.DrawEllipse(&pen, k - 2, i - 2, 4, 4);
-        }
-    } else if (id == Example || id == Devices) {
-        g.DrawArc(&pen, 2, 2, 16, 16, 180, 180);
-        for (int i = 2; i <= 14; i += 12)
-            g.DrawRectangle(&pen, i, 10, 4, 7);
-    } else if (id == Replay) {
-        for (int i = -2; i <= 2; i++) {
-            int a = 3 + ((i + 2) * 3) % 7;
-            stroke(10 + 4 * i, 10 - a, 10 + 4 * i, 10 + a);
-        }
-    } else {
-        g.DrawEllipse(&pen, 1, 1, 18, 18);
-        stroke(5, 10, 9, 14);
-        stroke(9, 14, 15, 7);
+        break;
+    case Prev:
+        DRAW_LINES(ICON_PREVIOUS_LINES);
+        break;
+    case Next:
+        DRAW_LINES(ICON_NEXT_LINES);
+        break;
+    case StudyBack:
+        DRAW_LINES(ICON_BACK_LINES);
+        DRAW_ARCS(ICON_BACK_ARCS);
+        break;
+    case Home:
+        DRAW_LINES(ICON_HOME_LINES);
+        break;
+    case Study:
+        DRAW_BOXES(ICON_BOOK_BOXES);
+        DRAW_LINES(ICON_BOOK_LINES);
+        break;
+    case Talk:
+        DRAW_LINES(ICON_TALK_LINES);
+        break;
+    case TestRoom:
+        DRAW_BOXES(ICON_TEST_BOXES);
+        DRAW_LINES(ICON_LIST_LINES);
+        break;
+    case Options:
+        DRAW_LINES(ICON_SETTINGS_LINES);
+        DRAW_CIRCLES(ICON_SETTINGS_CIRCLES);
+        break;
+    case WordPlay:
+        FILL_SHAPE(ICON_PLAY_POINTS);
+        break;
+    case Skip:
+        FILL_SHAPE(ICON_SKIP_POINTS);
+        DRAW_LINES(ICON_SKIP_LINES);
+        break;
+    case Pause:
+        FILL_BOXES(ICON_PAUSE_BOXES);
+        break;
+    case End:
+        FILL_BOXES(ICON_STOP_BOXES);
+        break;
+    case CheckMic:
+        DRAW_ARCS(ICON_MICROPHONE_ARCS);
+        DRAW_LINES(ICON_MICROPHONE_LINES);
+        break;
+    case Example: case Devices:
+        DRAW_ARCS(ICON_HEADPHONES_ARCS);
+        DRAW_BOXES(ICON_HEADPHONES_BOXES);
+        break;
+    case Replay:
+        DRAW_LINES(ICON_SOUND_LINES);
+        break;
+    case PickMP3: case OpenWave:
+        DRAW_LINES(ICON_MUSIC_LINES);
+        FILL_CIRCLES(ICON_MUSIC_CIRCLES);
+        break;
+    case SendIcon:
+        DRAW_LINES(ICON_SEND_LINES);
+        break;
+    case SaveIcon:
+        DRAW_BOXES(ICON_SAVE_BOXES);
+        break;
+    case LockIcon:
+        DRAW_BOXES(ICON_LOCK_BOXES);
+        DRAW_ARCS(ICON_LOCK_ARCS);
+        DRAW_LINES(ICON_LOCK_LINES);
+        break;
+    case RoomRefresh:
+        DRAW_ARCS(ICON_REFRESH_ARCS);
+        DRAW_LINES(ICON_REFRESH_LINES);
+        break;
+    case CopyId:
+        DRAW_BOXES(ICON_COPY_BOXES);
+        DRAW_LINES(ICON_COPY_LINES);
+        break;
+    case CustomSentence:
+        DRAW_LINES(ICON_PENCIL_LINES);
+        break;
+    case ListIcon:
+        DRAW_LINES(ICON_LIST_LINES);
+        break;
+    case PersonScore:
+        DRAW_LINES(ICON_SCORE_LINES);
+        break;
+    case Prepare:
+        DRAW_LINES(ICON_PREPARE_LINES);
+        break;
+    case LanguageBox:
+        DRAW_CIRCLES(ICON_GLOBE_CIRCLES);
+        DRAW_LINES(ICON_GLOBE_LINES);
+        break;
+    default:
+        DRAW_CIRCLES(ICON_CHECK_CIRCLES);
+        DRAW_LINES(ICON_CHECK_LINES);
+        break;
     }
 }
 

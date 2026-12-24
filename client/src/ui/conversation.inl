@@ -32,8 +32,8 @@ void complete(const Report &report, bool skipped = false, Audio *audio = NULL) {
     followChat = true;
     if (!me && !skipped && !hidden()) {
         turnStage = Revealed;
-        advanceAt = GetTickCount64() + 1500;
-        status = L"Playback finished.";
+        advanceAt = GetTickCount64() + AFTER_BOT_LINE_DELAY_MS;
+        status = uiText(IDS_PLAYBACK_FINISHED);
         sync();
         return;
     }
@@ -48,14 +48,14 @@ void complete(const Report &report, bool skipped = false, Audio *audio = NULL) {
             answer.report.compare(line().text, "");
         if (showingScore)
             SetScrollPos(get(ReviewScores), SB_VERT, 0, FALSE);
-        if (audio && audio->size() <= 60 * 16000)
+        if (audio && audio->size() <= KEPT_REPLY_MAX_SECONDS * AUDIO_SAMPLES_PER_SECOND)
             answer.audio.swap(*audio);
         reviews.push_back(std::move(answer));
         if (turn + 1 == lineCount()) {
             // Leave the last reply visible before switching to the summary.
             turnStage = Revealed;
-            advanceAt = GetTickCount64() + 1500;
-            status = L"Reply complete.";
+            advanceAt = GetTickCount64() + AFTER_BOT_LINE_DELAY_MS;
+            status = uiText(IDS_REPLY_COMPLETE);
             sync();
             return;
         }
@@ -78,14 +78,14 @@ void advanceTurn() {
         showingScore = expanded = true;
         SetScrollPos(get(ReviewChat), SB_VERT, 0, FALSE);
         SetScrollPos(get(ReviewScores), SB_VERT, 0, FALSE);
-        status = wide(feedback(rounded(mark / 10.))) + L"    Best " + points(personal) +
-                 L"    Skipped replies count as zero.";
+        status = wide(feedback(rounded(mark / double(MARKS_PER_POINT)))) + uiText(IDS_BEST_SCORE) + points(personal) +
+                 uiText(IDS_SKIPPED_REPLIES_COUNT_AS_ZERO);
     } else {
         ++turn;
         paused = false;
-        advanceAt = GetTickCount64() + (me ? 1200 : 500);
-        status = mine() ? L"Your turn is next. Wait for the microphone."
-                        : L"Next   \u00b7   " + wide(names[roleOf(line())]);
+        advanceAt = GetTickCount64() + (me ? AFTER_LEARNER_REPLY_DELAY_MS : AFTER_HIDDEN_LINE_DELAY_MS);
+        status = mine() ? uiText(IDS_YOUR_TURN_IS_NEXT)
+                        : uiText(IDS_NEXT_SPEAKER) + wide(names[roleOf(line())]);
     }
     sync();
 }

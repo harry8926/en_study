@@ -18,6 +18,7 @@
     <ClCompile Include="src\speech\speech.cpp"><Filter>Speech and lessons</Filter></ClCompile>
     <ClInclude Include="src\classroom\classroom.h"><Filter>Classroom</Filter></ClInclude>
     <ClInclude Include="src\classroom\rejoin.h"><Filter>Classroom</Filter></ClInclude>
+    <ClInclude Include="src\classroom\room_names.h"><Filter>Classroom</Filter></ClInclude>
     <ClInclude Include="src\classroom\monitor.h"><Filter>Classroom</Filter></ClInclude>
     <ClInclude Include="src\classroom\room.h"><Filter>Classroom</Filter></ClInclude>
     <ClInclude Include="include\picojson.h"><Filter>Dependencies</Filter></ClInclude>
@@ -26,10 +27,16 @@
     <ClInclude Include="include\reference_mp3.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="include\minimp3.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\speech\lesson.h"><Filter>Speech and lessons</Filter></ClInclude>
+    <ClInclude Include="src\speech\speech_values.h"><Filter>Speech and lessons</Filter></ClInclude>
+    <ClInclude Include="src\speech\speech_messages.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\speech\english_phones.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\speech\model.h"><Filter>Speech and lessons</Filter></ClInclude>
     <ClInclude Include="src\licensing\license.h"><Filter>Licensing</Filter></ClInclude>
     <ClInclude Include="src\ui\modern.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\ui_metrics.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\ui_text.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\ui\icon_shapes.h"><Filter>Interface</Filter></ClInclude>
+    <ClInclude Include="src\app_values.h"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\activation.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\audio_files.inl"><Filter>Interface</Filter></ClInclude>
     <ClInclude Include="src\ui\avatars.inl"><Filter>Interface</Filter></ClInclude>

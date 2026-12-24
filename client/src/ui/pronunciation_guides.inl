@@ -18,7 +18,7 @@ void updateGuide() {
         } catch (const runtime_error &) { /* Keep other lines available. */
         }
         if (guide.empty())
-            guide = L"Pronunciation unavailable for this line.";
+            guide = uiText(IDS_GUIDE_UNAVAILABLE);
         passageGuides.push_back(guide);
     }
     ipaGuide = passageGuides.at(turn);

@@ -3,64 +3,89 @@
 
 void paintLicense(HDC dc) {
     int x = left, w = span();
-    label(dc, x, 20, w, 22, L"ENGLISH PRACTICE", smallFont, accent);
-    label(dc, x, 43, w, 40, L"Offline activation", title, ink);
-    box(dc, x, 100, w, 305, 18, surface);
-    label(dc, x + 28, 121, w - 56, 34, licenseError.empty() ? entitlement.status() : L"License unavailable",
+    label(dc, x, UI_PAGE_CAPTION_TOP, w, UI_PAGE_CAPTION_HEIGHT, uiText(IDS_ENGLISH_PRACTICE_HEADING),
+          smallFont, accent);
+    label(dc, x, UI_PAGE_TITLE_TOP, w, UI_PAGE_TITLE_HEIGHT, uiText(IDS_OFFLINE_ACTIVATION), title, ink);
+    box(dc, x, UI_PANEL_TOP, w, UI_LICENSE_PANEL_HEIGHT, UI_PANEL_CORNER, surface);
+    label(dc, x + UI_PANEL_PADDING, UI_LICENSE_STATUS_TOP, w - 2 * UI_PANEL_PADDING,
+          UI_LICENSE_STATUS_HEIGHT, licenseError.empty() ? entitlement.status() : uiText(IDS_LICENSE_UNAVAILABLE),
           large, ink);
     wstring info =
-        !licenseError.empty()           ? L"Check your license or import a replacement for this installation."
-        : entitlement.activated()       ? L"Licensed: " + licensing::languageNames(entitlement.languages())
-        : entitlement.protectedModels() ? L"Encrypted models require a license for this Windows account."
-        : entitlement.allowed()         ? L"Your 30-day trial includes every lesson and scoring mode."
-                                        : L"Trial unavailable or expired. Activate to continue practicing.";
-    label(dc, x + 28, 165, w - 56, 29, info, normal, muted);
-    label(dc, x + 28, 211, w - 56, 28, L"Installation ID", bold, ink);
-    field(dc, InstallId, x + 28, 249, w - 181, 43);
-    label(dc, x + 28, 317, w - 56, 72,
-          entitlement.protectedModels() ? L"For encrypted English, export a model request. For Russian or "
-                                          L"Chinese alone, send the installation ID to your issuer."
-          : entitlement.activated() ? L"To add a language, send this ID to your issuer and request a "
-                                      L"replacement license for all your languages."
-                                    : L"Send this ID to your license issuer. Save the signed .lic file on "
-                                      L"this computer, then select Open license file.",
+        !licenseError.empty()           ? uiText(IDS_LICENSE_PAGE_HINT)
+        : entitlement.activated()       ? uiText(IDS_LICENSED_LABEL)
+            + licensing::languageNames(entitlement.languages())
+        : entitlement.protectedModels() ? uiText(IDS_MODELS_REQUIRE_LICENSE)
+        : entitlement.allowed()         ? uiText(IDS_TRIAL_INCLUDES)
+                                        : uiText(IDS_TRIAL_UNAVAILABLE);
+    label(dc, x + UI_PANEL_PADDING, UI_LICENSE_DETAILS_TOP, w - 2 * UI_PANEL_PADDING,
+          UI_LICENSE_DETAILS_HEIGHT, info, normal, muted);
+    label(dc, x + UI_PANEL_PADDING, UI_LICENSE_ID_LABEL_TOP, w - 2 * UI_PANEL_PADDING,
+          UI_LICENSE_ID_LABEL_HEIGHT, uiText(IDS_INSTALLATION_ID), bold, ink);
+    field(dc, InstallId, x + UI_PANEL_PADDING, UI_LICENSE_ID_FIELD_TOP, w - UI_LICENSE_ID_FIELD_SIDE_SPACE,
+          UI_LICENSE_ID_FIELD_HEIGHT);
+    label(dc, x + UI_PANEL_PADDING, UI_LICENSE_HELP_TOP, w - 2 * UI_PANEL_PADDING, UI_LICENSE_HELP_HEIGHT,
+          entitlement.protectedModels() ? uiText(IDS_MODEL_REQUEST_HINT)
+          : entitlement.activated() ? uiText(IDS_ADD_LANGUAGE_HINT)
+                                    : uiText(IDS_SEND_ID_HINT),
           normal, muted, true);
-    label(dc, x, 515, w, 55, licenseMessage, normal, entitlement.activated() ? accent : amber, true);
+    label(dc, x, UI_LICENSE_MESSAGE_TOP, w, UI_LICENSE_MESSAGE_HEIGHT, licenseMessage, normal,
+          entitlement.activated() ? accent : amber, true);
 }
 
 void paintSettings(HDC dc) {
     int x = left, w = span();
-    label(dc, x, 20, w, 22, L"PREFERENCES", smallFont, accent);
-    label(dc, x, 43, w, 40, L"Settings", title, ink);
-    label(dc, width - 306, 32, 70, 42, L"Theme", bold, muted);
-    const int third = (w - 44) / 3, lift = voiceLift();
-    box(dc, x, 100, w, 286, 18, surface);
-    label(dc, x + 28, 114, w - 56, 32, L"Practice", large, ink);
-    label(dc, x + 28, 156, third - 12, 24, L"Reply timer", bold, muted);
-    label(dc, x + 28 + third, 156, third - 12, 24, third < 215 ? L"Seconds (1\u20133600)" : L"Fixed time (1\u20133600 s)",
+    label(dc, x, UI_PAGE_CAPTION_TOP, w, UI_PAGE_CAPTION_HEIGHT, uiText(IDS_PREFERENCES), smallFont, accent);
+    label(dc, x, UI_PAGE_TITLE_TOP, w, UI_PAGE_TITLE_HEIGHT, uiText(IDS_SETTINGS), title, ink);
+    label(dc, width - UI_THEME_LABEL_RIGHT, UI_THEME_LABEL_TOP, UI_THEME_LABEL_WIDTH, UI_THEME_LABEL_HEIGHT,
+          uiText(IDS_THEME), bold, muted);
+    const int third = UI_SETTINGS_COLUMN_WIDTH(w), columnWidth = third - UI_SETTINGS_COLUMN_GAP;
+    const int column1 = x + UI_PANEL_PADDING, column2 = column1 + third, column3 = column2 + third;
+    const int lift = voiceLift();
+    box(dc, x, UI_PANEL_TOP, w, UI_PRACTICE_PANEL_HEIGHT, UI_PANEL_CORNER, surface);
+    label(dc, column1, UI_PRACTICE_TITLE_TOP, w - 2 * UI_PANEL_PADDING, UI_SETTINGS_TITLE_HEIGHT,
+          SETTINGS_SECTION, large, ink);
+    label(dc, column1, UI_TIMER_LABEL_TOP, columnWidth, UI_LABEL_HEIGHT, uiText(IDS_REPLY_TIMER), bold, muted);
+    label(dc, column2, UI_TIMER_LABEL_TOP, columnWidth, UI_LABEL_HEIGHT,
+          third < UI_FIXED_TIME_LONG_LABEL_MIN_WIDTH ? uiText(IDS_REPLY_SECONDS_RANGE) : uiText(IDS_FIXED_TIME_RANGE),
           bold, muted);
-    label(dc, x + 28 + 2 * third, 156, third - 2, 24, L"Pronunciation guide", bold, muted);
-    field(dc, Seconds, x + 28 + third, 184, 120, 38);
-    box(dc, x, 398, w, 314 - lift, 18, surface);
-    label(dc, x + 28, 410, 187, 32, english() ? L"Piper voices" : L"Speech voices", large, ink);
+    label(dc, column3, UI_TIMER_LABEL_TOP, third - 2, UI_LABEL_HEIGHT, uiText(IDS_PRONUNCIATION_GUIDE), bold, muted);
+    field(dc, Seconds, column2, UI_TIMER_FIELD_TOP, UI_TEXT_BOX_WIDTH, UI_TEXT_BOX_HEIGHT);
+    box(dc, x, UI_VOICES_PANEL_TOP, w, UI_VOICES_PANEL_HEIGHT - lift, UI_PANEL_CORNER, surface);
+    label(dc, column1, UI_VOICES_TITLE_TOP, UI_VOICES_NOTE_LEFT - UI_PANEL_PADDING - UI_VOICES_TITLE_GAP,
+          UI_SETTINGS_TITLE_HEIGHT,
+          english() ? uiText(IDS_PIPER_VOICES) : uiText(IDS_SPEECH_VOICES), large, ink);
     if (english())
-        label(dc, x + 220, 415, w - 248, 25, L"Age and accent labels are estimates.", smallFont, muted);
-    label(dc, x + 28 + 2 * third - 140, 453, 134, 32, L"Default speaker", bold, muted);
-    for (int i = 0; i < 3; i++) {
-        int col = x + 28 + i * third;
-        label(dc, col, 499, third - 12, 24, wide(names[i]), bold, muted);
+        label(dc, x + UI_VOICES_NOTE_LEFT, UI_VOICES_NOTE_TOP, w - UI_VOICES_NOTE_LEFT - UI_PANEL_PADDING,
+              UI_VOICES_NOTE_HEIGHT,
+              uiText(IDS_VOICE_LABELS_ARE_ESTIMATES), smallFont, muted);
+    label(dc, column3 - UI_DEFAULT_SPEAKER_LABEL_SPACE, UI_DEFAULT_SPEAKER_LABEL_TOP,
+          UI_DEFAULT_SPEAKER_LABEL_SPACE - UI_DEFAULT_SPEAKER_LABEL_GAP, UI_SETTINGS_TITLE_HEIGHT,
+              uiText(IDS_DEFAULT_SPEAKER), bold, muted);
+    for (int i = 0; i < SPEAKER_COUNT; i++) {
+        int col = column1 + i * third;
+        label(dc, col, UI_VOICE_NAME_TOP, columnWidth, UI_LABEL_HEIGHT, wide(names[i]), bold, muted);
         if (english() && selected(ModelA + i) > 0) {
-            drawSpeaker(dc, selected(ModelA + i) == 1 ? 0 : 1, px(col), px(577), px(28));
-            label(dc, col + 35, 577, third - 48, 28, L"Single speaker", normal, muted);
+            drawSpeaker(dc, selected(ModelA + i) == 1 ? 0 : 1, px(col),
+                        px(UI_VOICE_DROPDOWN_TOP + UI_SINGLE_SPEAKER_OFFSET),
+                        px(UI_AVATAR_SIZE));
+            label(dc, col + UI_SINGLE_SPEAKER_TEXT_LEFT, UI_VOICE_DROPDOWN_TOP + UI_SINGLE_SPEAKER_OFFSET,
+                  third - UI_SINGLE_SPEAKER_SIDE_SPACE, UI_AVATAR_SIZE, uiText(IDS_SINGLE_SPEAKER),
+                  normal, muted);
         }
     }
-    label(dc, x + 28, 625 - lift, third - 12, 25, L"Speed (50\u2013150%)", bold, muted);
-    label(dc, x + 28 + third, 625 - lift, third - 12, 25, L"Volume (0\u2013100%)", bold, muted);
-    label(dc, x + 28 + 2 * third, 625 - lift, third - 12, 25, L"Practice language", bold, muted);
-    field(dc, Speed, x + 28, 654 - lift, 120, 38);
-    field(dc, Volume, x + 28 + third, 654 - lift, 120, 38);
-    label(dc, x, height - 129, 104, 34, L"Your name", bold, muted);
-    field(dc, UserName, x + 106, height - 132, 170, 39);
-    label(dc, x + 290, height - 129, 112, 34, L"Test server", bold, muted);
-    field(dc, ServerUrl, x + 404, height - 132, w - 404, 39);
+    label(dc, column1, UI_SPEED_LABEL_TOP - lift, columnWidth, UI_SPEED_LABEL_HEIGHT,
+          uiText(IDS_SPEED_RANGE), bold, muted);
+    label(dc, column2, UI_SPEED_LABEL_TOP - lift, columnWidth, UI_SPEED_LABEL_HEIGHT,
+          uiText(IDS_VOLUME_RANGE), bold, muted);
+    label(dc, column3, UI_SPEED_LABEL_TOP - lift, columnWidth, UI_SPEED_LABEL_HEIGHT,
+          uiText(IDS_PRACTICE_LANGUAGE), bold, muted);
+    field(dc, Speed, column1, UI_SPEED_FIELD_TOP - lift, UI_TEXT_BOX_WIDTH, UI_TEXT_BOX_HEIGHT);
+    field(dc, Volume, column2, UI_SPEED_FIELD_TOP - lift, UI_TEXT_BOX_WIDTH, UI_TEXT_BOX_HEIGHT);
+    label(dc, x, height - UI_NAME_ROW_BOTTOM + UI_NAME_LABEL_OFFSET, UI_NAME_LABEL_WIDTH,
+          UI_NAME_LABEL_HEIGHT, uiText(IDS_YOUR_NAME), bold, muted);
+    field(dc, UserName, x + UI_NAME_FIELD_LEFT, height - UI_NAME_ROW_BOTTOM, UI_NAME_FIELD_WIDTH, UI_NAME_ROW_HEIGHT);
+    label(dc, x + UI_SERVER_LABEL_LEFT, height - UI_NAME_ROW_BOTTOM + UI_NAME_LABEL_OFFSET,
+          UI_SERVER_LABEL_WIDTH, UI_NAME_LABEL_HEIGHT, uiText(IDS_TEST_SERVER), bold, muted);
+    field(dc, ServerUrl, x + UI_SERVER_FIELD_LEFT, height - UI_NAME_ROW_BOTTOM, w - UI_SERVER_FIELD_LEFT,
+          UI_NAME_ROW_HEIGHT);
 }

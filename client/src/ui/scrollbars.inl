@@ -18,8 +18,8 @@ static bool readScrollBar(HWND h, SCROLLBARINFO &info) {
     if (!(GetWindowLongPtrW(h, GWL_STYLE) & WS_VSCROLL) || !IsWindowVisible(h) ||
         !GetScrollBarInfo(h, OBJID_VSCROLL, &info) || (info.rgstate[0] & STATE_SYSTEM_INVISIBLE))
         return false;
-    return info.rcScrollBar.right - info.rcScrollBar.left >= 4 &&
-           info.rcScrollBar.bottom - info.rcScrollBar.top >= 4;
+    return info.rcScrollBar.right - info.rcScrollBar.left >= UI_SCROLLBAR_MIN_SIZE &&
+           info.rcScrollBar.bottom - info.rcScrollBar.top >= UI_SCROLLBAR_MIN_SIZE;
 }
 
 // Compose off screen and copy once. The target rectangle has the size of the bar.
@@ -35,26 +35,29 @@ void drawScrollBar(HDC dest, int left, int top, const SCROLLBARINFO &info, bool 
         return;
     }
     HGDIOBJ old = SelectObject(dc, buffer);
-    COLORREF track = rail ? blend(navy, white, 8) : blend(surface, accent, 7);
-    COLORREF thumb = rail ? lavender : blend(accent, muted, 30);
+    COLORREF track = rail ? blend(navy, white, UI_SIDEBAR_SCROLLBAR_TRACK_PERCENT)
+        : blend(surface, accent, UI_SCROLLBAR_TRACK_PERCENT);
+    COLORREF thumb = rail ? lavender : blend(accent, muted, UI_SCROLLBAR_THUMB_PERCENT);
     COLORREF arrow = rail ? lavender : accent;
     fill(dc, bar, track);
     {
         Gdiplus::Graphics g(dc);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         int mid = w / 2;
-        int radius = max(2, w / 5);
+        int radius = max(2, w / UI_SCROLLBAR_ARROW_DIVISOR);
         for (int i = 0; i < 2; ++i) {
             int dir = i ? 1 : -1;
             int y = i ? bar.bottom - info.dxyLineButton / 2 : info.dxyLineButton / 2;
-            bool disabled = (info.rgstate[i ? 5 : 1] & STATE_SYSTEM_UNAVAILABLE) != 0;
-            Gdiplus::Pen pen(rgb(disabled ? blend(track, arrow, 35) : arrow), max(1.f, dpi / 60.f));
+            bool disabled = (info.rgstate[i ? SCROLLBAR_PART_DOWN_ARROW
+                                          : SCROLLBAR_PART_UP_ARROW] & STATE_SYSTEM_UNAVAILABLE) != 0;
+            Gdiplus::Pen pen(rgb(disabled ? blend(track, arrow, UI_SCROLLBAR_DISABLED_ARROW_PERCENT)
+                                 : arrow), max(1.f, dpi / float(UI_SCROLLBAR_ARROW_THICKNESS_DIVISOR)));
             g.DrawLine(&pen, mid - radius, y - dir, mid, y + dir * 2);
             g.DrawLine(&pen, mid, y + dir * 2, mid + radius, y - dir);
         }
         int length = info.xyThumbBottom - info.xyThumbTop;
-        if (length > 2 && !(info.rgstate[3] & STATE_SYSTEM_INVISIBLE)) {
-            int size = min(length - 2, max(3, w * 3 / 5));
+        if (length > 2 && !(info.rgstate[SCROLLBAR_PART_THUMB] & STATE_SYSTEM_INVISIBLE)) {
+            int size = min(length - 2, max(UI_SCROLLBAR_THUMB_MIN_WIDTH, w * UI_SCROLLBAR_THUMB_WIDTH_PERCENT / 100));
             int x = mid - size / 2, y = info.xyThumbTop + 1;
             int bottom = y + length - 2;
             Gdiplus::SolidBrush brush(rgb(pressed ? arrow : thumb));
@@ -105,8 +108,8 @@ void updateScrollBar(HWND h) {
                    info.xyThumbBottom != cover.info.xyThumbBottom ||
                    info.dxyLineButton != cover.info.dxyLineButton ||
                    ((info.rgstate[1] ^ cover.info.rgstate[1]) & STATE_SYSTEM_UNAVAILABLE) ||
-                   ((info.rgstate[5] ^ cover.info.rgstate[5]) & STATE_SYSTEM_UNAVAILABLE) ||
-                   ((info.rgstate[3] ^ cover.info.rgstate[3]) & STATE_SYSTEM_INVISIBLE);
+                   ((info.rgstate[SCROLLBAR_PART_DOWN_ARROW] ^ cover.info.rgstate[SCROLLBAR_PART_DOWN_ARROW]) & STATE_SYSTEM_UNAVAILABLE) ||
+                   ((info.rgstate[SCROLLBAR_PART_THUMB] ^ cover.info.rgstate[SCROLLBAR_PART_THUMB]) & STATE_SYSTEM_INVISIBLE);
     if (!changed) return;
     cover.place = place;
     cover.info = info;
@@ -151,7 +154,7 @@ static LRESULT CALLBACK scrollProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_
         return DefSubclassProc(h, msg, wp, lp);
     }
     if (msg == WM_ERASEBKGND) {
-        wchar_t type[16] = {};
+        wchar_t type[CLASS_NAME_BUFFER_LETTERS] = {};
         GetClassNameW(h, type, _countof(type));
         if (!lstrcmpiW(type, L"ListBox") || !lstrcmpiW(type, L"ComboLBox")) {
             // The rows paint themselves. Clear only the space below the last one.
@@ -191,12 +194,13 @@ void attachScrollBar(HWND h) {
         ScrollCover cover = {};
         cover.window = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"STATIC", L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0,
                                        window, NULL, GetModuleHandleW(NULL), NULL);
-        if (!cover.window || !SetWindowSubclass(cover.window, coverProc, 1, reinterpret_cast<DWORD_PTR>(this)))
+        if (!cover.window || !SetWindowSubclass(cover.window, coverProc, HOOK_BEHAVIOR,
+                                                reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to create the themed scrollbar.");
         // Keep the native bar from drawing through its cover.
         SetWindowLongPtrW(h, GWL_STYLE, style | WS_CLIPSIBLINGS);
         scrollCovers[h] = cover;
     }
-    if (!SetWindowSubclass(h, scrollProc, 3, reinterpret_cast<DWORD_PTR>(this)))
+    if (!SetWindowSubclass(h, scrollProc, HOOK_SCROLLBARS, reinterpret_cast<DWORD_PTR>(this)))
         throw runtime_error("Unable to initialize the themed scrollbar.");
 }

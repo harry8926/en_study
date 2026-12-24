@@ -8,11 +8,11 @@ bool editing;
 HWND hot;
 
 int span() const {
-    return width - left - 32;
+    return width - left - UI_PAGE_RIGHT_MARGIN;
 }
 
 int panel() const {
-    return study ? 352 : 292;
+    return UI_LESSON_PANEL_TOP(study);
 }
 
 bool preparing() const {
@@ -46,7 +46,7 @@ void applyTheme() {
     DeleteObject(surfaceBrush);
     if (editBrush)
         DeleteObject(editBrush);
-    editColor = blend(surface, accent, 7);
+    editColor = blend(surface, accent, UI_TEXT_BOX_COLOR_PERCENT);
     editBrush = CreateSolidBrush(editColor);
     pale = CreateSolidBrush(paper);
     surfaceBrush = CreateSolidBrush(surface);
@@ -80,9 +80,9 @@ void applyTheme() {
 
 void editFrame(HDC dc, HWND edit, int x, int y, int w, int h, bool invalid = false) {
     bool active = GetFocus() == edit;
-    int pad = active ? 2 : 1;
-    box(dc, x, y, w, h, 10, invalid ? amber : active ? accent : outline);
-    box(dc, x + pad, y + pad, w - pad * 2, h - pad * 2, 10 - pad, editColor);
+    int pad = active ? UI_FOCUS_BORDER_THICKNESS : UI_BORDER_THICKNESS;
+    box(dc, x, y, w, h, UI_TEXT_BOX_CORNER, invalid ? amber : active ? accent : outline);
+    box(dc, x + pad, y + pad, w - pad * 2, h - pad * 2, UI_TEXT_BOX_CORNER - pad, editColor);
 }
 
 void field(HDC dc, int id, int x, int y, int w, int h) {
@@ -107,31 +107,42 @@ void paint() {
     if (picking && !onLicense)
         paintPicker(dc);
     else {
-        fill(dc, bounds(0, 0, px(compact ? 76 : 246), rc.bottom), navy);
-        const int iconSize = px(compact ? 38 : 46);
+        fill(dc, bounds(0, 0, px(UI_SIDEBAR_WIDTH(compact)), rc.bottom), navy);
+        const int iconSize = px(UI_LOGO_SIZE(compact));
         auto icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON,
                                iconSize, iconSize, LR_SHARED);
-        DrawIconEx(dc, px(compact ? 19 : 20), px(compact ? 8 : 25), static_cast<HICON>(icon),
+        DrawIconEx(dc, px(UI_LOGO_LEFT(compact)), px(UI_LOGO_TOP(compact)), static_cast<HICON>(icon),
                    iconSize, iconSize, 0, nullptr, DI_NORMAL);
         if (!compact) {
-            wchar_t product[64] = {};
-            LoadStringW(GetModuleHandleW(nullptr), IDS_PRODUCT, product, 64);
-            label(dc, 72, 23, 130, 26, product, bold, white);
-            box(dc, 78, 57, 8, 8, 4, RGB(82, 222, 184));
-            label(dc, 94, 50, 146, 22, room.signedIn() ? L"Signed in" : L"Offline", normal, lavender);
+            wchar_t product[PRODUCT_NAME_BUFFER_LETTERS] = {};
+            LoadStringW(GetModuleHandleW(nullptr), IDS_PRODUCT, product, PRODUCT_NAME_BUFFER_LETTERS);
+            label(dc, UI_PRODUCT_NAME_LEFT, UI_PRODUCT_NAME_TOP, UI_PRODUCT_NAME_WIDTH,
+                  UI_PRODUCT_NAME_HEIGHT, product, bold, white);
+            box(dc, UI_STATUS_DOT_LEFT, UI_STATUS_DOT_TOP, UI_STATUS_DOT_SIZE, UI_STATUS_DOT_SIZE,
+                UI_STATUS_DOT_SIZE / 2, UI_STATUS_DOT_COLOR);
+            label(dc, UI_ONLINE_TEXT_LEFT, UI_ONLINE_TEXT_TOP, UI_ONLINE_TEXT_WIDTH, UI_ONLINE_TEXT_HEIGHT,
+                  room.signedIn() ? uiText(IDS_SIGNED_IN) : uiText(IDS_OFFLINE), normal, lavender);
             if (editing && !picking && !onLicense && !room.visible) {
-                const wchar_t *captions[] = {L"Sentence progression", L"Delay after scoring", L"Minimum total",
-                                             L"Reference audio"};
+                const wchar_t *captions[] = {uiText(IDS_SENTENCE_PROGRESSION),
+                                             uiText(IDS_DELAY_AFTER_SCORING), uiText(IDS_MINIMUM_TOTAL),
+                                             uiText(IDS_REFERENCE_AUDIO)};
                 for (int i = 0; i < int(_countof(captions)); ++i)
                     if (railShows(RailSettings, i))
-                        label(dc, 22, 255 + 77 * (i - railTop), 202, 26, captions[i], i ? normal : bold,
+                        label(dc, UI_SIDEBAR_CONTENT_LEFT, UI_SIDEBAR_OPTION_LABEL_TOP
+                              + UI_SIDEBAR_OPTION_ROW_HEIGHT * (i - railTop), UI_SIDEBAR_CONTENT_WIDTH,
+                              UI_SIDEBAR_OPTION_LABEL_HEIGHT, captions[i], i ? normal : bold,
                               i ? lavender : white);
             } else if (!picking)
-                label(dc, 27, 253, 210, 30,
-                      customStudy() ? wstring(L"MY SENTENCE")
-                      : grade ? L"GRADE " + num(grade) + L"   /   UNITS" : wstring(L"CHOOSE A GRADE"),
+                label(dc, UI_UNIT_LIST_TITLE_LEFT, UI_UNIT_LIST_TITLE_TOP, UI_UNIT_LIST_TITLE_WIDTH,
+                      UI_UNIT_LIST_TITLE_HEIGHT,
+                      customStudy() ? wstring(uiText(IDS_MY_SENTENCE_HEADING))
+                      : grade ? uiText(IDS_GRADE_HEADING) + num(grade) + uiText(IDS_UNITS_HEADING)
+                          : wstring(uiText(IDS_CHOOSE_A_GRADE_HEADING)),
                       smallFont, lavender);
-            fill(dc, bounds(px(22), px(viewHeight - 138), px(224), px(viewHeight - 137)), blend(navy, white, 15));
+            fill(dc, bounds(px(UI_SIDEBAR_CONTENT_LEFT), px(viewHeight - UI_SIDEBAR_DIVIDER_BOTTOM),
+                            px(UI_SIDEBAR_CONTENT_LEFT + UI_SIDEBAR_CONTENT_WIDTH),
+                            px(viewHeight - UI_SIDEBAR_DIVIDER_BOTTOM + 1)),
+                                blend(navy, white, UI_SIDEBAR_DIVIDER_PERCENT));
         }
         if (room.visible && !onLicense)
             paintRoom(dc);
@@ -143,7 +154,7 @@ void paint() {
             paintLesson(dc);
     }
     // The sidebar stays in place while the page scrolls.
-    int edge = picking && !onLicense ? 0 : px(compact ? 76 : 246);
+    int edge = picking && !onLicense ? 0 : px(UI_SIDEBAR_WIDTH(compact));
     BitBlt(dest, 0, 0, edge, view.bottom, dc, 0, 0, SRCCOPY);
     BitBlt(dest, edge, 0, view.right - edge, view.bottom, dc, edge, px(pageTop), SRCCOPY);
     SelectObject(dc, previous);

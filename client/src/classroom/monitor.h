@@ -14,7 +14,7 @@ struct Monitor {
         pollGeneration(0),scanGeneration(0),mask(-1),offline(false),rejoin(false),error(false),noticeUntil(0),sending(0) {}
 } monitor;
 
-bool testActive() const {return room.inside() && room.stage()!="submitted";}
+bool testActive() const {return room.inside() && room.stage()!=TEST_STAGE_SUBMITTED;}
 bool enteringAgain() const {
     return room.signedIn() && !room.inside() && !room.path.empty() && monitor.rejoin;
 }
@@ -43,7 +43,7 @@ void saveIncidents() {
     for(size_t i=0;i<monitor.pending.size();++i) out<<monitor.pending[i].serialize()<<"\n";
     out.close();
     if(!out || !MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
-        monitor.alert=L"Cannot save pending incident reports.";
+        monitor.alert=uiText(IDS_CANNOT_SAVE_INCIDENTS);
 }
 void incident(const string& code) {
     if(room.path.empty() || !room.signedIn()) return;
@@ -52,13 +52,13 @@ void incident(const string& code) {
     event["who"]=Json(classroom::utf8(room.account));
     event["attempt"]=Json(double(_wtoi(room.path.substr(room.path.rfind(L'/')+1).c_str())));
     event["event"]=Json(code);
-    event["at"]=Json(double(room.serverMs?room.nowMs()/1000:time(NULL)));
+    event["at"]=Json(double(room.serverMs?room.nowMs()/MS_PER_SECOND:time(NULL)));
     event["time"]=Json(classroom::utf8(displayTime(ULONGLONG(event["at"].get<double>()))));
-    event["level"]=Json(string(code=="left" || code=="connection_restored"?"info":"error"));
+    event["level"]=Json(string(code==INCIDENT_STUDENT_LEFT || code==INCIDENT_CONNECTION_RESTORED?"info":"error"));
     ofstream log((monitor.folder+L"\\TestClient.log").c_str(),ios::app);
     log<<Json(event).serialize()<<"\n";
     log.close();
-    if(!log) monitor.alert=L"Cannot write TestClient.log.";
+    if(!log) monitor.alert=uiText(IDS_CANNOT_WRITE_TESTCLIENT_LOG);
     monitor.pending.push_back(Json(event));
     saveIncidents();
 }
@@ -68,7 +68,7 @@ void sendIncidents(ULONGLONG tick) {
             monitor.send.get();
             monitor.pending.erase(monitor.pending.begin()+monitor.sending);
             saveIncidents();
-        } catch(const exception&) {monitor.nextSend=tick+5000;}
+        } catch(const exception&) {monitor.nextSend=tick+INCIDENT_RETRY_MS;}
     }
     if(!room.signedIn() || monitor.send.valid() || tick<monitor.nextSend || monitor.pending.empty()) return;
     for(size_t i=0;i<monitor.pending.size();++i) {
@@ -90,7 +90,7 @@ static bool transportFailure(const string& error) {
         error.find("Cannot initialize HTTP connection")==0;
 }
 void disconnected() {
-    if(!monitor.offline) incident("connection_lost");
+    if(!monitor.offline) incident(INCIDENT_CONNECTION_LOST);
     monitor.offline=true;
     monitor.rejoin=true;
     monitor.noticeUntil=0;
@@ -103,23 +103,23 @@ void roomMonitor() {
         try {
             int mask=monitor.devices.get();
             if(testActive() && monitor.scanGeneration==monitor.generation) {
-                int lost=(monitor.mask<0?7:monitor.mask)&~mask;
-                if(lost&1) incident("microphone_lost");
-                if(lost&2) incident("headphones_lost");
-                if(lost&4) incident("camera_lost");
+                int lost=(monitor.mask<0?DEVICE_ALL:monitor.mask)&~mask;
+                if(lost&DEVICE_MICROPHONE) incident(INCIDENT_MICROPHONE_LOST);
+                if(lost&DEVICE_HEADPHONES) incident(INCIDENT_HEADPHONES_LOST);
+                if(lost&DEVICE_CAMERA) incident(INCIDENT_CAMERA_LOST);
                 if(mask!=monitor.mask) {
-                    monitor.alert=mask==7?L"":L"Not detected:";
-                    if(!(mask&1)) monitor.alert+=L" microphone";
-                    if(!(mask&2)) monitor.alert+=L" headphones";
-                    if(!(mask&4)) monitor.alert+=L" USB camera";
+                    monitor.alert=mask==DEVICE_ALL?L"":uiText(IDS_DEVICES_MISSING);
+                    if(!(mask&DEVICE_MICROPHONE)) monitor.alert+=uiText(IDS_MISSING_MICROPHONE);
+                    if(!(mask&DEVICE_HEADPHONES)) monitor.alert+=uiText(IDS_MISSING_HEADPHONES);
+                    if(!(mask&DEVICE_CAMERA)) monitor.alert+=uiText(IDS_MISSING_CAMERA);
                 }
                 monitor.mask=mask;
             }
         } catch(const exception&) {
             if(testActive()) {
-                monitor.alert=L"Device check failed. Check your microphone, headphones and camera.";
+                monitor.alert=uiText(IDS_DEVICE_CHECK_FAILED);
                 monitor.mask=-1;
-                incident("device_check_error");
+                incident(INCIDENT_DEVICE_CHECK_ERROR);
             }
         }
     }
@@ -130,36 +130,36 @@ void roomMonitor() {
             if(current) {
                 if(room.inside()) room.adjust(snapshot);
                 if(monitor.offline) {
-                    incident("connection_restored");
+                    incident(INCIDENT_CONNECTION_RESTORED);
                     monitor.offline=false;
                     monitor.rejoin=true;
                 }
                 string stage=classroom::str(snapshot,"stage");
-                if(!classroom::number(snapshot,"is_open") || stage=="submitted") {
+                if(!classroom::number(snapshot,"is_open") || stage==TEST_STAGE_SUBMITTED) {
                     monitor.rejoin=false;
-                    if((!room.inside() || stage=="received") && !room.work.valid()) {
-                        room.leave();room.message=L"The teacher has closed this test.";sync();
-                    } else if(stage!="received") room.deadline=tick;
+                    if((!room.inside() || stage==TEST_STAGE_RECEIVED) && !room.work.valid()) {
+                        room.leave();room.message=uiText(IDS_TEST_CLOSED_BY_TEACHER);sync();
+                    } else if(stage!=TEST_STAGE_RECEIVED) room.deadline=tick;
                 }
             }
         } catch(const exception& e) {
             if(current) {
                 if(string(e.what())=="Sign in again to continue.") {
                     if(!room.work.valid()) {
-                        incident("request_error");
+                        incident(INCIDENT_REQUEST_ERROR);
                         room.clear();
                         resetMonitor();
                         monitor.error=true;
-                        room.message=L"Session expired. Sign in again to continue.";
+                        room.message=uiText(IDS_SESSION_EXPIRED);
                         sync();
                     }
                 } else if(transportFailure(e.what())) disconnected();
                 else if(!room.work.valid()) {
-                    incident("request_error");
+                    incident(INCIDENT_REQUEST_ERROR);
                     room.leave();
                     resetMonitor();
                     monitor.error=true;
-                    room.message=L"Test unavailable. "+wide(e.what());
+                    room.message=uiText(IDS_TEST_UNAVAILABLE)+wide(e.what());
                     sync();
                 }
             }
@@ -173,18 +173,18 @@ void roomMonitor() {
         const int pending=room.retrySave?room.index():-1;
         const string answer=room.heard;
         const bool start=room.retryStart,finish=room.retryFinish;
-        roomStart("resume",[api,path,pending,answer,start,finish]() -> Json {
+        roomStart(ROOM_ACTION_RESUME,[api,path,pending,answer,start,finish]() -> Json {
             return classroom::rejoin(api,path,pending,answer,start,finish);
         });
     }
     if(testActive() && !monitor.devices.valid() && tick>=monitor.nextScan) {
         monitor.scanGeneration=monitor.generation;
-        monitor.nextScan=tick+2000;
+        monitor.nextScan=tick+DEVICE_CHECK_INTERVAL_MS;
         monitor.devices.start(connectedTestDevices);
     }
     if(!monitor.poll.valid() && tick>=monitor.nextPoll) {
         monitor.pollGeneration=monitor.generation;
-        monitor.nextPoll=tick+2000;
+        monitor.nextPoll=tick+TEST_STATE_CHECK_INTERVAL_MS;
         classroom::Api api=room.api;
         wstring path=room.path+L"/clock";
         monitor.poll.start([api,path]() -> Json {return api.request(L"GET",path);});

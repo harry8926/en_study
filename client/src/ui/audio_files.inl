@@ -40,24 +40,24 @@ void pickReference() {
     wstring dest = importedPath(turn);
     if (GetFileAttributesW(dest.c_str()) != INVALID_FILE_ATTRIBUTES) {
         int answer = MessageBoxW(window,
-                                 L"Replace this sentence's MP3?\nYes: choose a new recording.\nNo: remove "
-                                 L"the imported copy.\nCancel: keep the current recording.",
-                                 L"Reference audio", MB_YESNOCANCEL | MB_DEFBUTTON3 | MB_ICONQUESTION);
+                                 uiText(IDS_REPLACE_MP3_QUESTION),
+                                 uiText(IDS_REFERENCE_AUDIO), MB_YESNOCANCEL | MB_DEFBUTTON3 | MB_ICONQUESTION);
         if (answer == IDCANCEL)
             return;
         if (answer == IDNO) {
-            status = DeleteFileW(dest.c_str()) ? L"Imported reference removed."
-                                               : L"Cannot remove the imported reference.";
+            status = DeleteFileW(dest.c_str()) ? uiText(IDS_IMPORTED_REFERENCE_REMOVED)
+                                               : uiText(IDS_CANNOT_REMOVE_REFERENCE);
             sync();
             return;
         }
     }
-    wchar_t path[32768] = {};
+    wchar_t path[FILE_PATH_MAX_LETTERS] = {};
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof dialog;
     dialog.hwndOwner = window;
-    dialog.lpstrTitle = L"Choose the reference for this sentence";
-    dialog.lpstrFilter = L"MP3 recording (*.mp3)\0*.mp3\0";
+    dialog.lpstrTitle = uiText(IDS_CHOOSE_REFERENCE);
+    const wstring filter = fileFilter(IDS_FILTER_MP3);
+    dialog.lpstrFilter = filter.c_str();
     dialog.lpstrFile = path;
     dialog.nMaxFile = _countof(path);
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT;
@@ -68,8 +68,8 @@ void pickReference() {
             throw runtime_error("Cannot open the selected MP3.");
         if (!CopyFileW(path, dest.c_str(), FALSE))
             throw runtime_error("Unable to copy the reference MP3.");
-        status = selected(AudioSource) == Reference::Piper ? L"MP3 saved. Select Automatic under Settings."
-                                                           : L"MP3 saved. Click Hear example to listen.";
+        status = selected(AudioSource) == Reference::Piper ? uiText(IDS_MP3_SAVED_SELECT_AUTOMATIC)
+                                                           : uiText(IDS_MP3_SAVED_HEAR_EXAMPLE);
     } catch (const exception &e) {
         status = wide(e.what());
     }

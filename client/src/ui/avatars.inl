@@ -34,11 +34,13 @@ void drawVoice(HDC dc, int id, int x, int y, int size) {
         drawSpeaker(dc, id == EnglishVoice::Lessac ? 0 : 1, x, y, size);
         return;
     }
-    if (id < 0 || id >= 904 || !voiceGrid.bitmap)
+    if (id < 0 || id >= ENGLISH_VOICE_COUNT || !voiceGrid.bitmap)
         return;
     Gdiplus::Graphics g(dc);
     g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBilinear);
-    g.DrawImage(voiceGrid.bitmap, Gdiplus::Rect(x, y, size, size), id % 32 * 64, id / 32 * 64, 64, 64,
+    g.DrawImage(voiceGrid.bitmap, Gdiplus::Rect(x, y, size, size),
+                id % VOICE_PICTURE_COLUMNS * VOICE_PICTURE_SIZE,
+                id / VOICE_PICTURE_COLUMNS * VOICE_PICTURE_SIZE, VOICE_PICTURE_SIZE, VOICE_PICTURE_SIZE,
                 Gdiplus::UnitPixel);
 }
 
@@ -56,12 +58,13 @@ int classroomVoice(int role) const {
 // Shared resource icons live for the lifetime of the executable.
 void drawSpeaker(HDC dc, int role, int x, int y, int size) {
     static const int ids[] = {IDI_ANNA, IDI_BEN, IDI_CLARA};
-    if (role < 0 || role >= 3)
+    if (role < 0 || role >= SPEAKER_COUNT)
         return;
-    static HICON portraits[3] = {NULL, NULL, NULL};
+    static HICON portraits[SPEAKER_COUNT] = {NULL, NULL, NULL};
     if (!portraits[role])
         portraits[role] = static_cast<HICON>(
-            LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(ids[role]), IMAGE_ICON, 96, 96, LR_SHARED));
+            LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(ids[role]), IMAGE_ICON,
+                       SPEAKER_PICTURE_SIZE, SPEAKER_PICTURE_SIZE, LR_SHARED));
     if (portraits[role])
         DrawIconEx(dc, x, y, portraits[role], size, size, 0, NULL, DI_NORMAL);
 }

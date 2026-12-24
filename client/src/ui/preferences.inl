@@ -5,9 +5,9 @@ void setFullScreen(bool enabled, bool remember = true) {
     bool success = display.apply(window, enabled);
     SendMessageW(get(FullScreen), BM_SETCHECK, display.fullScreen() ? BST_CHECKED : BST_UNCHECKED, 0);
     if (success && remember)
-        save(L"FullScreen", display.fullScreen());
+        save(SETTING_FULL_SCREEN, display.fullScreen());
     if (!success)
-        MessageBoxW(window, L"Could not change the display mode.", L"English Practice", MB_ICONWARNING);
+        MessageBoxW(window, uiText(IDS_CANNOT_CHANGE_DISPLAY_MODE), uiText(IDS_PRODUCT), MB_ICONWARNING);
 }
 
 wstring guideKey() const {
@@ -27,15 +27,15 @@ void nameSetting(bool write) {
         wostringstream code;
         code << hex << setfill(L'0');
         for (size_t i = 0; i < userName.size(); ++i)
-            code << setw(4) << unsigned(userName[i]);
-        WritePrivateProfileStringW(L"Practice", L"UserName", code.str().c_str(), ini.c_str());
+            code << setw(NAME_CODE_DIGITS) << unsigned(userName[i]);
+        WritePrivateProfileStringW(SETTINGS_SECTION, SETTING_USER_NAME, code.str().c_str(), ini.c_str());
     } else {
-        wchar_t code[4 * 40 + 1] = {};
-        GetPrivateProfileStringW(L"Practice", L"UserName", L"", code, _countof(code), ini.c_str());
+        wchar_t code[NAME_CODE_DIGITS * LEARNER_NAME_MAX_LETTERS + 1] = {};
+        GetPrivateProfileStringW(SETTINGS_SECTION, SETTING_USER_NAME, L"", code, _countof(code), ini.c_str());
         userName.clear();
-        for (size_t i = 0; i + 4 <= wcslen(code); i += 4) {
-            wchar_t value = wchar_t(wcstoul(wstring(code + i, 4).c_str(), NULL, 16));
-            if (value >= 32)
+        for (size_t i = 0; i + NAME_CODE_DIGITS <= wcslen(code); i += NAME_CODE_DIGITS) {
+            wchar_t value = wchar_t(wcstoul(wstring(code + i, NAME_CODE_DIGITS).c_str(), NULL, HEXADECIMAL));
+            if (value >= L' ')
                 userName += value;
         }
         SetWindowTextW(get(UserName), userName.c_str());
@@ -80,19 +80,19 @@ void settings(bool write) {
             else {
                 int count = int(SendMessageW(get(id), CB_GETCOUNT, 0, 0));
                 SendMessageW(get(id), CB_SETCURSEL,
-                             bounded(pref(key, id == StudyGoal    ? 7
+                             bounded(pref(key, id == StudyGoal    ? STUDY_GOAL_DEFAULT_POINTS
                                                : id == StudyDelay ? 2
                                                : id == Evaluation ? 2
-                                               : id == VoiceB     ? 66
-                                               : id == VoiceC     ? 4
+                                               : id == VoiceB     ? BEN_DEFAULT_VOICE
+                                               : id == VoiceC     ? CLARA_DEFAULT_VOICE
                                                                   : 0),
                                      0, count - 1),
                              0);
             }
         } else {
-            int lo = id == Seconds ? 1 : id == Speed ? 50 : 0;
-            int hi = id == Seconds ? 3600 : id == Speed ? 150 : 100;
-            int fallback = id == Seconds ? 60 : 100;
+            int lo = id == Seconds ? 1 : id == Speed ? SPEED_MIN_PERCENT : 0;
+            int hi = id == Seconds ? REPLY_TIME_MAX_SECONDS : id == Speed ? SPEED_MAX_PERCENT : VOLUME_MAX_PERCENT;
+            int fallback = id == Seconds ? REPLY_TIME_DEFAULT_SECONDS : SPEED_AND_VOLUME_DEFAULT_PERCENT;
             int v = write ? number(id, lo, hi) : bounded(pref(key, fallback), lo, hi);
             SetDlgItemInt(window, id, v, FALSE);
             if (write)

@@ -9,7 +9,8 @@ void clearText() {
 }
 
 void append(
-    wstring text, COLORREF color = CLR_INVALID, int size = 11, bool strong = false, bool right = false) {
+    wstring text, COLORREF color = CLR_INVALID, int size = UI_RESULT_FONT_POINTS, bool strong = false,
+        bool right = false) {
     auto box = get(Results);
     CHARRANGE end = {-1, -1};
     SendMessageW(box, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&end));
@@ -18,7 +19,7 @@ void append(
     para.cbSize = sizeof para;
     para.dwMask = PFM_ALIGNMENT | PFM_SPACEAFTER;
     para.wAlignment = right ? PFA_RIGHT : PFA_LEFT;
-    para.dySpaceAfter = 80;
+    para.dySpaceAfter = UI_RESULT_PARAGRAPH_SPACING;
     SendMessageW(box, EM_SETPARAFORMAT, 0, reinterpret_cast<LPARAM>(&para));
     CHARFORMAT2W fmt = {};
     fmt.cbSize = sizeof fmt;
@@ -31,9 +32,9 @@ void append(
                                                : &Palette::ink};
     runs.push_back(run);
     fmt.crTextColor = color;
-    fmt.yHeight = size * 20;
+    fmt.yHeight = size * FONT_UNITS_PER_POINT;
     fmt.dwEffects = strong ? CFE_BOLD : 0;
-    lstrcpynW(fmt.szFaceName, !hanFamily.empty() && hasHan(text) ? hanFamily.c_str() : L"Segoe UI",
+    lstrcpynW(fmt.szFaceName, !hanFamily.empty() && hasHan(text) ? hanFamily.c_str() : UI_FONT_FAMILY,
               LF_FACESIZE);
     SendMessageW(box, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&fmt));
     text += L"\r";

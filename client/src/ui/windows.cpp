@@ -13,6 +13,8 @@
 #include <richedit.h>
 #include <commctrl.h>
 #include "themes.h"
+#include "ui_metrics.h"
+#include "icon_shapes.h"
 #include "window_mode.h"
 #include <algorithm>
 // Older Windows SDK GDI+ headers call min and max without qualification.
@@ -46,7 +48,7 @@ static INT_PTR CALLBACK passwordDialog(HWND dialog, UINT msg, WPARAM wp, LPARAM 
     if (msg == WM_INITDIALOG) {
         SetWindowLongPtrW(dialog, DWLP_USER, lp);
         for (int id = IDC_CURRENT_PASS; id <= IDC_CONFIRM_PASS; ++id)
-            SendDlgItemMessageW(dialog, id, EM_SETLIMITTEXT, 128, 0);
+            SendDlgItemMessageW(dialog, id, EM_SETLIMITTEXT, PASSWORD_MAX_LETTERS, 0);
         return TRUE;
     }
     if (msg == WM_COMMAND && LOWORD(wp) == IDCANCEL) {
@@ -55,17 +57,18 @@ static INT_PTR CALLBACK passwordDialog(HWND dialog, UINT msg, WPARAM wp, LPARAM 
     }
     if (msg != WM_COMMAND || LOWORD(wp) != IDOK)
         return FALSE;
-    wchar_t current[129] = {}, next[129] = {}, confirm[129] = {};
-    GetDlgItemTextW(dialog, IDC_CURRENT_PASS, current, 129);
-    GetDlgItemTextW(dialog, IDC_NEW_PASS, next, 129);
-    GetDlgItemTextW(dialog, IDC_CONFIRM_PASS, confirm, 129);
+    wchar_t current[PASSWORD_MAX_LETTERS + 1] = {}, next[PASSWORD_MAX_LETTERS + 1] = {},
+        confirm[PASSWORD_MAX_LETTERS + 1] = {};
+    GetDlgItemTextW(dialog, IDC_CURRENT_PASS, current, PASSWORD_MAX_LETTERS + 1);
+    GetDlgItemTextW(dialog, IDC_NEW_PASS, next, PASSWORD_MAX_LETTERS + 1);
+    GetDlgItemTextW(dialog, IDC_CONFIRM_PASS, confirm, PASSWORD_MAX_LETTERS + 1);
     const wchar_t *error = NULL;
-    if (!current[0] || wcslen(next) < 10)
-        error = L"Enter the current password and at least 10 characters for the new password.";
+    if (!current[0] || wcslen(next) < PASSWORD_MIN_LETTERS)
+        error = uiText(IDS_PASSWORD_HINT);
     else if (wcscmp(next, confirm))
-        error = L"The new passwords do not match.";
+        error = uiText(IDS_PASSWORDS_DO_NOT_MATCH);
     else if (!wcscmp(next, current))
-        error = L"Choose a different password.";
+        error = uiText(IDS_CHOOSE_A_DIFFERENT_PASSWORD);
     else
         try {
             classroom::Object &body =
@@ -73,13 +76,13 @@ static INT_PTR CALLBACK passwordDialog(HWND dialog, UINT msg, WPARAM wp, LPARAM 
             body["currentPassword"] = classroom::Json(classroom::utf8(current));
             body["newPassword"] = classroom::Json(classroom::utf8(next));
         } catch (...) {
-            error = L"Unable to read the password.";
+            error = uiText(IDS_UNABLE_TO_READ_THE_PASSWORD);
         }
     SecureZeroMemory(current, sizeof current);
     SecureZeroMemory(next, sizeof next);
     SecureZeroMemory(confirm, sizeof confirm);
     if (error)
-        MessageBoxW(dialog, error, L"Change password", MB_OK | MB_ICONWARNING);
+        MessageBoxW(dialog, error, uiText(IDS_CHANGE_PASSWORD), MB_OK | MB_ICONWARNING);
     else
         EndDialog(dialog, IDOK);
     return TRUE;
@@ -231,7 +234,7 @@ struct App : Palette {
         : Palette(themes[0]), startup(splash), onLicense(false), picking(true),
           currentLanguage(Language::English), nextCheck(0), window(NULL), normal(NULL), bold(NULL),
           large(NULL), title(NULL), pale(CreateSolidBrush(paper)), surfaceBrush(CreateSolidBrush(surface)),
-          editBrush(NULL), editColor(surface), dpi(96), width(0), height(0),
+          editBrush(NULL), editColor(surface), dpi(UI_STANDARD_DPI), width(0), height(0),
           viewHeight(0), pageTop(0), railTop(0), pageKey(-1), railKey(-1), wheelRest(0), grade(0), catalog(true),
           review(false), silent(false), detailRun(0), summaryStart(0), study(true), running(false),
           paused(false), finished(false), showingScore(false), followChat(false), turnStage(Waiting), turn(0),
@@ -269,7 +272,7 @@ struct App : Palette {
     int summaryStart;
     bool study, running, paused, finished;
     bool showingScore;
-    static const int UnitSlots = 6;
+    static const int UnitSlots = UNIT_SLOTS;
     bool followChat;
 
     enum TurnStage { Waiting, Announced, Revealed } turnStage;
@@ -301,9 +304,9 @@ struct App : Palette {
 
     Audio take;
     Report last;
-    array<int, 36> bars;
+    array<int, SOUND_WAVE_BAR_COUNT> bars;
 
-    int px(int v) const { return MulDiv(v, dpi, 96); }
+    int px(int v) const { return MulDiv(v, dpi, UI_STANDARD_DPI); }
 
     HWND get(int id) const { return controls.at(id); }
 
@@ -358,7 +361,7 @@ struct App : Palette {
 
     bool allLines() const { return study && selected(LineBox) == lineCount(); }
 
-    int studySeconds() const { return allLines() ? 15 * lineCount() : 15; }
+    int studySeconds() const { return allLines() ? RECORDING_MAX_SECONDS * lineCount() : RECORDING_MAX_SECONDS; }
 
     const Line &line() const { return unit().lines.at(turn); }
 
@@ -393,15 +396,15 @@ struct App : Palette {
     bool hidden() const { return !study && checked(mine() ? HideMine : HideBots); }
 
     int pref(const wstring &key, int fallback) const {
-        return int(GetPrivateProfileIntW(L"Practice", key.c_str(), fallback, ini.c_str()));
+        return int(GetPrivateProfileIntW(SETTINGS_SECTION, key.c_str(), fallback, ini.c_str()));
     }
 
     void save(const wstring &key, int value) {
-        WritePrivateProfileStringW(L"Practice", key.c_str(), num(value).c_str(), ini.c_str());
+        WritePrivateProfileStringW(SETTINGS_SECTION, key.c_str(), num(value).c_str(), ini.c_str());
     }
 
     wstring bestKey() const {
-        wstring level = !study && grade > 0 && grade < GradeCount ? L"Grade" + num(grade) + L"." : wstring();
+        wstring level = !study && grade > 0 && grade < GradeCount ? SETTING_GRADE + num(grade) + L"." : wstring();
         return L"Best." + level + num(selected(UnitBox)) + L"." + num(selected(Role)) + L"." +
                num(english() ? selected(Evaluation) : 0) +
                (english() ? wstring() : L".Lang" + num(language()));
@@ -421,7 +424,7 @@ struct App : Palette {
             throw runtime_error("Unable to create a Windows control.");
         controls[id] = w;
         if ((!lstrcmpiW(type, L"BUTTON") || !lstrcmpiW(type, L"COMBOBOX")) &&
-            !SetWindowSubclass(w, hoverProc, 2, reinterpret_cast<DWORD_PTR>(this)))
+            !SetWindowSubclass(w, hoverProc, HOOK_HOVER, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to initialize control hover.");
         SendMessageW(w, WM_SETFONT, reinterpret_cast<WPARAM>(normal), TRUE);
     }
@@ -433,7 +436,7 @@ struct App : Palette {
     void populateLines() {
         SendMessageW(get(LineBox), CB_RESETCONTENT, 0, 0);
         SendMessageW(get(SentenceList), LB_RESETCONTENT, 0, 0);
-        const wchar_t *all = L"All sentences";
+        const wchar_t *all = uiText(IDS_ALL_SENTENCES);
         SendMessageW(get(SentenceList), LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(all));
         for (int k = 0; k < lineCount(); ++k) {
             const Line &l = unit().lines[k];
@@ -458,8 +461,8 @@ struct App : Palette {
     void enable(int id, bool yes) { EnableWindow(get(id), yes); }
 
     void caption(int id, const wchar_t *s) {
-        wchar_t old[96] = {};
-        GetWindowTextW(get(id), old, 96);
+        wchar_t old[CAPTION_BUFFER_LETTERS] = {};
+        GetWindowTextW(get(id), old, CAPTION_BUFFER_LETTERS);
         if (wcscmp(old, s)) {
             SetWindowTextW(get(id), s);
             InvalidateRect(get(id), nullptr, TRUE);
@@ -474,8 +477,8 @@ struct App : Palette {
         updateBars();
         enable(Prev, idle && selected(LineBox) > 0);
         enable(Next, idle && selected(LineBox) < lineCount());
-        caption(Example, allLines() ? L"Play all" : L"Hear example");
-        caption(ReviewSwitch, review ? L"Sentences" : L"Scores");
+        caption(Example, allLines() ? uiText(IDS_PLAY_ALL) : uiText(IDS_HEAR_EXAMPLE));
+        caption(ReviewSwitch, review ? uiText(IDS_SENTENCES) : uiText(IDS_SCORES));
         enable(ReviewSwitch, idle);
         enable(CheckMic, idle);
         enable(Replay, idle && !take.empty());
@@ -484,17 +487,18 @@ struct App : Palette {
         enable(Pause, running && !control.cancel);
         enable(Skip, running && !control.cancel);
         enable(End, running);
-        caption(Pause, paused ? L"Resume" : L"Pause");
+        caption(Pause, paused ? uiText(IDS_RESUME) : uiText(IDS_PAUSE));
         bool listening = job == Task::Record && control.phase == Phase::Listening && !control.submit;
-        caption(MainAction, listening        ? L"Submit reply"
-                            : busy           ? (study ? L"Stop" : L"Working\u2026")
-                            : running        ? (paused ? L"Retry turn" : L"Next turn\u2026")
-                            : silentReview() ? L"Try again"
+        caption(MainAction, listening        ? uiText(IDS_SUBMIT_REPLY)
+                            : busy           ? (study ? uiText(IDS_STOP) : uiText(IDS_WORKING))
+                            : running        ? (paused ? uiText(IDS_RETRY_TURN) : uiText(IDS_NEXT_TURN))
+                            : silentReview() ? uiText(IDS_TRY_AGAIN)
                             : study
-                                ? (take.empty() ? (allLines() ? L"Record all sentences" : L"Record my voice")
-                                                : L"Record again")
-                            : finished ? L"Practice again"
-                                       : L"Start conversation");
+                                ? (take.empty() ? (allLines() ? uiText(IDS_RECORD_ALL_SENTENCES)
+                                                   : uiText(IDS_RECORD_MY_VOICE))
+                                                : uiText(IDS_RECORD_AGAIN))
+                            : finished ? uiText(IDS_PRACTICE_AGAIN)
+                                       : uiText(IDS_START_CONVERSATION));
         enable(MainAction, job != Task::PrepareModels && !control.cancel &&
                                (listening || (busy && study) || (!busy && (!running || paused))));
         InvalidateRect(window, nullptr, FALSE);
@@ -552,8 +556,8 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         switch (msg) {
         case WM_GETMINMAXINFO: {
             auto mm = reinterpret_cast<MINMAXINFO *>(lp);
-            mm->ptMinTrackSize.x = app->px(800);
-            mm->ptMinTrackSize.y = app->px(520);
+            mm->ptMinTrackSize.x = app->px(UI_WINDOW_MIN_WIDTH);
+            mm->ptMinTrackSize.y = app->px(UI_WINDOW_MIN_HEIGHT);
             return 0;
         }
         case WM_ACTIVATEAPP:
@@ -594,11 +598,11 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_MEASUREITEM: {
             auto d = reinterpret_cast<MEASUREITEMSTRUCT *>(lp);
             if (d->CtlType == ODT_LISTBOX) {
-                d->itemHeight = app->px(40);
+                d->itemHeight = app->px(UI_LIST_ROW_START_HEIGHT);
                 return TRUE;
             }
             if (d->CtlType == ODT_COMBOBOX) {
-                d->itemHeight = app->px(34);
+                d->itemHeight = app->px(UI_DROPDOWN_LIST_ROW_HEIGHT);
                 return TRUE;
             }
             break;
@@ -643,7 +647,7 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return reinterpret_cast<LRESULT>(app->surfaceBrush);
         case WM_CLOSE:
             if (app->testActive())
-                app->incident("client_exit");
+                app->incident(INCIDENT_CLIENT_EXIT);
             app->control.cancel = true;
             app->settings(true);
             app->interrupt(App::After::Quit);
@@ -655,8 +659,8 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
     } catch (const exception &e) {
         if (app && app->testActive())
-            app->incident("request_error");
-        MessageBoxW(hwnd, wide(e.what()).c_str(), L"English practice", MB_ICONERROR);
+            app->incident(INCIDENT_REQUEST_ERROR);
+        MessageBoxW(hwnd, wide(e.what()).c_str(), uiText(IDS_MESSAGE_TITLE), MB_ICONERROR);
         if (msg == WM_CREATE)
             return -1;
         app->interrupt(App::After::Stop);
@@ -666,11 +670,11 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 void locateAssets() {
-    wchar_t file[32768];
-    if (!GetModuleFileNameW(nullptr, file, 32768))
+    wchar_t file[FILE_PATH_MAX_LETTERS];
+    if (!GetModuleFileNameW(nullptr, file, FILE_PATH_MAX_LETTERS))
         throw runtime_error("Cannot locate EnglishPractice.exe.");
     wstring root(file);
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < PARENT_FOLDERS_TO_SEARCH; i++) {
         size_t cut = root.find_last_of(L"\\/");
         if (cut == wstring::npos)
             break;
@@ -702,14 +706,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
         wstring input;
         if (argv && argc == 2) {
-            wchar_t path[32768];
+            wchar_t path[FILE_PATH_MAX_LETTERS];
             DWORD length = GetFullPathNameW(argv[1], _countof(path), path, NULL);
             if (length && length < _countof(path))
                 input = path;
         }
         if (argv)
             LocalFree(argv);
-        splash.step(10, L"Locating offline files...");
+        splash.step(STARTUP_PERCENT_FILES, uiText(IDS_LOCATING_OFFLINE_FILES));
         locateAssets();
         if (!LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32))
             throw runtime_error("Windows Rich Edit is unavailable.");
@@ -721,26 +725,26 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         cls.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_ENGLISH));
         if (!RegisterClassW(&cls))
             throw runtime_error("Window setup failed.");
-        splash.step(22, L"Setting up the window...");
+        splash.step(STARTUP_PERCENT_WINDOW, uiText(IDS_SETTING_UP_THE_WINDOW));
         App app(splash);
         HDC screen = GetDC(nullptr);
         app.dpi = GetDeviceCaps(screen, LOGPIXELSY);
         ReleaseDC(nullptr, screen);
         RECT work = {};
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-        wchar_t name[100] = {};
-        LoadStringW(instance, IDS_WINDOW_TITLE, name, 100);
+        wchar_t name[WINDOW_TITLE_BUFFER_LETTERS] = {};
+        LoadStringW(instance, IDS_WINDOW_TITLE, name, WINDOW_TITLE_BUFFER_LETTERS);
         auto h = CreateWindowExW(
             WS_EX_CONTROLPARENT, cls.lpszClassName, name, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-            CW_USEDEFAULT, CW_USEDEFAULT, min(app.px(1120), int(work.right - work.left)),
-            min(app.px(810), int(work.bottom - work.top)), nullptr, nullptr, instance, &app);
+            CW_USEDEFAULT, CW_USEDEFAULT, min(app.px(UI_WINDOW_START_WIDTH), int(work.right - work.left)),
+            min(app.px(UI_WINDOW_START_HEIGHT), int(work.bottom - work.top)), nullptr, nullptr, instance, &app);
         if (!h)
             return 1;
         auto icon = LoadImageW(instance, MAKEINTRESOURCEW(IDI_ENGLISH), IMAGE_ICON,
                                GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
         SendMessageW(h, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
-        app.setFullScreen(app.pref(L"FullScreen", 1) != 0, false);
-        splash.step(100, L"Ready");
+        app.setFullScreen(app.pref(SETTING_FULL_SCREEN, 1) != 0, false);
+        splash.step(STARTUP_PERCENT_READY, uiText(IDS_READY));
         splash.close();
         ShowWindow(h, app.display.fullScreen() && show == SW_SHOWMAXIMIZED ? SW_SHOWNORMAL : show);
         UpdateWindow(h);
@@ -749,7 +753,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         MSG msg = {};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             if (msg.message == WM_KEYDOWN && msg.wParam == VK_F11) {
-                if (!(msg.lParam & (1L << 30)))
+                if (!(msg.lParam & KEY_WAS_ALREADY_DOWN))
                     app.setFullScreen(!app.display.fullScreen());
                 continue;
             }
@@ -767,7 +771,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         }
         return int(msg.wParam);
     } catch (const exception &e) {
-        MessageBoxW(nullptr, wide(e.what()).c_str(), L"English practice", MB_ICONERROR);
+        MessageBoxW(nullptr, wide(e.what()).c_str(), uiText(IDS_MESSAGE_TITLE), MB_ICONERROR);
         return 1;
     }
 }

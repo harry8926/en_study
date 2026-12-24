@@ -21,22 +21,26 @@ void drawOption(DRAWITEMSTRUCT &d) {
     bool chosen = d.itemState & ODS_SELECTED;
     bool sidebar = sidebarOption(d.CtlID);
     fill(d.hDC, d.rcItem,
-         sidebar ? (chosen ? blend(navy, primaryFill, 65) : blend(navy, white, 8))
+         sidebar ? (chosen ? blend(navy, primaryFill, UI_SIDEBAR_LIST_SELECTED_PERCENT)
+                    : blend(navy, white, UI_SIDEBAR_LIST_ROW_PERCENT))
                  : (chosen ? tint : surface));
     RECT r = d.rcItem;
-    r.left += px(12);
-    r.right -= px(6);
+    r.left += px(UI_LIST_ROW_PADDING_LEFT);
+    r.right -= px(UI_LIST_ROW_PADDING_RIGHT);
     if (d.CtlID >= VoiceA && d.CtlID <= VoiceC) {
         if (english())
-            drawVoice(d.hDC, int(d.itemID), r.left, (r.top + r.bottom - px(28)) / 2, px(28));
+            drawVoice(d.hDC, int(d.itemID), r.left, (r.top + r.bottom - px(UI_AVATAR_SIZE)) / 2, px(UI_AVATAR_SIZE));
         else
-            drawSpeaker(d.hDC, d.CtlID - VoiceA, r.left, (r.top + r.bottom - px(28)) / 2, px(28));
-        r.left += px(38);
+            drawSpeaker(d.hDC, d.CtlID - VoiceA, r.left, (r.top + r.bottom - px(UI_AVATAR_SIZE)) / 2,
+                        px(UI_AVATAR_SIZE));
+        r.left += px(UI_LIST_ROW_AVATAR_SPACE);
     }
     if (d.CtlID == ThemeBox && d.itemID < _countof(themes)) {
         int y = (r.top + r.bottom) / 2;
-        fill(d.hDC, bounds(r.left, y - px(7), r.left + px(14), y + px(7)), themes[d.itemID].primaryFill);
-        r.left += px(24);
+        fill(d.hDC, bounds(r.left, y - px(UI_LIST_ROW_THEME_DOT_SIZE / 2),
+                           r.left + px(UI_LIST_ROW_THEME_DOT_SIZE), y + px(UI_LIST_ROW_THEME_DOT_SIZE / 2)),
+                           themes[d.itemID].primaryFill);
+        r.left += px(UI_THEME_DOT_TEXT_OFFSET);
     }
     auto old = SelectObject(d.hDC, chosen ? bold : normal);
     SetBkMode(d.hDC, TRANSPARENT);
@@ -47,12 +51,12 @@ void drawOption(DRAWITEMSTRUCT &d) {
         if (english())
             text += L"    " + voiceDescription(id) + L" / " + accentLabel(id);
         else if (language() == Language::Mandarin && id > 0)
-            text += L"    " + accentLabel(904 + id - 1);
+            text += L"    " + accentLabel(ENGLISH_VOICE_COUNT + id - 1);
         else
-            text += L"    Accent unknown";
+            text += uiText(IDS_VOICE_ACCENT_UNKNOWN);
     }
     if (d.CtlID >= ModelA && d.CtlID <= ModelC)
-        text += d.itemID == 0 ? L"    Various accents" : L"    US English";
+        text += d.itemID == 0 ? uiText(IDS_VOICE_VARIOUS_ACCENTS) : uiText(IDS_VOICE_US_ENGLISH);
     SelectObject(d.hDC, textFont(chosen ? bold : normal, text));
     DrawTextW(d.hDC, text.c_str(), -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     SelectObject(d.hDC, old);
@@ -74,32 +78,41 @@ void paintCheck(HWND check, HDC dc) {
     fill(dc, r, GetDlgCtrlID(check) == FullScreen ? paper : surface);
     bool enabled = IsWindowEnabled(check), on = enabled && checked(GetDlgCtrlID(check));
     bool focus = GetFocus() == check;
-    COLORREF track = !enabled ? blend(surface, muted, 15) : on ? primaryFill : blend(surface, ink, 15);
+    COLORREF track = !enabled ? blend(surface, muted, UI_SWITCH_OFF_COLOR_PERCENT)
+                     : on     ? primaryFill
+                              : blend(surface, ink, UI_SWITCH_OFF_COLOR_PERCENT);
     COLORREF border = enabled && (focus || hot == check) ? accent : enabled ? track : outline;
-    box(dc, 1, 1, 62, 24, 12, border);
-    box(dc, 3, 3, 58, 20, 10, track);
+    box(dc, 1, 1, UI_SWITCH_WIDTH, UI_SWITCH_HEIGHT, UI_SWITCH_HEIGHT / 2, border);
+    box(dc, 1 + UI_SWITCH_BORDER_THICKNESS, 1 + UI_SWITCH_BORDER_THICKNESS,
+        UI_SWITCH_WIDTH - 2 * UI_SWITCH_BORDER_THICKNESS,
+        UI_SWITCH_HEIGHT - 2 * UI_SWITCH_BORDER_THICKNESS, UI_SWITCH_HEIGHT / 2 - UI_SWITCH_BORDER_THICKNESS, track);
     if (enabled) {
-        box(dc, on ? 42 : 5, 5, 16, 16, 8, on ? white : ink);
-        label(dc, on ? 10 : 26, 0, 33, 26, on ? L"ON" : L"OFF", smallFont, on ? white : ink);
+        box(dc, UI_SWITCH_KNOB_LEFT(on), UI_SWITCH_KNOB_TOP, UI_SWITCH_KNOB_SIZE, UI_SWITCH_KNOB_SIZE,
+            UI_SWITCH_KNOB_SIZE / 2, on ? white : ink);
+        label(dc, UI_SWITCH_ON_OFF_TEXT_LEFT(on), 0, UI_SWITCH_ON_OFF_TEXT_WIDTH, UI_SWITCH_TEXT_HEIGHT,
+              on ? uiText(IDS_ON) : uiText(IDS_OFF), smallFont,
+              on ? white : ink);
     } else {
-        label(dc, 7, 0, 53, 26, L"Disabled", smallFont, muted);
+        label(dc, UI_SWITCH_DISABLED_TEXT_LEFT, 0, UI_SWITCH_DISABLED_TEXT_WIDTH, UI_SWITCH_TEXT_HEIGHT,
+              uiText(IDS_DISABLED), smallFont, muted);
     }
-    wchar_t text[96] = {};
-    GetWindowTextW(check, text, 96);
-    label(dc, 70, 0, MulDiv(r.right, 96, dpi) - 70, 26, text, normal,
+    wchar_t text[CAPTION_BUFFER_LETTERS] = {};
+    GetWindowTextW(check, text, CAPTION_BUFFER_LETTERS);
+    label(dc, UI_SWITCH_CAPTION_LEFT, 0, TO_LOGICAL(r.right) - UI_SWITCH_CAPTION_LEFT,
+          UI_SWITCH_TEXT_HEIGHT, text, normal,
           !enabled ? muted
           : focus  ? accent
                    : ink);
 }
 
 COLORREF controlBorder(bool enabled) const {
-    return enabled ? blend(outline, accent, 32) : outline;
+    return enabled ? blend(outline, accent, UI_BUTTON_BORDER_PERCENT) : outline;
 }
 
 void paintCombo(HWND combo, HDC dc) {
     RECT r;
     GetClientRect(combo, &r);
-    int w = MulDiv(r.right, 96, dpi), h = MulDiv(r.bottom, 96, dpi), id = GetDlgCtrlID(combo);
+    int w = TO_LOGICAL(r.right), h = TO_LOGICAL(r.bottom), id = GetDlgCtrlID(combo);
     int index = selected(id);
     bool focus = GetFocus() == combo, enabled = IsWindowEnabled(combo);
     bool expanded = SendMessageW(combo, CB_GETDROPPEDSTATE, 0, 0) != 0;
@@ -108,43 +121,49 @@ void paintCombo(HWND combo, HDC dc) {
     bool card = id == IpaSource || id == DefaultRole || id == Timer || id == Evaluation || id == RoomList ||
                 (id >= VoiceA && id <= VoiceC) || (id >= ModelA && id <= ModelC);
     fill(dc, r, sidebar ? navy : card ? surface : paper);
-    int border = focus ? 2 : 1;
-    COLORREF edge = highlighted ? accent : controlBorder(enabled), face = !enabled ? blend(surface, muted, 8)
+    int border = focus ? UI_FOCUS_BORDER_THICKNESS : UI_BORDER_THICKNESS;
+    COLORREF edge = highlighted ? accent : controlBorder(enabled), face = !enabled ? blend(surface, muted,
+                                                  UI_DROPDOWN_DISABLED_PERCENT)
                                                                           : highlighted ? tint
                                                                                         : surface;
     COLORREF foreground = enabled ? ink : muted, arrow = enabled ? accent : muted;
     if (sidebar) {
-        edge = highlighted ? lavender : blend(navy, white, enabled ? 26 : 12);
-        face = highlighted ? blend(navy, primaryFill, 45) : blend(navy, white, enabled ? 10 : 4);
-        foreground = enabled ? white : blend(navy, white, 52);
+        edge = highlighted ? lavender : blend(navy, white, UI_SIDEBAR_DROPDOWN_BORDER_PERCENT(enabled));
+        face = highlighted ? blend(navy, primaryFill, UI_SIDEBAR_SELECTED_PERCENT)
+                           : blend(navy, white, UI_SIDEBAR_DROPDOWN_FILL_PERCENT(enabled));
+        foreground = enabled ? white : blend(navy, white, UI_SIDEBAR_DROPDOWN_DISABLED_TEXT_PERCENT);
         arrow = enabled ? lavender : foreground;
     }
-    box(dc, 0, 0, w - 1, h - 1, 11, edge);
-    box(dc, border, border, w - 1 - 2 * border, h - 1 - 2 * border, 11 - border, face);
-    int x = 13;
+    box(dc, 0, 0, w - 1, h - 1, UI_BUTTON_CORNER, edge);
+    box(dc, border, border, w - 1 - 2 * border, h - 1 - 2 * border, UI_BUTTON_CORNER - border, face);
+    int x = UI_DROPDOWN_TEXT_LEFT;
     if (id >= VoiceA && id <= VoiceC) {
         if (english())
-            drawVoice(dc, index, px(8), (r.bottom - px(28)) / 2, px(28));
+            drawVoice(dc, index, px(UI_DROPDOWN_AVATAR_LEFT), (r.bottom - px(UI_AVATAR_SIZE)) / 2, px(UI_AVATAR_SIZE));
         else
-            drawSpeaker(dc, id - VoiceA, px(8), (r.bottom - px(28)) / 2, px(28));
-        x = 43;
+            drawSpeaker(dc, id - VoiceA, px(UI_DROPDOWN_AVATAR_LEFT), (r.bottom - px(UI_AVATAR_SIZE)) / 2,
+                        px(UI_AVATAR_SIZE));
+        x = UI_DROPDOWN_TEXT_LEFT_AFTER_AVATAR;
     }
     if (id == ThemeBox) {
-        box(dc, x, h / 2 - 8, 16, 16, 8, primaryFill);
-        x += 24;
+        box(dc, x, h / 2 - UI_THEME_DOT_SIZE / 2, UI_THEME_DOT_SIZE, UI_THEME_DOT_SIZE, UI_THEME_DOT_SIZE / 2,
+            primaryFill);
+        x += UI_THEME_DOT_TEXT_OFFSET;
     }
     wstring text = id == LineBox
-                       ? (index == lineCount() ? wstring(L"All sentences")
-                                               : L"Line " + num(index + 1) + L" of " + num(lineCount()))
+                       ? (index == lineCount() ? wstring(uiText(IDS_ALL_SENTENCES))
+                                               : uiText(IDS_LINE_NUMBER) + num(index + 1)
+                                                   + uiText(IDS_NUMBER_OF_TOTAL) + num(lineCount()))
                        : optionText(combo, index);
-    label(dc, x, 0, w - x - 32, h, text, id == Evaluation ? normal : bold, foreground);
+    label(dc, x, 0, w - x - UI_DROPDOWN_ARROW_SPACE, h, text, id == Evaluation ? normal : bold, foreground);
     Gdiplus::Graphics g(dc);
-    g.ScaleTransform(dpi / 96.f, dpi / 96.f);
+    g.ScaleTransform(UI_SCALE, UI_SCALE);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     Gdiplus::Pen pen(rgb(arrow), 2.f);
     int y = h / 2, delta = expanded ? -2 : 2;
-    g.DrawLine(&pen, w - 24, y - delta, w - 19, y + delta);
-    g.DrawLine(&pen, w - 19, y + delta, w - 14, y - delta);
+    const int tip = w - UI_DROPDOWN_ARROW_RIGHT;
+    g.DrawLine(&pen, tip - UI_DROPDOWN_ARROW_HALF_WIDTH, y - delta, tip, y + delta);
+    g.DrawLine(&pen, tip, y + delta, tip + UI_DROPDOWN_ARROW_HALF_WIDTH, y - delta);
 }
 
 // Keep the system list popup, keyboard, focus and selection behavior.

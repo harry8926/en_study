@@ -6,14 +6,14 @@ void create(HWND h) {
     HDC dc = GetDC(h);
     dpi = GetDeviceCaps(dc, LOGPIXELSY);
     ReleaseDC(h, dc);
-    smallFont = font(12, 600);
-    brand = font(17, 600);
-    normal = font(15, 400);
-    bold = font(15, 600);
-    large = font(23, 600);
-    title = font(27, 600);
+    smallFont = font(UI_FONT_SMALL_SIZE, UI_FONT_SMALL_WEIGHT);
+    brand = font(UI_FONT_HEADING_SIZE, UI_FONT_HEADING_WEIGHT);
+    normal = font(UI_FONT_NORMAL_SIZE, UI_FONT_NORMAL_WEIGHT);
+    bold = font(UI_FONT_BOLD_SIZE, UI_FONT_BOLD_WEIGHT);
+    large = font(UI_FONT_LARGE_SIZE, UI_FONT_LARGE_WEIGHT);
+    title = font(UI_FONT_TITLE_SIZE, UI_FONT_TITLE_WEIGHT);
     setupHanFonts();
-    startup.step(35, L"Reading lessons...");
+    startup.step(STARTUP_PERCENT_LESSONS, uiText(IDS_READING_LESSONS));
     units = readUnits(Language::English, projectDir() + "materials");
     conversations = readConversations(Language::English, projectDir() + "materials");
     speech.reset(new Speech);
@@ -26,67 +26,67 @@ void create(HWND h) {
     loadIncidents(ini);
     ini += L"\\English.ini";
     auto button = [&](int id, const wchar_t *text) { add(id, L"BUTTON", text, BS_OWNERDRAW); };
-    compact = compactChoice = pref(L"CompactSidebar", 0) != 0;
-    left = compact ? 96 : 278;
-    button(SidebarToggle, compact ? L"Expand sidebar" : L"Collapse sidebar");
-    startup.step(48, L"Checking license...");
+    compact = compactChoice = pref(SETTING_SMALL_SIDEBAR, 0) != 0;
+    left = UI_PAGE_LEFT(compact);
+    button(SidebarToggle, compact ? uiText(IDS_EXPAND_SIDEBAR) : uiText(IDS_COLLAPSE_SIDEBAR));
+    startup.step(STARTUP_PERCENT_LICENSE, uiText(IDS_CHECKING_LICENSE));
     checkLicense();
-    startup.step(62, L"Creating controls...");
-    button(PickEnglish, L"English");
-    button(PickRussian, L"Russian");
-    button(PickChinese, L"Mandarin Chinese");
-    button(PickLicense, L"Manage license");
-    button(LanguageBox, L"Choose language");
-    button(LicensePage, L"License");
-    button(CopyId, L"Copy ID");
-    button(ModelRequest, L"Export model request");
-    button(Activate, L"Open license file");
-    button(ContinuePractice, L"Continue practice");
+    startup.step(STARTUP_PERCENT_CONTROLS, uiText(IDS_CREATING_CONTROLS));
+    button(PickEnglish, uiText(IDS_ENGLISH));
+    button(PickRussian, uiText(IDS_RUSSIAN));
+    button(PickChinese, uiText(IDS_MANDARIN_CHINESE));
+    button(PickLicense, uiText(IDS_MANAGE_LICENSE));
+    button(LanguageBox, uiText(IDS_CHOOSE_LANGUAGE));
+    button(LicensePage, uiText(IDS_LICENSE));
+    button(CopyId, uiText(IDS_COPY_ID));
+    button(ModelRequest, uiText(IDS_EXPORT_MODEL_REQUEST));
+    button(Activate, uiText(IDS_OPEN_LICENSE_FILE));
+    button(ContinuePractice, uiText(IDS_CONTINUE_PRACTICE));
     add(InstallId, L"EDIT", entitlement.id().c_str(), ES_AUTOHSCROLL | ES_READONLY);
-    button(RoomDetails, L"Show details");
-    button(RoomPrevious, L"Previous");
-    button(RoomNext, L"Next");
+    button(RoomDetails, uiText(IDS_SHOW_DETAILS));
+    button(RoomPrevious, uiText(IDS_PREVIOUS));
+    button(RoomNext, uiText(IDS_NEXT));
     add(RoomReport, L"EDIT", L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL);
-    button(TestRoom, L"Test room");
-    button(RoomAction, L"Sign in");
-    button(RoomBack, L"Sign out");
-    button(RoomLibrary, L"Study materials");
-    button(RoomRefresh, L"Refresh");
-    button(RoomPassword, L"Change password");
-    button(Devices, L"Check devices");
+    button(TestRoom, uiText(IDS_TEST_ROOM));
+    button(RoomAction, uiText(IDS_SIGN_IN));
+    button(RoomBack, uiText(IDS_SIGN_OUT));
+    button(RoomLibrary, uiText(IDS_STUDY_MATERIALS));
+    button(RoomRefresh, uiText(IDS_REFRESH));
+    button(RoomPassword, uiText(IDS_CHANGE_PASSWORD));
+    button(Devices, uiText(IDS_CHECK_DEVICES));
     add(ServerUrl, L"EDIT", L"", ES_AUTOHSCROLL);
     add(StudentName, L"EDIT", L"", ES_AUTOHSCROLL);
     add(StudentPass, L"EDIT", L"", ES_AUTOHSCROLL | ES_PASSWORD);
-    SendMessageW(get(ServerUrl), EM_SETLIMITTEXT, 500, 0);
-    SendMessageW(get(StudentName), EM_SETLIMITTEXT, 40, 0);
+    SendMessageW(get(ServerUrl), EM_SETLIMITTEXT, SERVER_URL_MAX_LETTERS, 0);
+    SendMessageW(get(StudentName), EM_SETLIMITTEXT, USERNAME_MAX_LETTERS, 0);
     add(UserName, L"EDIT", L"", ES_AUTOHSCROLL);
-    SendMessageW(get(UserName), EM_SETLIMITTEXT, 40, 0);
-    SendMessageW(get(StudentPass), EM_SETLIMITTEXT, 128, 0);
-    button(Anna, L"Anna");
-    button(Ben, L"Ben");
-    button(Clara, L"Clara");
-    button(Options, L"Settings");
-    button(Done, L"Save settings");
+    SendMessageW(get(UserName), EM_SETLIMITTEXT, LEARNER_NAME_MAX_LETTERS, 0);
+    SendMessageW(get(StudentPass), EM_SETLIMITTEXT, PASSWORD_MAX_LETTERS, 0);
+    button(Anna, uiText(IDS_ANNA));
+    button(Ben, uiText(IDS_BEN));
+    button(Clara, uiText(IDS_CLARA));
+    button(Options, uiText(IDS_SETTINGS));
+    button(Done, uiText(IDS_SAVE_SETTINGS));
     for (int i = 0; i < UnitSlots; ++i)
         button(FirstUnit + i, L"");
     for (int i = 0; i < GradeCount; ++i)
-        button(FirstGrade + i, (L"Grade " + num(i + 1)).c_str());
+        button(FirstGrade + i, (uiText(IDS_GRADE_NUMBER) + num(i + 1)).c_str());
     for (int i = 0; i < UnitSlots; ++i)
         button(FirstCard + i, L"");
     add(SentenceList, L"LISTBOX", L"",
         WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS);
-    button(CustomSentence, L"My sentence");
+    button(CustomSentence, uiText(IDS_MY_SENTENCE));
     add(CustomText, L"EDIT", L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL);
-    button(CheckMic, L"Check microphone");
-    button(CueBack, L"Previous line");
-    button(CueNext, L"Next line");
-    button(ReviewSwitch, L"Sentences");
-    button(PersonScore, L"Score");
-    button(ScoreDetails, L"Show details");
-    button(Home, L"Home");
-    button(StudyBack, L"Back");
-    button(Study, L"Study");
-    button(Talk, L"Conversation");
+    button(CheckMic, uiText(IDS_CHECK_MICROPHONE));
+    button(CueBack, uiText(IDS_PREVIOUS_LINE));
+    button(CueNext, uiText(IDS_NEXT_LINE));
+    button(ReviewSwitch, uiText(IDS_SENTENCES));
+    button(PersonScore, uiText(IDS_SCORE));
+    button(ScoreDetails, uiText(IDS_SHOW_DETAILS));
+    button(Home, uiText(IDS_HOME));
+    button(StudyBack, uiText(IDS_BACK));
+    button(Study, uiText(IDS_STUDY));
+    button(Talk, uiText(IDS_CONVERSATION));
     int hiddenLists[] = {UnitBox, Role};
     for (size_t q = 0; q < _countof(hiddenLists); ++q) {
         int id = hiddenLists[q];
@@ -102,103 +102,104 @@ void create(HWND h) {
         COMBOBOXINFO popup = {sizeof(popup)};
         if (GetComboBoxInfo(combo, &popup) && popup.hwndList)
             attachScrollBar(popup.hwndList);
-        SendMessageW(combo, CB_SETITEMHEIGHT, 0, px(34));
-        SendMessageW(combo, CB_SETITEMHEIGHT, WPARAM(-1), px(36));
-        if (!SetWindowSubclass(combo, controlProc, 1, reinterpret_cast<DWORD_PTR>(this)))
+        SendMessageW(combo, CB_SETITEMHEIGHT, 0, px(UI_DROPDOWN_LIST_ROW_HEIGHT));
+        SendMessageW(combo, CB_SETITEMHEIGHT, WPARAM(-1), px(UI_DROPDOWN_CLOSED_ROW_HEIGHT));
+        if (!SetWindowSubclass(combo, controlProc, HOOK_BEHAVIOR, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to theme selection control.");
     }
-    SendMessageW(get(LineBox), CB_SETDROPPEDWIDTH, px(510), 0);
-    SendMessageW(get(WordBox), CB_SETDROPPEDWIDTH, px(210), 0);
+    SendMessageW(get(LineBox), CB_SETDROPPEDWIDTH, px(UI_LINE_LIST_WIDTH), 0);
+    SendMessageW(get(WordBox), CB_SETDROPPEDWIDTH, px(UI_WORD_LIST_WIDTH), 0);
     for (size_t k = 0; k < _countof(themes); ++k)
         item(ThemeBox, themes[k].name);
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < SPEAKER_COUNT; ++i) {
         item(DefaultRole, wide(names[i]));
-        item(ModelA + i, L"LibriTTS High");
-        SendMessageW(get(ModelA + i), CB_SETDROPPEDWIDTH, px(340), 0);
-        item(ModelA + i, L"Lessac Medium");
-        item(ModelA + i, L"Ryan Medium");
+        item(ModelA + i, uiText(IDS_LIBRITTS_HIGH));
+        SendMessageW(get(ModelA + i), CB_SETDROPPEDWIDTH, px(UI_VOICE_MODEL_LIST_WIDTH), 0);
+        item(ModelA + i, uiText(IDS_LESSAC_MEDIUM));
+        item(ModelA + i, uiText(IDS_RYAN_MEDIUM));
     }
-    item(AudioSource, L"Automatic");
-    item(AudioSource, L"Voice only");
-    item(StudyProgress, L"Manual");
-    item(StudyProgress, L"Automatic");
-    item(StudyProgress, L"Pass score");
-    for (int i = 1; i <= 30; ++i)
+    item(AudioSource, uiText(IDS_AUTOMATIC));
+    item(AudioSource, uiText(IDS_VOICE_ONLY));
+    item(StudyProgress, uiText(IDS_MANUAL));
+    item(StudyProgress, uiText(IDS_AUTOMATIC));
+    item(StudyProgress, uiText(IDS_PASS_SCORE));
+    for (int i = 1; i <= STUDY_DELAY_MAX_SECONDS; ++i)
         item(StudyDelay, num(i) + L" s");
-    for (int i = 1; i <= 10; ++i)
+    for (int i = 1; i <= STUDY_GOAL_MAX_POINTS; ++i)
         item(StudyGoal, num(i) + L" / 10");
-    item(IpaSource, L"CMUdict + fallback");
-    item(IpaSource, L"eSpeak NG");
+    item(IpaSource, uiText(IDS_CMUDICT_FALLBACK));
+    item(IpaSource, uiText(IDS_ESPEAK_NG));
     // Populate only the selected language after leaving the picker.
     int numericInputs[] = {Seconds, Speed, Volume};
     for (size_t q = 0; q < _countof(numericInputs); ++q) {
         int id = numericInputs[q];
         add(id, L"EDIT", L"", ES_NUMBER | ES_CENTER | ES_AUTOHSCROLL);
-        SendMessageW(get(id), EM_SETLIMITTEXT, 4, 0);
+        SendMessageW(get(id), EM_SETLIMITTEXT, NUMBER_FIELD_MAX_DIGITS, 0);
     }
-    add(HideBots, L"BUTTON", L"Listen only \u00b7 hide bot script", BS_AUTOCHECKBOX);
-    add(HideMine, L"BUTTON", L"Hide my script", BS_AUTOCHECKBOX);
-    add(HideStudy, L"BUTTON", L"Hide list pronunciation", BS_AUTOCHECKBOX);
-    add(UseMyVoices, L"BUTTON", L"Use my voices", BS_AUTOCHECKBOX);
-    add(BotFirst, L"BUTTON", L"Show bot script first", BS_AUTOCHECKBOX);
-    add(MineFirst, L"BUTTON", L"Show my script first", BS_AUTOCHECKBOX);
-    add(EnablePrepare, L"BUTTON", L"Preparing", BS_AUTOCHECKBOX);
-    add(GenerateAhead, L"BUTTON", L"Generate audio ahead", BS_AUTOCHECKBOX);
-    button(Prepare, L"Prepare");
-    add(FullScreen, L"BUTTON", L"Full screen", BS_AUTOCHECKBOX);
+    add(HideBots, L"BUTTON", uiText(IDS_LISTEN_ONLY_HIDE_BOT_SCRIPT), BS_AUTOCHECKBOX);
+    add(HideMine, L"BUTTON", uiText(IDS_HIDE_MY_SCRIPT), BS_AUTOCHECKBOX);
+    add(HideStudy, L"BUTTON", uiText(IDS_HIDE_LIST_PRONUNCIATION), BS_AUTOCHECKBOX);
+    add(UseMyVoices, L"BUTTON", uiText(IDS_USE_MY_VOICES), BS_AUTOCHECKBOX);
+    add(BotFirst, L"BUTTON", uiText(IDS_SHOW_BOT_SCRIPT_FIRST), BS_AUTOCHECKBOX);
+    add(MineFirst, L"BUTTON", uiText(IDS_SHOW_MY_SCRIPT_FIRST), BS_AUTOCHECKBOX);
+    add(EnablePrepare, L"BUTTON", uiText(IDS_PREPARING), BS_AUTOCHECKBOX);
+    add(GenerateAhead, L"BUTTON", uiText(IDS_GENERATE_AUDIO_AHEAD), BS_AUTOCHECKBOX);
+    button(Prepare, uiText(IDS_PREPARE));
+    add(FullScreen, L"BUTTON", uiText(IDS_FULL_SCREEN), BS_AUTOCHECKBOX);
     int toggles[] = {HideBots, HideMine,  HideStudy,     UseMyVoices,
                      BotFirst, MineFirst, EnablePrepare, FullScreen, GenerateAhead};
     for (size_t q = 0; q < _countof(toggles); ++q) {
         int id = toggles[q];
-        if (!SetWindowSubclass(get(id), controlProc, 1, reinterpret_cast<DWORD_PTR>(this)))
+        if (!SetWindowSubclass(get(id), controlProc, HOOK_BEHAVIOR, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to theme checkbox.");
     }
-    button(Prev, L"Previous sentence");
-    button(Next, L"Next sentence");
-    button(Example, L"Hear example");
-    button(Replay, L"My voice");
-    button(WordPlay, L"Play word");
-    button(PickMP3, L"Reference MP3...");
-    button(OpenWave, L"Open WAV\u2026");
-    button(MainAction, L"Record");
-    button(Pause, L"Pause");
-    button(Skip, L"Skip turn");
-    button(End, L"End");
+    button(Prev, uiText(IDS_PREVIOUS_SENTENCE));
+    button(Next, uiText(IDS_NEXT_SENTENCE));
+    button(Example, uiText(IDS_HEAR_EXAMPLE));
+    button(Replay, uiText(IDS_MY_VOICE));
+    button(WordPlay, uiText(IDS_PLAY_WORD));
+    button(PickMP3, uiText(IDS_REFERENCE_MP3));
+    button(OpenWave, uiText(IDS_OPEN_WAV));
+    button(MainAction, uiText(IDS_RECORD));
+    button(Pause, uiText(IDS_PAUSE));
+    button(Skip, uiText(IDS_SKIP_TURN));
+    button(End, uiText(IDS_END));
     for (int id = ReviewChat; id <= ReviewScores; ++id) {
         add(id, L"STATIC", L"", SS_NOTIFY | WS_VSCROLL);
-        if (!SetWindowSubclass(get(id), reviewProc, 1, reinterpret_cast<DWORD_PTR>(this)))
+        if (!SetWindowSubclass(get(id), reviewProc, HOOK_BEHAVIOR, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to create conversation review.");
     }
     for (int id = PageScroll; id <= UnitScroll; ++id) {
         add(id, L"STATIC", L"", SS_NOTIFY | WS_VSCROLL);
         SetWindowLongPtrW(get(id), GWL_STYLE, GetWindowLongPtrW(get(id), GWL_STYLE) & ~LONG_PTR(WS_TABSTOP));
-        if (!SetWindowSubclass(get(id), pageScrollProc, 1, reinterpret_cast<DWORD_PTR>(this)))
+        if (!SetWindowSubclass(get(id), pageScrollProc, HOOK_BEHAVIOR, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to create page scrolling.");
     }
     add(Results, L"RICHEDIT50W", L"",
         ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL | ES_NOHIDESEL);
-    SendMessageW(get(ThemeBox), CB_SETCURSEL, bounded(pref(L"Theme", 0), 0, int(_countof(themes)) - 1), 0);
-    SendMessageW(get(Results), EM_EXLIMITTEXT, 0, 1000000);
+    SendMessageW(get(ThemeBox), CB_SETCURSEL, bounded(pref(SETTING_THEME, 0), 0, int(_countof(themes)) - 1), 0);
+    SendMessageW(get(Results), EM_EXLIMITTEXT, 0, RESULT_TEXT_MAX_LETTERS);
     int i = 0;
     for (size_t k = 0; k < units.size(); ++k)
         item(UnitBox, num(++i) + L"   " + wide(units[k].title));
-    const wchar_t *roles[] = {L"A   \u00b7   Anna", L"B   \u00b7   Ben", L"C   \u00b7   Clara"};
+    const wchar_t *roles[] = {uiText(IDS_ROLE_ANNA), uiText(IDS_ROLE_BEN), uiText(IDS_ROLE_CLARA)};
     for (size_t q = 0; q < _countof(roles); ++q) {
         const wchar_t *s = roles[q];
         item(Role, s);
     }
-    const wchar_t *evaluations[] = {L"Word match", L"Basic pronunciation", L"Advanced pronunciation"};
+    const wchar_t *evaluations[] = {uiText(IDS_WORD_MATCH), uiText(IDS_BASIC_PRONUNCIATION),
+                                    uiText(IDS_ADVANCED_PRONUNCIATION)};
     for (size_t q = 0; q < _countof(evaluations); ++q) {
         const wchar_t *s = evaluations[q];
         item(Evaluation, s);
     }
-    const wchar_t *timers[] = {L"Auto", L"Fixed", L"No limit"};
+    const wchar_t *timers[] = {uiText(IDS_AUTO), uiText(IDS_FIXED), uiText(IDS_NO_LIMIT)};
     for (size_t q = 0; q < _countof(timers); ++q) {
         const wchar_t *s = timers[q];
         item(Timer, s);
     }
-    startup.step(85, L"Applying preferences...");
+    startup.step(STARTUP_PERCENT_PREFERENCES, uiText(IDS_APPLYING_PREFERENCES));
     const int scrolling[] = {RoomReport, SentenceList, CustomText, ReviewChat, ReviewScores, Results, PageScroll, UnitScroll};
     for (size_t i = 0; i < _countof(scrolling); ++i)
         attachScrollBar(get(scrolling[i]));
@@ -207,5 +208,5 @@ void create(HWND h) {
     applyTheme();
     populateLines();
     reset();
-    SetTimer(window, 1, 50, nullptr);
+    SetTimer(window, 1, SCREEN_TIMER_MS, nullptr);
 }

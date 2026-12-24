@@ -347,6 +347,22 @@ The editor uses button rectangles as layout guides. At startup [designer.inl](cl
 
 The Resource Editor previews the layout. The running app draws the themed controls, section labels, dynamic captions, lesson cards, compact sidebar, message bubbles and score graphics in C++. For new controls, add a resource ID in [resource.h](client/resource.h), create the live control in [create_controls.inl](client/src/ui/create_controls.inl), map it in `loadDesigns()` and place it with `placeDesigned()`.
 
+### Change sizes, positions and colors in code
+
+[ui_metrics.h](client/src/ui/ui_metrics.h) names the main sizes and positions with macros, grouped by window, sidebar, buttons, cards, switches, dropdowns, Settings, lessons and Test room (`UI_ROOM_`). Change a value there and rebuild the client.
+
+| To change | Edit |
+| --- | --- |
+| Smallest window | `UI_WINDOW_MIN_WIDTH`, `UI_WINDOW_MIN_HEIGHT` |
+| Rounded corners of buttons | `UI_BUTTON_CORNER` |
+| Size of the number box on a unit card | `UI_UNIT_CARD_NUMBER_SIZE` |
+| Height of the Practice panel in Settings | `UI_PRACTICE_PANEL_HEIGHT` |
+
+- `_TOP`, `_LEFT`, `_BOTTOM` and `_RIGHT` are distances in logical pixels. `_PERCENT` is the strength of a color mix. `_CORNER` is a corner radius.
+- Controls from `EnglishPractice.rc` keep their position there. If you move one, also move its label in `ui_metrics.h`.
+- Theme colors are in [themes.h](client/src/ui/themes.h).
+- To give a new button an existing look, add it to a group at the top of [buttons.inl](client/src/ui/buttons.inl), such as `IS_MAIN_BUTTON` or `IS_SIDEBAR_BUTTON`.
+
 ## Choose a theme
 
 Open **Settings → Theme** in the upper right. Choose **Light** (default), **Dark**, **Ocean**, **Forest** or **Rose**. The app applies and remembers the selection immediately in `%LOCALAPPDATA%\VoiceNotes\English.ini`. Click **Save settings** to return to practice. Changing colors keeps your current recording and scores.

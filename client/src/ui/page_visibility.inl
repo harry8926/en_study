@@ -13,10 +13,10 @@ void updatePage(bool idle) {
                 continue;
             show(id, onLicense && id >= InstallId && id <= ContinuePractice);
         }
-        caption(ContinuePractice, L"Back to languages");
+        caption(ContinuePractice, uiText(IDS_BACK_TO_LANGUAGES));
         return;
     }
-    caption(ContinuePractice, L"Continue practice");
+    caption(ContinuePractice, uiText(IDS_CONTINUE_PRACTICE));
     show(SidebarToggle, !narrow());
     show(Home, true);
     show(StudyBack, hasBack());
@@ -62,37 +62,44 @@ void updatePage(bool idle) {
     enable(PickMP3, idle);
     show(CustomSentence, (study && browse) || (lesson && !quiet && customStudy()));
     enable(CustomSentence, idle);
-    caption(CustomSentence, customStudy() ? L"Edit sentence" : L"My sentence");
+    caption(CustomSentence, customStudy() ? uiText(IDS_EDIT_SENTENCE) : uiText(IDS_MY_SENTENCE));
     show(CustomText, lesson && customStudy() && !review);
     show(SentenceList, lesson && !review && !customStudy());
-    place(ReviewSwitch, left + span() - 146, quiet ? 34 : panel() + 8, 130, 36);
+    place(ReviewSwitch, left + span() - UI_REVIEW_BUTTON_RIGHT, quiet ? UI_HEADER_BUTTON_TOP : panel()
+          + UI_PANEL_BUTTON_OFFSET,
+          UI_REVIEW_BUTTON_WIDTH, UI_HEADER_BUTTON_HEIGHT);
     show(ReviewSwitch, lesson && (silent || !take.empty()));
     bool scored = (lesson && review) || (!study && finished && !editing && !onLicense && !room.visible);
     bool conversation = !study && (running || finished) && !editing && !onLicense && !room.visible;
     show(PersonScore, conversation);
     if (conversation) {
-        place(PersonScore, left + span() - (finished ? 334 : 184), 34, 178, 36);
-        wstring score = L"Score";
+        place(PersonScore, left + span() - UI_SCORE_BUTTON_RIGHT(finished), UI_HEADER_BUTTON_TOP, UI_SCORE_BUTTON_WIDTH,
+              UI_HEADER_BUTTON_HEIGHT);
+        wstring score = uiText(IDS_SCORE);
         if (showingScore)
             // Leave room for the score on the button.
-            score = (learnerName().size() > 9 ? learnerName().substr(0, 8) + L"\u2026" : learnerName()) + L"   " +
-                    (scores.empty() ? wstring(L"No replies") : points(average(scores)));
+            score = (learnerName().size() > SCORE_BUTTON_NAME_MAX_LETTERS
+                     ? learnerName().substr(0, SCORE_BUTTON_NAME_MAX_LETTERS - 1) + L"\u2026"
+                     : learnerName()) + L"   " +
+                    (scores.empty() ? wstring(uiText(IDS_NO_REPLIES)) : points(average(scores)));
         caption(PersonScore, score.c_str());
     }
     show(ScoreDetails, scored);
     if (scored) {
-        place(ScoreDetails, left + span() - (study ? 298 : 146), study && !quiet ? panel() + 8 : 34, 140, 36);
+        place(ScoreDetails, left + span() - (study ? UI_DETAILS_BUTTON_RIGHT_BESIDE_REVIEW : UI_DETAILS_BUTTON_RIGHT),
+              study && !quiet ? panel() + UI_PANEL_BUTTON_OFFSET : UI_HEADER_BUTTON_TOP,
+                  UI_DETAILS_BUTTON_WIDTH, UI_HEADER_BUTTON_HEIGHT);
         caption(ScoreDetails, (quiet   ? expanded
                                : study ? detailRun
                                        : showingScore && expanded)
-                                  ? L"Hide details"
-                                  : L"Show details");
+                                  ? uiText(IDS_HIDE_DETAILS)
+                                  : uiText(IDS_SHOW_DETAILS));
         enable(ScoreDetails, idle);
     }
     enable(LicensePage, idle);
-    wstring state = entitlement.activated()         ? L"License active"
-                    : entitlement.protectedModels() ? L"Activate models"
-                                                    : L"Trial  " + entitlement.status();
+    wstring state = entitlement.activated()         ? uiText(IDS_LICENSE_ACTIVE)
+                    : entitlement.protectedModels() ? uiText(IDS_ACTIVATE_MODELS)
+                                                    : uiText(IDS_TRIAL_DAYS) + entitlement.status();
     caption(LicensePage, state.c_str());
     refreshSidebar();
     show(InstallId, onLicense);
@@ -117,7 +124,7 @@ void updatePage(bool idle) {
     if (settingsOpen)
         updateScriptSwitches();
     enable(UseMyVoices, english());
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < SPEAKER_COUNT; i++) {
         show(ModelA + i, settingsOpen && english());
         show(VoiceA + i, settingsOpen && (!english() || selected(ModelA + i) == 0));
         InvalidateRect(get(ModelA + i), NULL, FALSE);
@@ -162,7 +169,7 @@ void updatePage(bool idle) {
     }
     show(Role, false);
     if (preparing()) {
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < SPEAKER_COUNT; ++i)
             enable(Anna + i, idle && hasRole(i));
         enable(Evaluation, idle);
     }

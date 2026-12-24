@@ -7,7 +7,7 @@ void checkLicense() {
         editing = false;
         room.visible = false;
         picking = true;
-        pickerMessage = ok ? L"Your license has changed. Choose an available language." : licenseError;
+        pickerMessage = ok ? uiText(IDS_LICENSE_CHANGED) : licenseError;
     }
 }
 
@@ -16,7 +16,8 @@ void exportRequest() {
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof dialog;
     dialog.hwndOwner = window;
-    dialog.lpstrFilter = L"Model request (*.req)\0*.req\0";
+    const wstring filter = fileFilter(IDS_FILTER_MODEL_REQUEST);
+    dialog.lpstrFilter = filter.c_str();
     dialog.lpstrDefExt = L"req";
     dialog.lpstrFile = path;
     dialog.nMaxFile = MAX_PATH;
@@ -25,7 +26,7 @@ void exportRequest() {
         return;
     try {
         licensing::DeviceKey().exportRequest(entitlement.id(), path);
-        licenseMessage = L"Send the .req file to your license issuer for encrypted models.";
+        licenseMessage = uiText(IDS_SEND_REQUEST_FILE);
     } catch (const exception &e) {
         licenseMessage = wide(e.what());
     }
@@ -33,11 +34,12 @@ void exportRequest() {
 }
 
 void importLicense() {
-    wchar_t path[32768] = {};
+    wchar_t path[FILE_PATH_MAX_LETTERS] = {};
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof dialog;
     dialog.hwndOwner = window;
-    dialog.lpstrFilter = L"English Practice license (*.lic)\0*.lic\0";
+    const wstring filter = fileFilter(IDS_FILTER_LICENSE);
+    dialog.lpstrFilter = filter.c_str();
     dialog.lpstrFile = path;
     dialog.nMaxFile = _countof(path);
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT;
@@ -48,7 +50,7 @@ void importLicense() {
         licenseError.clear();
         picking = true;
         SetFocus(get(ContinuePractice));
-        licenseMessage = L"Activation complete. Choose a licensed language to continue.";
+        licenseMessage = uiText(IDS_ACTIVATION_COMPLETE);
     } catch (const exception &e) {
         licenseMessage = wide(e.what());
     }

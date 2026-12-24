@@ -24,26 +24,27 @@ void prepareModels() {
     useImported(initial, first);
     int speaker = speakerId(initial);
     bool ahead = checked(GenerateAhead);
-    float speed = number(Speed, 50, 150) / 100.f;
+    float speed = number(Speed, SPEED_MIN_PERCENT, SPEED_MAX_PERCENT) / 100.f;
     int policy = selected(AudioSource);
     control.reset();
-    preparePercent = 5;
-    status = L"Loading speech recognition...";
+    preparePercent = PREPARE_PERCENT_STARTED;
+    status = uiText(IDS_LOADING_SPEECH_RECOGNITION);
     work.start([this, lang, speaker, initial, ahead, speed, policy]() -> Outcome {
         speech->prepareRecognizer(lang);
         if (control.cancel)
             return Outcome();
-        preparePercent = lang == Language::English ? 35 : 50;
+        preparePercent = lang == Language::English ? PREPARE_PERCENT_ENGLISH_RECOGNITION
+            : PREPARE_PERCENT_OTHER_RECOGNITION;
         speech->prepareVoice(speaker, lang);
         if (lang == Language::English && !control.cancel) {
-            preparePercent = 65;
+            preparePercent = PREPARE_PERCENT_VOICE;
             speech->preparePronunciation();
         }
         if (ahead && !control.cancel) {
-            preparePercent = 90;
+            preparePercent = PREPARE_PERCENT_PRONUNCIATION;
             speech->cachedExample(initial, speaker, speed, lang, policy);
         }
-        preparePercent = 100;
+        preparePercent = PREPARE_PERCENT_DONE;
         return Outcome();
     });
     job = Task::PrepareModels;
@@ -115,18 +116,18 @@ void begin(Task::Value task, Audio clip = Audio()) {
     }
     Mode::Value evaluation = mode();
     int speaker = speakerId(line());
-    float speed = number(Speed, 50, 150) / 100.f;
-    int volume = task == Task::Playback ? 100 : number(Volume, 0, 100);
+    float speed = number(Speed, SPEED_MIN_PERCENT, SPEED_MAX_PERCENT) / 100.f;
+    int volume = task == Task::Playback ? VOLUME_MAX_PERCENT : number(Volume, 0, VOLUME_MAX_PERCENT);
     int limit = study                  ? studySeconds()
                 : selected(Timer) == 0 ? autoSeconds(target)
-                : selected(Timer) == 1 ? number(Seconds, 1, 3600)
+                : selected(Timer) == 1 ? number(Seconds, 1, REPLY_TIME_MAX_SECONDS)
                                        : 0;
-    status = task == Task::Record ? L"Opening microphone\u2026" : L"Preparing audio\u2026";
+    status = task == Task::Record ? uiText(IDS_OPENING_MICROPHONE) : uiText(IDS_PREPARING_AUDIO);
     work.start([this, task, target, entry, policy, clip, single, lang, evaluation, speaker, speed, volume,
                 limit, whole, script, voices, ahead, upcoming]() mutable -> Outcome {
         Outcome out;
         if (task == Task::Probe) {
-            out.audio = Microphone().capture(control, 3, false);
+            out.audio = Microphone().capture(control, MICROPHONE_TEST_SECONDS, false);
             return out;
         }
         if (task == Task::Record) {

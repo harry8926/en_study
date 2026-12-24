@@ -3,26 +3,25 @@
 
 bool hasHan(const wstring &text) const {
     for (size_t i = 0; i < text.size(); ++i)
-        if (text[i] >= 0x3400 && text[i] <= 0x9fff)
+        if (IS_CHINESE_CHARACTER(text[i]))
             return true;
     return false;
 }
 
-HFONT font(int size, int weight, const wchar_t *name = L"Segoe UI") {
+HFONT font(int size, int weight, const wchar_t *name = UI_FONT_FAMILY) {
     return CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
                        name);
 }
 
 void setupHanFonts() {
-    const wchar_t *choices[] = {L"Microsoft YaHei UI", L"Microsoft YaHei", L"SimSun", L"Noto Sans CJK SC",
-                                L"WenQuanYi Micro Hei"};
+    const wchar_t *choices[] = {UI_FONT_CHINESE_FAMILIES};
     HDC dc = GetDC(window);
     for (size_t i = 0; i < _countof(choices); ++i) {
-        HFONT sample = font(15, 400, choices[i]);
+        HFONT sample = font(UI_FONT_NORMAL_SIZE, UI_FONT_NORMAL_WEIGHT, choices[i]);
         HGDIOBJ old = SelectObject(dc, sample);
         WORD index = 0;
         bool available = GetGlyphIndicesW(dc, L"\u4e2d", 1, &index, GGI_MARK_NONEXISTING_GLYPHS) == 1 &&
-                         index != 0xffff && index != 0;
+                         index != FONT_MISSING_LETTER && index != 0;
         SelectObject(dc, old);
         DeleteObject(sample);
         if (available) {

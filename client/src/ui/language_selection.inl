@@ -7,9 +7,9 @@ void openPicker() {
     onLicense = false;
     picking = true;
     sync();
-    int preferred = bounded(pref(L"Language", 0), 0, 2);
+    int preferred = bounded(pref(uiText(IDS_LANGUAGE), 0), 0, 2);
     if (!entitlement.permits(preferred))
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < LANGUAGE_COUNT; i++)
             if (entitlement.permits(i)) {
                 preferred = i;
                 break;
@@ -18,7 +18,7 @@ void openPicker() {
 }
 
 bool refreshLicense() {
-    nextCheck = GetTickCount64() + 60000;
+    nextCheck = GetTickCount64() + LICENSE_CHECK_INTERVAL_MS;
     try {
         entitlement.refresh();
         licenseError.clear();
@@ -39,8 +39,8 @@ void chooseLanguage(int index) {
     if (!refreshLicense() || !entitlement.permits(index)) {
         licenseMessage = !licenseError.empty() ? licenseError
                          : entitlement.allowed()
-                             ? name + L" is not included. Open a license that includes " + name + L"."
-                             : L"Activate a license that includes " + name + L" to continue.";
+                             ? name + uiText(IDS_LANGUAGE_NOT_INCLUDED) + name + L"."
+                             : uiText(IDS_ACTIVATE_LICENSE_INCLUDING) + name + uiText(IDS_TO_CONTINUE);
         onLicense = true;
         sync();
         SetFocus(get(Activate));
@@ -72,13 +72,13 @@ void chooseLanguage(int index) {
         currentLanguage = target;
         loadVoices();
         SendMessageW(get(IpaSource), CB_RESETCONTENT, 0, 0);
-        item(IpaSource, english()                     ? L"CMUdict + fallback"
-                        : target == Language::Russian ? L"Stress + IPA"
-                                                      : L"Pinyin + fallback");
-        item(IpaSource, L"eSpeak NG IPA");
+        item(IpaSource, english()                     ? uiText(IDS_CMUDICT_FALLBACK)
+                        : target == Language::Russian ? uiText(IDS_STRESS_IPA)
+                                                      : uiText(IDS_PINYIN_FALLBACK));
+        item(IpaSource, uiText(IDS_ESPEAK_NG_IPA));
         SendMessageW(get(IpaSource), CB_SETCURSEL, bounded(pref(guideKey(), 0), 0, 1), 0);
     } catch (const exception &e) {
-        pickerMessage = name + L" could not open. " + wide(e.what());
+        pickerMessage = name + uiText(IDS_LANGUAGE_COULD_NOT_OPEN) + wide(e.what());
         sync();
         return;
     }
@@ -89,7 +89,7 @@ void chooseLanguage(int index) {
     }
     SendMessageW(get(UnitBox), CB_SETCURSEL, previous >= 0 && previous < int(units.size()) ? previous : 0, 0);
     caption(LanguageBox, name.c_str());
-    save(L"Language", index);
+    save(uiText(IDS_LANGUAGE), index);
     picking = false;
     onLicense = false;
     study = true;

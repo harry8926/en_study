@@ -1,4 +1,6 @@
 #pragma once
+#include "speech_messages.h"
+#include "speech_values.h"
 #include <array>
 #include <functional>
 #include <stdexcept>
@@ -9,7 +11,7 @@
 #include <vector>
 
 namespace practice {
-static const char assets[] = "app/src/main/assets/";
+static const char assets[] = FOLDER_INSTALLED_DATA;
 static const char* const names[] = {"Anna","Ben","Clara"};
 struct Language { enum Value { English, Russian, Mandarin }; };
 std::string projectDir();
@@ -33,7 +35,7 @@ struct Reference {
 // Internal voice selections following the 904 LibriTTS IDs. Dedicated
 // models always receive speaker zero and never appear as numeric TXT IDs.
 struct EnglishVoice {
-    enum { Lessac=904, Ryan=905 };
+    enum { Lessac=ENGLISH_VOICE_COUNT, Ryan };
     static int choice(int model,int id) {
         return model==1?Lessac:model==2?Ryan:id;
     }
@@ -55,7 +57,7 @@ struct Line {
     int speakerVoice(Language::Value lang,int configured,bool useMyVoices=false) const {
         // Non-English roles use the saved selection, never an English TXT ID.
         if(lang!=Language::English)
-            return configured>=0 && configured<=(lang==Language::Russian?RussianVoice::Last:174)?configured:0;
+            return configured>=0 && configured<=(lang==Language::Russian?RussianVoice::Last:MANDARIN_VOICE_COUNT)?configured:0;
         return configured>=EnglishVoice::Lessac || useMyVoices || voice<0?configured:voice;
     }
 };
@@ -77,7 +79,7 @@ inline int promptRole(const std::vector<Unit>& units,const std::string& text,int
 }
 typedef std::vector<float> Audio;  // mono at 16 kHz, [-1,1]
 bool silentTake(const Audio& samples);
-typedef std::vector<std::array<float,43> > Logits;
+typedef std::vector<std::array<float,PHONE_MODEL_OUTPUTS> > Logits;
 struct Phone {
     std::string ipa, rival;
     int startMs, endMs;
@@ -90,7 +92,7 @@ struct Word {
     int score() const;
 };
 struct AlignmentError : std::runtime_error {
-    AlignmentError():std::runtime_error("Could not align speech. Read the entire script once in a quiet place.") {}
+    AlignmentError():std::runtime_error(MESSAGE_COULD_NOT_ALIGN) {}
 };
 struct Difference {
     std::string expected, heard;
@@ -118,8 +120,8 @@ typedef std::wstring WavePath;
 typedef std::string WavePath;
 #endif
 Audio recordedExample(const std::string& path,int policy);
-Audio loadWave(const WavePath& path,int maxSeconds=15);
-enum { GradeCount=6 };
+Audio loadWave(const WavePath& path,int maxSeconds=RECORDING_MAX_SECONDS);
+enum { GradeCount=GRADE_COUNT };
 int gradeLength(const Unit& unit,int grade);
 template<class T> T bounded(T v,T lo,T hi) {return std::max(lo,std::min(v,hi));}
 inline int rounded(double v) {return int(std::floor(v+0.5));}

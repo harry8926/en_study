@@ -4,8 +4,8 @@
 void command(int id, int event) {
     if (id == SidebarToggle && event == BN_CLICKED && !picking) {
         compactChoice = !compactChoice;
-        save(L"CompactSidebar", compactChoice);
-        caption(SidebarToggle, compactChoice ? L"Expand sidebar" : L"Collapse sidebar");
+        save(SETTING_SMALL_SIDEBAR, compactChoice);
+        caption(SidebarToggle, compactChoice ? uiText(IDS_EXPAND_SIDEBAR) : uiText(IDS_COLLAPSE_SIDEBAR));
         layout();
         sync();
         RedrawWindow(window, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
@@ -182,7 +182,7 @@ void command(int id, int event) {
     if (event == CBN_SELCHANGE && job == Task::None && !running) {
         if (id == ThemeBox) {
             applyTheme();
-            save(L"Theme", selected(ThemeBox));
+            save(SETTING_THEME, selected(ThemeBox));
             return;
         }
         if (id == WordBox)
@@ -396,13 +396,14 @@ void command(int id, int event) {
         return;
     }
     if (id == OpenWave) {
-        wchar_t path[32768] = {};
+        wchar_t path[FILE_PATH_MAX_LETTERS] = {};
         OPENFILENAMEW dialog = {};
         dialog.lStructSize = sizeof dialog;
         dialog.hwndOwner = window;
-        dialog.lpstrFilter = L"PCM recording (*.wav)\0*.wav\0";
+        const wstring filter = fileFilter(IDS_FILTER_WAV);
+        dialog.lpstrFilter = filter.c_str();
         dialog.lpstrFile = path;
-        dialog.nMaxFile = 32768;
+        dialog.nMaxFile = FILE_PATH_MAX_LETTERS;
         dialog.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT;
         if (GetOpenFileNameW(&dialog))
             importWave(path);
@@ -420,8 +421,8 @@ void command(int id, int event) {
         begin(Task::Playback, take);
     if (id == WordPlay && selected(WordBox) >= 0) {
         auto &w = last.words.at(selected(WordBox));
-        int a = max(0, w.phones.front().startMs - 70) * 16;
-        int b = min(int(take.size()), (w.phones.back().endMs + 70) * 16);
+        int a = max(0, w.phones.front().startMs - WORD_PLAYBACK_MARGIN_MS) * AUDIO_SAMPLES_PER_MS;
+        int b = min(int(take.size()), (w.phones.back().endMs + WORD_PLAYBACK_MARGIN_MS) * AUDIO_SAMPLES_PER_MS);
         if (b > a)
             begin(Task::Playback, Audio(take.begin() + a, take.begin() + b));
     }

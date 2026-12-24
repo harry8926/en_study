@@ -19,15 +19,18 @@ RailKind railKind() const {
 
 int railCount() const {
     RailKind kind = railKind();
-    return kind == RailUnits ? int(stories().size()) : kind == RailSettings ? 4 : 0;
+    return kind == RailUnits ? int(stories().size()) : kind == RailSettings ? UI_SIDEBAR_OPTION_COUNT : 0;
 }
 
 int railRow() const {
-    return railKind() == RailSettings ? 77 : bounded((viewHeight - 424) / max(1, railCount()), 41, 46);
+    return railKind() == RailSettings ? UI_SIDEBAR_OPTION_ROW_HEIGHT
+                                      : bounded((viewHeight - UI_SIDEBAR_HEIGHT_WITHOUT_UNITS) / max(1, railCount()),
+                                                UI_UNIT_ROW_MIN_HEIGHT, UI_UNIT_ROW_MAX_HEIGHT);
 }
 
 int railVisible() const {
-    int room = viewHeight - (railKind() == RailSettings ? 391 : 424);
+    int room = viewHeight - (railKind() == RailSettings ? UI_SIDEBAR_HEIGHT_WITHOUT_OPTIONS
+            : UI_SIDEBAR_HEIGHT_WITHOUT_UNITS);
     return bounded(room / railRow(), 1, max(1, railCount()));
 }
 
@@ -38,37 +41,37 @@ bool railShows(RailKind kind, int row) const {
 }
 
 // Settings has no voice model row for Russian and Mandarin.
-int voiceLift() const { return english() ? 0 : 46; }
+int voiceLift() const { return english() ? 0 : UI_VOICE_DROPDOWN_SPACING; }
 
 // The smallest height at which the current page keeps all of its content.
 int neededHeight() const {
     if (picking && !onLicense)
-        return 616;
+        return UI_LANGUAGE_PAGE_MIN_HEIGHT;
     if (onLicense || room.visible)
-        return 673;
+        return UI_LESSON_PAGE_MIN_HEIGHT;
     if (editing)
-        return 858 - voiceLift();
+        return UI_SETTINGS_PAGE_MIN_HEIGHT - voiceLift();
     if (catalog)
-        return grade ? 150 + 72 * int(stories().size()) : 546;
-    return silentReview() || (!study && finished) ? 480 : 673;
+        return grade ? UI_UNIT_PAGE_HEIGHT_WITHOUT_CARDS + UI_UNIT_CARD_ROW_MIN_HEIGHT * int(stories().size()) : UI_GRADE_PAGE_MIN_HEIGHT;
+    return silentReview() || (!study && finished) ? UI_REVIEW_PAGE_MIN_HEIGHT : UI_LESSON_PAGE_MIN_HEIGHT;
 }
 
 // The full sidebar leaves too little room for a page below this width.
-bool narrow() const { return width < 900; }
+bool narrow() const { return width < UI_ICONS_ONLY_BELOW_WIDTH; }
 
 // Measure the page. A different page starts at its top.
 bool measurePage() {
     RECT rc;
     GetClientRect(window, &rc);
-    width = MulDiv(rc.right, 96, dpi);
+    width = TO_LOGICAL(rc.right);
     bool wasCompact = compact;
     compact = compactChoice || narrow();
-    left = compact ? 96 : 278;
+    left = UI_PAGE_LEFT(compact);
     int page = (picking ? 1 : 0) | (onLicense ? 2 : 0) | (room.visible ? 4 : 0) | (editing ? 8 : 0) |
                (study ? 16 : 0) | (catalog ? 32 : 0) | (running ? 64 : 0) | (finished ? 128 : 0) |
                (review ? 256 : 0) | (silent ? 512 : 0) | grade << 10;
     int rail = int(railKind()) | (study ? 4 : 0) | grade << 3 | int(currentLanguage) << 8;
-    int view = MulDiv(rc.bottom, 96, dpi), needed = max(view, neededHeight());
+    int view = TO_LOGICAL(rc.bottom), needed = max(view, neededHeight());
     bool changed = view != viewHeight || needed != height || page != pageKey || rail != railKey || compact != wasCompact;
     viewHeight = view;
     height = needed;
@@ -107,7 +110,7 @@ void place(int id, int x, int y, int w, int h) {
     applyPlace(id);
 }
 
-int barWidth() const { return MulDiv(GetSystemMetrics(SM_CXVSCROLL), 96, dpi) + 1; }
+int barWidth() const { return TO_LOGICAL(GetSystemMetrics(SM_CXVSCROLL)) + 1; }
 
 void setBar(int id, bool visible, int count, int page, int top) {
     if (visible) {
@@ -120,26 +123,29 @@ void setBar(int id, bool visible, int count, int page, int top) {
 }
 
 void updateBars() {
-    place(PageScroll, width - barWidth() - 2, 2, barWidth(), viewHeight - 4);
+    place(PageScroll, width - barWidth() - UI_PAGE_SCROLLBAR_MARGIN, UI_PAGE_SCROLLBAR_MARGIN, barWidth(),
+          viewHeight - 2 * UI_PAGE_SCROLLBAR_MARGIN);
     setBar(PageScroll, height > viewHeight, height, viewHeight, pageTop);
-    int top = railKind() == RailSettings ? 253 : 286;
-    place(UnitScroll, (compact ? 75 : 245) - barWidth(), top, barWidth(), max(40, viewHeight - 144 - top));
+    int top = railKind() == RailSettings ? UI_SIDEBAR_OPTIONS_TOP : UI_UNIT_LIST_TOP;
+    place(UnitScroll, UI_SIDEBAR_WIDTH(compact) - 1 - barWidth(), top, barWidth(),
+          max(UI_SIDEBAR_SCROLLBAR_MIN_HEIGHT, viewHeight - UI_SIDEBAR_SCROLLBAR_BOTTOM - top));
     setBar(UnitScroll, railCount() && railScrolls(), railCount(), railVisible(), railTop);
 }
 
 void layoutRail() {
-    int step = railRow(), narrow = railScrolls() ? (compact ? 12 : 7) : 0;
+    int step = railRow(), narrow = railScrolls() ? UI_UNIT_ROW_SCROLLBAR_SPACE(compact) : 0;
     RailKind kind = railKind();
     for (int i = 0; i < UnitSlots; ++i) {
         bool visible = railShows(RailUnits, i);
         if (visible)
-            place(FirstUnit + i, compact ? 10 : 14, 286 + (i - railTop) * step, (compact ? 56 : 218) - narrow, step - 4);
+            place(FirstUnit + i, UI_UNIT_ROW_LEFT(compact), UI_UNIT_LIST_TOP + (i - railTop) * step,
+                  UI_UNIT_ROW_WIDTH(compact) - narrow, step - UI_UNIT_ROW_GAP);
         if (kind == RailUnits)
             show(FirstUnit + i, visible);
     }
     const int options[] = {StudyProgress, StudyDelay, StudyGoal, AudioSource};
     for (int i = 0; i < int(_countof(options)); ++i) {
-        placeDesigned(options[i], 0, kind == RailSettings ? -77 * railTop : 0);
+        placeDesigned(options[i], 0, kind == RailSettings ? -UI_SIDEBAR_OPTION_ROW_HEIGHT * railTop : 0);
         if (kind == RailSettings)
             show(options[i], railShows(RailSettings, i));
     }
@@ -192,17 +198,17 @@ void revealControl(HWND h) {
     RECT r;
     GetWindowRect(h, &r);
     MapWindowPoints(NULL, window, reinterpret_cast<POINT *>(&r), 2);
-    int top = MulDiv(r.top, 96, dpi) + pageTop, bottom = MulDiv(r.bottom, 96, dpi) + pageTop;
-    if (bottom + 12 > pageTop + viewHeight)
-        scrollPage(min(top - 12, bottom + 12 - viewHeight));
-    else if (top - 12 < pageTop)
-        scrollPage(top < 130 ? 0 : top - 12);
+    int top = TO_LOGICAL(r.top) + pageTop, bottom = TO_LOGICAL(r.bottom) + pageTop;
+    if (bottom + UI_SCROLL_INTO_VIEW_MARGIN > pageTop + viewHeight)
+        scrollPage(min(top - UI_SCROLL_INTO_VIEW_MARGIN, bottom + UI_SCROLL_INTO_VIEW_MARGIN - viewHeight));
+    else if (top - UI_SCROLL_INTO_VIEW_MARGIN < pageTop)
+        scrollPage(top < UI_SCROLL_TO_TOP_BELOW ? 0 : top - UI_SCROLL_INTO_VIEW_MARGIN);
 }
 
 // Wheel over the sidebar scrolls its list. Elsewhere it scrolls the page.
 void scrollWheel(int delta, POINT at) {
     ScreenToClient(window, &at);
-    bool rail = !picking && at.x < px(compact ? 76 : 246);
+    bool rail = !picking && at.x < px(UI_SIDEBAR_WIDTH(compact));
     wheelRest = (wheelRest ^ delta) < 0 ? delta : wheelRest + delta;
     int unit = rail ? WHEEL_DELTA : 2, steps = wheelRest / unit;
     wheelRest -= steps * unit;
@@ -221,7 +227,7 @@ static LRESULT CALLBACK pageScrollProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, U
         SCROLLINFO info = {sizeof(info), SIF_ALL};
         GetScrollInfo(h, SB_VERT, &info);
         bool rail = GetDlgCtrlID(h) == UnitScroll;
-        int top = info.nPos, line = rail ? 1 : 40;
+        int top = info.nPos, line = rail ? 1 : UI_PAGE_ARROW_STEP;
         switch (LOWORD(wp)) {
         case SB_LINEUP: top -= line; break;
         case SB_LINEDOWN: top += line; break;

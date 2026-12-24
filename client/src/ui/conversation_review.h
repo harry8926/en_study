@@ -4,11 +4,14 @@ vector<int> skippedBots, lineOffsets;
 struct ReviewHit { int top,bottom,index; bool replay; int left,right; };
 vector<ReviewHit> hits[2];
 
-int chatWidth() const {return (silentReview() || showingScore)?(span()-14)*52/100:span();}
+int chatWidth() const {return (silentReview() ||
+                               showingScore)?(span()-UI_REVIEW_PANE_GAP)*UI_REVIEW_CHAT_WIDTH_PERCENT/100:span();}
 void reviewLayout() {
     int w=chatWidth();
-    place(ReviewChat,left+10,110,w-20,height-248);
-    if(silentReview() || showingScore) place(ReviewScores,left+w+24,110,span()-w-34,height-248);
+    place(ReviewChat,left+UI_REVIEW_PANE_PADDING,UI_REVIEW_PANE_TOP,w-2*UI_REVIEW_PANE_PADDING,
+          height-UI_REVIEW_PANE_HEIGHT_MARGIN);
+    if(silentReview() || showingScore) place(ReviewScores,left+w+UI_REVIEW_PANE_GAP+UI_REVIEW_PANE_PADDING,
+                                             UI_REVIEW_PANE_TOP,span()-w-UI_REVIEW_PANE_GAP-2*UI_REVIEW_PANE_PADDING,height-UI_REVIEW_PANE_HEIGHT_MARGIN);
     InvalidateRect(get(ReviewChat),NULL,FALSE);
     InvalidateRect(get(ReviewScores),NULL,FALSE);
 }
@@ -17,62 +20,75 @@ int reviewHeight(HDC dc,int w,const wstring& text) {
     HGDIOBJ old=SelectObject(dc,textFont(normal,text));
     DrawTextW(dc,text.c_str(),-1,&r,DT_NOPREFIX|DT_WORDBREAK|DT_CALCRECT);
     SelectObject(dc,old);
-    return max(22,MulDiv(r.bottom,96,dpi)+4);
+    return max(UI_REVIEW_TEXT_MIN_HEIGHT,TO_LOGICAL(r.bottom)+UI_REVIEW_TEXT_EXTRA_HEIGHT);
 }
 int textWidth(HDC dc,HFONT face,const wstring& text) {
     SIZE size={};
     HGDIOBJ old=SelectObject(dc,textFont(face,text));
     GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size);
     SelectObject(dc,old);
-    return MulDiv(size.cx,96,dpi)+1;
+    return TO_LOGICAL(size.cx)+1;
 }
 void reviewText(HDC dc,int x,int& y,int w,const wstring& text,COLORREF color) {
     int h=reviewHeight(dc,w,text);
     label(dc,x,y,w,h,text,normal,color,true);
-    y+=h+4;
+    y+=h+UI_REVIEW_TEXT_GAP;
 }
 int silentTranscript(HDC dc,int w,int y) {
-    label(dc,8,y,w-16,32,L"Your reading",brand,ink); y+=40;
-    box(dc,5,y,w-10,74,14,tint);
-    label(dc,18,y+9,w-36,22,L"RECOGNIZED",smallFont,muted);
-    label(dc,18,y+32,w-36,30,L"No speech detected",bold,amber);
-    y+=90;
-    label(dc,8,y,w-16,24,L"ORIGINAL",smallFont,muted); y+=30;
+    label(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,UI_REVIEW_TITLE_HEIGHT,
+          uiText(IDS_YOUR_READING),brand,ink); y+=UI_READING_TITLE_SPACING;
+    box(dc,UI_REVIEW_BUBBLE_MARGIN,y,w-2*UI_REVIEW_BUBBLE_MARGIN,UI_NO_SPEECH_BOX_HEIGHT,
+        UI_NO_SPEECH_BOX_CORNER,tint);
+    label(dc,UI_REVIEW_BUBBLE_TEXT_LEFT,y+UI_NO_SPEECH_CAPTION_OFFSET,w-2*UI_REVIEW_BUBBLE_TEXT_LEFT,
+          UI_REVIEW_CAPTION_HEIGHT,uiText(IDS_RECOGNIZED_HEADING),smallFont,muted);
+    label(dc,UI_REVIEW_BUBBLE_TEXT_LEFT,y+UI_NO_SPEECH_MESSAGE_OFFSET,w-2*UI_REVIEW_BUBBLE_TEXT_LEFT,
+          UI_REVIEW_LINE_HEIGHT,uiText(IDS_NO_SPEECH_DETECTED),bold,amber);
+    y+=UI_NO_SPEECH_BOX_SPACING;
+    label(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,UI_REVIEW_ORIGINAL_HEIGHT,
+          uiText(IDS_ORIGINAL_HEADING),smallFont,muted); y+=UI_REVIEW_ORIGINAL_SPACING;
     for(int i=0;i<(allLines()?lineCount():1);++i) {
         int index=allLines()?i:turn;
         const Line& l=unit().lines[index];
-        label(dc,8,y,32,34,num(index+1),bold,muted);
-        drawLineSpeaker(dc,l,px(40),px(y),px(34));
-        label(dc,84,y,w-94,34,wide(names[roleOf(l)]),bold,ink);
-        y+=40;
+        label(dc,UI_REVIEW_DETAIL_MARGIN,y,UI_REVIEW_NUMBER_WIDTH,UI_REVIEW_SPEAKER_HEIGHT,num(index+1),bold,muted);
+        drawLineSpeaker(dc,l,px(UI_READING_AVATAR_LEFT),px(y),px(UI_REVIEW_SPEAKER_HEIGHT));
+        label(dc,UI_READING_NAME_LEFT,y,w-UI_READING_NAME_LEFT-UI_REVIEW_PANE_PADDING,
+              UI_REVIEW_SPEAKER_HEIGHT,wide(names[roleOf(l)]),bold,ink);
+        y+=UI_READING_NAME_SPACING;
         wstring text=wide(l.text);
         if(!l.pinyin.empty()) text+=L"\n"+wide(l.pinyin);
-        int h=reviewHeight(dc,w-36,text);
-        box(dc,5,y,w-10,h+20,12,paper);
-        y+=10; reviewText(dc,18,y,w-36,text,ink); y+=18;
+        int h=reviewHeight(dc,w-2*UI_REVIEW_BUBBLE_TEXT_LEFT,text);
+        box(dc,UI_REVIEW_BUBBLE_MARGIN,y,w-2*UI_REVIEW_BUBBLE_MARGIN,h+2*UI_REVIEW_BUBBLE_PADDING,
+            UI_READING_BUBBLE_CORNER,paper);
+        y+=UI_REVIEW_BUBBLE_PADDING; reviewText(dc,UI_REVIEW_BUBBLE_TEXT_LEFT,y,
+                                                w-2*UI_REVIEW_BUBBLE_TEXT_LEFT,text,ink);
+                                                y+=UI_READING_BUBBLE_SPACING;
     }
     return y;
 }
 int reviewChat(HDC dc,int w,int y) {
     if(silentReview()) return silentTranscript(dc,w,y);
     if(!running) {
-        label(dc,6,y,w-108,32,L"Conversation",brand,ink);
-        box(dc,w-96,y+2,91,28,14,tint);
-        label(dc,w-84,y+2,76,28,L"Complete",bold,accent);
-        y+=46;
-        label(dc,6,y,w-12,22,L"Jump to your reply",smallFont,muted);
-        y+=26;
-        int linkX=6;
+        label(dc,UI_REVIEW_MARGIN,y,w-UI_CHAT_TITLE_RIGHT,UI_REVIEW_TITLE_HEIGHT,uiText(IDS_CONVERSATION),brand,ink);
+        box(dc,w-UI_COMPLETE_BADGE_RIGHT,y+UI_COMPLETE_BADGE_OFFSET,UI_COMPLETE_BADGE_WIDTH,
+            UI_COMPLETE_BADGE_HEIGHT,UI_COMPLETE_BADGE_CORNER,tint);
+        label(dc,w-UI_COMPLETE_TEXT_RIGHT,y+UI_COMPLETE_BADGE_OFFSET,UI_COMPLETE_TEXT_WIDTH,
+              UI_COMPLETE_BADGE_HEIGHT,uiText(IDS_COMPLETE),bold,accent);
+        y+=UI_CHAT_TITLE_SPACING;
+        label(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,UI_REVIEW_CAPTION_HEIGHT,
+              uiText(IDS_JUMP_TO_YOUR_REPLY),smallFont,muted);
+        y+=UI_JUMP_CAPTION_SPACING;
+        int linkX=UI_REVIEW_MARGIN;
         for(size_t j=0;j<reviews.size();++j) {
-            if(linkX+48>w) {y+=36; linkX=6;}
+            if(linkX+UI_JUMP_BUTTON_MIN_SPACE>w) {y+=UI_JUMP_ROW_SPACING; linkX=UI_REVIEW_MARGIN;}
             int line=reviews[j].index;
-            box(dc,linkX,y,44,30,9,tint);
-            label(dc,linkX+(line<9?17:12),y,30,30,num(line+1),bold,accent);
-            ReviewHit jump={y,y+30,line,false,linkX,linkX+44};
+            box(dc,linkX,y,UI_JUMP_BUTTON_WIDTH,UI_JUMP_BUTTON_HEIGHT,UI_JUMP_BUTTON_CORNER,tint);
+            label(dc,linkX+UI_JUMP_NUMBER_LEFT(line+1),y,UI_JUMP_NUMBER_WIDTH,UI_JUMP_BUTTON_HEIGHT,
+                  num(line+1),bold,accent);
+            ReviewHit jump={y,y+UI_JUMP_BUTTON_HEIGHT,line,false,linkX,linkX+UI_JUMP_BUTTON_WIDTH};
             hits[0].push_back(jump);
-            linkX+=52;
+            linkX+=UI_JUMP_BUTTON_SPACING;
         }
-        y+=44;
+        y+=UI_JUMP_LIST_SPACING;
     }
     lineOffsets.clear();
     size_t next=0;
@@ -86,72 +102,85 @@ int reviewChat(HDC dc,int w,int y) {
         bool pending=running && i==turn && turnStage==Announced;
         bool learner=a!=NULL || (pending && mine());
         wstring speaker=wide(names[roleOf(l)]);
-        if(learner) speaker=userName.empty()?speaker+L"   / You":userName+L"   / "+speaker;
+        if(learner) speaker=userName.empty()?speaker+uiText(IDS_YOU_SUFFIX):userName+L"   / "+speaker;
         // Right-align the learner and keep room for a long name.
-        int x=learner?max(6,min(w-190,w-84-textWidth(dc,bold,speaker))):6;
-        label(dc,x,y,32,34,num(i+1),bold,muted);
-        drawLineSpeaker(dc,l,px(x+32),px(y),px(34));
-        label(dc,x+74,y,w-x-74,34,speaker,bold,learner?accent:ink);
-        y+=41;
-        int pad=min(56,w/8),width=w-pad-30;
-        x=learner?pad+14:16;
+        int x=learner?max(UI_REVIEW_MARGIN,
+                          min(w-UI_CHAT_SPEAKER_MIN_WIDTH,w-UI_CHAT_SPEAKER_SPACE-textWidth(dc,bold,
+                              speaker))):UI_REVIEW_MARGIN;
+        label(dc,x,y,UI_REVIEW_NUMBER_WIDTH,UI_REVIEW_SPEAKER_HEIGHT,num(i+1),bold,muted);
+        drawLineSpeaker(dc,l,px(x+UI_REVIEW_NUMBER_WIDTH),px(y),px(UI_REVIEW_SPEAKER_HEIGHT));
+        label(dc,x+UI_CHAT_NAME_LEFT,y,w-x-UI_CHAT_NAME_LEFT,UI_REVIEW_SPEAKER_HEIGHT,speaker,bold,
+              learner?accent:ink);
+        y+=UI_CHAT_SPEAKER_SPACING;
+        int pad=min(UI_CHAT_BUBBLE_MAX_INDENT,w/UI_CHAT_BUBBLE_INDENT_PART),width=w-pad-UI_CHAT_BUBBLE_SIDE_SPACE;
+        x=learner?pad+UI_CHAT_BUBBLE_LEARNER_LEFT:UI_CHAT_BUBBLE_LEFT;
         bool hide=learner?(running && checked(HideMine)):checked(HideBots);
         wstring original;
-        if(!learner && skip) original=L"Skipped";
-        else if(hide) original=running?L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582":L"Script hidden";
+        if(!learner && skip) original=uiText(IDS_SKIPPED);
+        else if(hide) original=running?L"\u2582 \u2585 \u2583 \u2586 \u2582 \u2587 \u2584 \u2582":uiText(IDS_SCRIPT_HIDDEN);
         else if(pending && !checked(learner?MineFirst:BotFirst))
-            original=learner?L"Your turn":L"Listen...";
+            original=learner?uiText(IDS_YOUR_TURN):uiText(IDS_LISTEN);
         else {
             original=wide(l.text);
             if(!l.pinyin.empty()) original+=L"\n"+wide(l.pinyin);
         }
         wstring heard;
         if(a) {
-            heard=skip?L"Skipped":a->report.heard.empty()?L"No words recognized":wide(a->report.heard);
+            heard=skip?uiText(IDS_SKIPPED):a->report.heard.empty()?uiText(IDS_NO_WORDS_RECOGNIZED):wide(a->report.heard);
             if(!a->report.heardPhones.empty()) heard+=L"\n/"+wide(a->report.heardPhones)+L"/";
         }
-        int h=reviewHeight(dc,width,original)+24+(a?reviewHeight(dc,width,heard)+82:0);
+        int h=reviewHeight(dc,width,original)+UI_CHAT_BUBBLE_EXTRA_HEIGHT+(a?reviewHeight(dc,width,
+            heard)+UI_CHAT_RECOGNIZED_HEIGHT:0);
         wstring summary;
         if(running && a) {
             const Report& r=a->report;
-            if(!r.source.empty()) summary=L"Reference    "+wide(r.source)+L"\n";
+            if(!r.source.empty()) summary=uiText(IDS_REFERENCE_LABEL)+wide(r.source)+L"\n";
             summary+=scoreSummary(skip?0:r.score,skip?0:r.match,skip?-1:r.pronunciation,skip?-1:r.similarity);
-            h+=reviewHeight(dc,width,summary)+4-34;
+            h+=reviewHeight(dc,width,summary)+UI_REVIEW_TEXT_GAP-UI_CHAT_REPLY_SPACING;
         }
-        box(dc,x-12,y,width+24,h,13,learner?tint:paper);
-        y+=10;
-        if(a) {label(dc,x,y,width,21,L"ORIGINAL",smallFont,muted); y+=22;}
+        box(dc,x-UI_CHAT_BUBBLE_PADDING_X,y,width+2*UI_CHAT_BUBBLE_PADDING_X,h,UI_CHAT_BUBBLE_CORNER,
+            learner?tint:paper);
+        y+=UI_REVIEW_BUBBLE_PADDING;
+        if(a) {label(dc,x,y,width,UI_CHAT_CAPTION_HEIGHT,uiText(IDS_ORIGINAL_HEADING),smallFont,muted);
+        y+=UI_CHAT_CAPTION_SPACING;}
         reviewText(dc,x,y,width,original,ink);
         if(a) {
-            label(dc,x,y,width,21,L"RECOGNIZED",smallFont,muted); y+=22;
+            label(dc,x,y,width,UI_CHAT_CAPTION_HEIGHT,uiText(IDS_RECOGNIZED_HEADING),smallFont,muted);
+            y+=UI_CHAT_CAPTION_SPACING;
             reviewText(dc,x,y,width,heard,a->report.differences.empty()?ink:amber);
             if(running) {
                 reviewText(dc,x,y,width,summary,accent);
-                y+=31;
+                y+=UI_CHAT_BUBBLE_SPACING;
                 continue;
             }
             if(!a->audio.empty()) {
-                glyph(dc,x,y+5,WordPlay,accent);
-                label(dc,x+24,y,width-107,30,L"Play reply",bold,accent);
-                ReviewHit play={y,y+30,int(next)-1,true,x,x+width-83}; hits[0].push_back(play);
+                glyph(dc,x,y+UI_CHAT_PLAY_ICON_OFFSET,WordPlay,accent);
+                label(dc,x+UI_CHAT_PLAY_TEXT_LEFT,y,width-UI_CHAT_PLAY_TEXT_LEFT-UI_CHAT_REPLY_SCORE_SPACE,
+                      UI_REVIEW_LINE_HEIGHT,uiText(IDS_PLAY_REPLY),bold,accent);
+                ReviewHit play={y,y+UI_REVIEW_LINE_HEIGHT,int(next)-1,true,x,
+                                x+width-UI_CHAT_REPLY_SCORE_SPACE}; hits[0].push_back(play);
             }
-            label(dc,x+width-80,y,80,30,points(skip?0:a->report.score),bold,accent);
-            y+=34;
+            label(dc,x+width-UI_CHAT_REPLY_SCORE_WIDTH,y,UI_CHAT_REPLY_SCORE_WIDTH,UI_REVIEW_LINE_HEIGHT,
+                  points(skip?0:a->report.score),bold,accent);
+            y+=UI_CHAT_REPLY_SPACING;
         }
-        y+=31;
+        y+=UI_CHAT_BUBBLE_SPACING;
     }
     return y;
 }
 void reviewBar(HDC dc,int w,int& y,const wstring& title,double value,COLORREF color) {
-    label(dc,6,y,w-104,24,title,normal,ink);
-    label(dc,w-98,y,96,24,points(value),bold,color);
-    y+=27;
-    box(dc,6,y,w-14,6,3,paper);
-    if(value>0) box(dc,6,y,max(6,rounded((w-14)*value/100)),6,3,color);
-    y+=16;
+    label(dc,UI_REVIEW_MARGIN,y,w-UI_SCORE_ROW_TITLE_RIGHT,UI_SCORE_ROW_HEIGHT,title,normal,ink);
+    label(dc,w-UI_SCORE_ROW_VALUE_RIGHT,y,UI_SCORE_ROW_VALUE_WIDTH,UI_SCORE_ROW_HEIGHT,points(value),bold,color);
+    y+=UI_SCORE_BAR_OFFSET;
+    box(dc,UI_REVIEW_MARGIN,y,w-UI_SCORE_BAR_SIDE_SPACE,UI_SCORE_BAR_HEIGHT,UI_SCORE_BAR_HEIGHT/2,paper);
+    if(value>0) box(dc,UI_REVIEW_MARGIN,y,
+                    max(UI_SCORE_BAR_HEIGHT,rounded((w-UI_SCORE_BAR_SIDE_SPACE)*value/100)),
+                    UI_SCORE_BAR_HEIGHT,UI_SCORE_BAR_HEIGHT/2,color);
+    y+=UI_SCORE_ROW_SPACING;
 }
 int reviewScores(HDC dc,int w,int y) {
-    int animated=silentReview()?0:int(mark*min<ULONGLONG>(GetTickCount64()-scoredAt,900)/900);
+    int animated=silentReview()?0:int(mark*min<ULONGLONG>(GetTickCount64()-scoredAt,
+                                                          SCORE_ANIMATION_MS)/SCORE_ANIMATION_MS);
     vector<double> sounds;
     Mistakes mistakes;
     for(size_t i=0;i<reviews.size();++i) {
@@ -161,110 +190,142 @@ int reviewScores(HDC dc,int w,int y) {
     }
     if(running) {
         if(reviews.empty()) {
-            reviewText(dc,6,y,w-12,L"Your review will appear after your first reply.",muted);
+            reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,uiText(IDS_REVIEW_AFTER_FIRST_REPLY),muted);
             return y;
         }
-        reviewText(dc,6,y,w-12,L"Your score    "+points(average(scores)),accent);
+        reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,
+                   uiText(IDS_YOUR_SCORE_LABEL)+points(average(scores)),accent);
         if(checked(HideMine)) {
-            reviewText(dc,6,y,w-12,L"Corrections will appear when the conversation ends.",muted);
+            reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,uiText(IDS_CORRECTIONS_AT_THE_END),muted);
             return y;
         }
     } else {
         {
             Gdiplus::Graphics g(dc);
-            g.ScaleTransform(dpi/96.f,dpi/96.f);
+            g.ScaleTransform(UI_SCALE,UI_SCALE);
             g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-            Gdiplus::Pen base(rgb(outline),6.f),pen(rgb(accent),6.f);
-            g.DrawEllipse(&base,10,y+6,76,76);
-            g.DrawArc(&pen,10,y+6,76,76,-90.f,animated*3.6f);
+            Gdiplus::Pen base(rgb(outline),float(UI_SCORE_CIRCLE_THICKNESS)),
+                pen(rgb(accent),float(UI_SCORE_CIRCLE_THICKNESS));
+            g.DrawEllipse(&base,UI_SCORE_CIRCLE_LEFT,y+UI_SCORE_CIRCLE_OFFSET,UI_SCORE_CIRCLE_SIZE,
+                          UI_SCORE_CIRCLE_SIZE);
+            g.DrawArc(&pen,UI_SCORE_CIRCLE_LEFT,y+UI_SCORE_CIRCLE_OFFSET,UI_SCORE_CIRCLE_SIZE,
+                      UI_SCORE_CIRCLE_SIZE,UI_SCORE_CIRCLE_START,animated*DEGREES_PER_PERCENT);
         }
-        label(dc,25,y+15,54,34,points(animated).substr(0,points(animated).find(L" ")),large,ink);
-        label(dc,22,y+45,60,22,L"out of 10",smallFont,muted);
+        label(dc,UI_SCORE_NUMBER_LEFT,y+UI_SCORE_NUMBER_OFFSET,UI_SCORE_NUMBER_WIDTH,UI_SCORE_NUMBER_HEIGHT,
+              points(animated).substr(0,points(animated).find(L" ")),large,ink);
+        label(dc,UI_SCORE_OUT_OF_LEFT,y+UI_SCORE_OUT_OF_OFFSET,UI_SCORE_OUT_OF_WIDTH,
+              UI_REVIEW_CAPTION_HEIGHT,uiText(IDS_OUT_OF_10),smallFont,muted);
         if(silentReview()) {
-            label(dc,102,y+10,w-105,30,L"Your score",brand,ink);
-            label(dc,102,y+42,w-105,32,L"No speech detected",normal,amber,true);
-            y+=100;
+            label(dc,UI_SCORE_TEXT_LEFT,y+UI_NO_SCORE_TITLE_OFFSET,w-UI_SCORE_TEXT_LEFT-UI_SCORE_TEXT_RIGHT,
+                  UI_REVIEW_LINE_HEIGHT,uiText(IDS_YOUR_SCORE),brand,ink);
+            label(dc,UI_SCORE_TEXT_LEFT,y+UI_NO_SCORE_MESSAGE_OFFSET,
+                  w-UI_SCORE_TEXT_LEFT-UI_SCORE_TEXT_RIGHT,UI_REVIEW_TITLE_HEIGHT,
+                  uiText(IDS_NO_SPEECH_DETECTED),normal,amber,true);
+            y+=UI_SCORE_HEADER_SPACING;
             bool chinese=language()==Language::Mandarin;
-            reviewBar(dc,w,y,chinese?L"Character match":L"Word match",0,primaryFill);
-            reviewText(dc,6,y,w-12,L"Pronunciation    Not assessed",muted);
-            y+=12;
-            label(dc,6,y,w-12,32,L"Review mistakes",brand,ink); y+=36;
-            reviewText(dc,6,y,w-12,(chinese?L"Missing characters   ":L"Missing words   ")+num(int(last.differences.size())),ink);
+            reviewBar(dc,w,y,chinese?uiText(IDS_CHARACTER_MATCH):uiText(IDS_WORD_MATCH),0,primaryFill);
+            reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,uiText(IDS_PRONUNCIATION_ROW_NOT_ASSESSED),muted);
+            y+=UI_REVIEW_SECTION_GAP;
+            label(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,UI_REVIEW_TITLE_HEIGHT,
+                  uiText(IDS_REVIEW_MISTAKES),brand,ink); y+=UI_NO_SCORE_MISTAKES_SPACING;
+            reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,
+                       (chinese?uiText(IDS_MISSING_CHARACTERS_LABEL):uiText(IDS_MISSING_WORDS_LABEL))+num(int(last.differences.size())),ink);
             if(expanded) {
                 wstring missing;
                 for(size_t i=0;i<last.differences.size();++i)
                     missing+=(i?L"  \u00b7  ":L"")+wide(last.differences[i].expected);
-                reviewText(dc,6,y,w-12,missing,amber);
+                reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,missing,amber);
             }
-            return y+12;
+            return y+UI_REVIEW_SECTION_GAP;
         }
-        label(dc,102,y+6,w-104,28,learnerName()+L"'s score",brand,ink);
-        label(dc,102,y+34,w-104,22,num(int(reviews.size()))+L" replies",normal,muted);
-        label(dc,102,y+56,w-104,22,wide(feedback(rounded(mark/10.))),bold,accent);
-        y+=100;
-        reviewBar(dc,w,y,language()==Language::Mandarin?L"Character match":L"Word match",average(textScores),primaryFill);
-        reviewBar(dc,w,y,L"Pronunciation",average(sounds),accent);
-        if(!soundScores.empty()) reviewBar(dc,w,y,L"Sound similarity",average(soundScores),accent);
+        label(dc,UI_SCORE_TEXT_LEFT,y+UI_SCORE_NAME_OFFSET,w-UI_SCORE_TEXT_LEFT-2,UI_SCORE_NAME_HEIGHT,
+              learnerName()+uiText(IDS_SCORE_OF_SPEAKER),brand,ink);
+        label(dc,UI_SCORE_TEXT_LEFT,y+UI_SCORE_REPLIES_OFFSET,w-UI_SCORE_TEXT_LEFT-2,
+              UI_REVIEW_CAPTION_HEIGHT,num(int(reviews.size()))+uiText(IDS_REPLIES_SUFFIX),normal,muted);
+        label(dc,UI_SCORE_TEXT_LEFT,y+UI_SCORE_FEEDBACK_OFFSET,w-UI_SCORE_TEXT_LEFT-2,
+              UI_REVIEW_CAPTION_HEIGHT,wide(feedback(rounded(mark/double(MARKS_PER_POINT)))),bold,accent);
+        y+=UI_SCORE_HEADER_SPACING;
+        reviewBar(dc,w,y,language()==Language::Mandarin?uiText(IDS_CHARACTER_MATCH):uiText(IDS_WORD_MATCH),
+                  average(textScores),primaryFill);
+        reviewBar(dc,w,y,uiText(IDS_PRONUNCIATION),average(sounds),accent);
+        if(!soundScores.empty()) reviewBar(dc,w,y,uiText(IDS_SOUND_SIMILARITY),average(soundScores),accent);
     }
     if(!expanded) return y;
-    label(dc,6,y,w-12,34,L"Review mistakes",brand,ink); y+=39;
-    reviewText(dc,6,y,w-12,(language()==Language::Mandarin?L"Character mistakes   ":L"Word mistakes   ")+num(int(mistakes.words.size())),ink);
-    reviewText(dc,6,y,w-12,L"Pronunciation flags   "+(mistakes.assessed?num(int(mistakes.phones.size())):wstring(L"not assessed")),ink);
-    if(!running && mistakes.assessed) reviewText(dc,6,y,w-12,L"Sounds below 60 / 100 are flagged. Only aligned replies count toward pronunciation.",muted);
+    label(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,UI_REVIEW_MISTAKES_TITLE_HEIGHT,
+          uiText(IDS_REVIEW_MISTAKES),brand,ink); y+=UI_REVIEW_MISTAKES_TITLE_SPACING;
+    reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,
+               (language()==Language::Mandarin?uiText(IDS_CHARACTER_MISTAKES_LABEL):uiText(IDS_WORD_MISTAKES_LABEL))+num(int(mistakes.words.size())),ink);
+    reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,
+               uiText(IDS_PRONUNCIATION_FLAGS_LABEL)+(mistakes.assessed?num(int(mistakes.phones.size())):wstring(uiText(IDS_NOT_ASSESSED))),ink);
+    if(!running && mistakes.assessed) reviewText(dc,UI_REVIEW_MARGIN,y,w-2*UI_REVIEW_MARGIN,
+                                                 uiText(IDS_LOW_SOUNDS_AND_ALIGNED_REPLIES),muted);
     for(size_t n=0;n<reviews.size();++n) {
         const Attempt& a=reviews[running?reviews.size()-1-n:n];
         const Report& r=a.report;
-        y+=10;
-        box(dc,4,y,w-8,34,9,tint);
-        wstring heading=(running?L"Line ":L"Go to line ")+num(a.index+1)+(running?L"":L"   \u2197");
-        label(dc,14,y,w-115,34,heading,bold,accent);
-        label(dc,w-94,y,86,34,points(a.skipped?0:r.score),bold,accent);
+        y+=UI_MISTAKE_ROW_GAP;
+        box(dc,UI_MISTAKE_ROW_MARGIN,y,w-2*UI_MISTAKE_ROW_MARGIN,UI_MISTAKE_ROW_HEIGHT,UI_MISTAKE_ROW_CORNER,tint);
+        wstring heading=(running?uiText(IDS_LINE_NUMBER):uiText(IDS_GO_TO_LINE))+num(a.index+1)+(running?L"":L"   \u2197");
+        label(dc,UI_MISTAKE_ROW_TEXT_LEFT,y,w-UI_MISTAKE_ROW_TEXT_SPACE,UI_MISTAKE_ROW_HEIGHT,heading,bold,accent);
+        label(dc,w-UI_MISTAKE_ROW_SCORE_RIGHT,y,UI_MISTAKE_ROW_SCORE_WIDTH,UI_MISTAKE_ROW_HEIGHT,
+              points(a.skipped?0:r.score),bold,accent);
         if(!running) {
-            ReviewHit jump={y,y+34,a.index,false,4,w-4}; hits[1].push_back(jump);
+            ReviewHit jump={y,y+UI_MISTAKE_ROW_HEIGHT,a.index,false,UI_MISTAKE_ROW_MARGIN,
+                            w-UI_MISTAKE_ROW_MARGIN}; hits[1].push_back(jump);
         }
-        y+=42;
-        if(a.skipped) reviewText(dc,8,y,w-16,L"Skipped or silent",muted);
+        y+=UI_MISTAKE_ROW_SPACING;
+        if(a.skipped) reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,
+                                 uiText(IDS_SKIPPED_OR_SILENT),muted);
         bool chinese=language()==Language::Mandarin;
-        reviewText(dc,8,y,w-16,(chinese?L"Character match   ":L"Word match   ")+points(r.match),ink);
-        if(r.differences.empty()) reviewText(dc,8,y,w-16,chinese?L"No character mistakes":L"No word mistakes",muted);
+        reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,
+                   (chinese?uiText(IDS_CHARACTER_MATCH_LABEL):uiText(IDS_WORD_MATCH_LABEL))+points(r.match),ink);
+        if(r.differences.empty()) reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,
+                                             chinese?uiText(IDS_NO_CHARACTER_MISTAKES):uiText(IDS_NO_WORD_MISTAKES),muted);
         for(size_t j=0;j<r.differences.size();++j) {
             const Difference& d=r.differences[j];
-            wstring edit=(chinese?L"Character ":L"Word ")+num(d.position)+L"   ";
-            if(d.heard.empty()) edit+=L"Missing   "+wide(d.expected);
-            else if(d.expected.empty()) edit+=L"Extra   "+wide(d.heard);
-            else edit+=L"Expected   "+wide(d.expected)+L"   \u2192   Heard   "+wide(d.heard);
-            reviewText(dc,8,y,w-16,edit,amber);
+            wstring edit=(chinese?uiText(IDS_CHARACTER_NUMBER):uiText(IDS_WORD_NUMBER))+num(d.position)+L"   ";
+            if(d.heard.empty()) edit+=uiText(IDS_MISSING_LABEL)+wide(d.expected);
+            else if(d.expected.empty()) edit+=uiText(IDS_EXTRA_LABEL)+wide(d.heard);
+            else edit+=uiText(IDS_EXPECTED_LABEL)+wide(d.expected)+uiText(IDS_BUT_HEARD)+wide(d.heard);
+            reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,edit,amber);
         }
-        if(r.similarity>=0) reviewText(dc,8,y,w-16,L"Sound similarity   "+points(r.similarity),muted);
-        if(english()) reviewText(dc,8,y,w-16,r.pronunciation<0?wstring(L"Pronunciation not assessed"):
-            L"Pronunciation   "+points(r.pronunciation),ink);
+        if(r.similarity>=0) reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,
+                                       uiText(IDS_SOUND_SIMILARITY_LABEL)+points(r.similarity),muted);
+        if(english()) reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,
+                                 r.pronunciation<0?wstring(uiText(IDS_PRONUNCIATION_NOT_ASSESSED)):
+            uiText(IDS_PRONUNCIATION_LABEL)+points(r.pronunciation),ink);
         for(size_t j=0;j<r.words.size();++j) {
             const Word& word=r.words[j];
             wstring advice;
             for(size_t k=0;k<word.phones.size();++k) {
                 const Phone& p=word.phones[k];
-                if(p.score()>=60) continue;
-                advice+=p.rival.empty()?L"Practice /"+wide(p.ipa)+L"/.  ":L"Compare /"+wide(p.ipa)+L"/ with /"+wide(p.rival)+L"/.  ";
+                if(p.score()>=SOUND_PASS_SCORE) continue;
+                advice+=p.rival.empty()?uiText(IDS_PRACTICE_SOUND)+wide(p.ipa)+L"/.  ":uiText(IDS_COMPARE_SOUND)+wide(p.ipa)+uiText(IDS_WITH_SOUND)+wide(p.rival)+L"/.  ";
             }
             wstring ipa;
             for(size_t k=0;k<word.phones.size();++k) ipa+=wide(word.phones[k].ipa);
-            reviewText(dc,8,y,w-16,wide(word.text)+L"  /"+ipa+L"/   "+num(word.score())+L" / 100",advice.empty()?muted:ink);
+            reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,
+                       wide(word.text)+L"  /"+ipa+L"/   "+num(word.score())+L" / 100",advice.empty()?muted:ink);
             if(advice.empty()) continue;
-            int cols=max(1,(w-12)/58),step=(w-12)/cols;
+            int cols=max(1,(w-2*UI_REVIEW_MARGIN)/UI_SOUND_TILE_MIN_WIDTH),step=(w-2*UI_REVIEW_MARGIN)/cols;
             for(size_t k=0;k<word.phones.size();++k) {
                 const Phone& p=word.phones[k];
-                if(k && k%cols==0) y+=56;
-                int x=6+int(k%cols)*step;
-                bool low=p.score()<60;
-                box(dc,x,y,step-4,51,8,low?blend(surface,amber,16):tint);
-                label(dc,x+6,y+2,step-10,23,L"/"+wide(p.ipa)+L"/",bold,low?amber:accent);
-                label(dc,x+9,y+24,step-13,23,num(p.score()),normal,ink);
+                if(k && k%cols==0) y+=UI_SOUND_TILE_ROW_SPACING;
+                int x=UI_REVIEW_MARGIN+int(k%cols)*step;
+                bool low=p.score()<SOUND_PASS_SCORE;
+                box(dc,x,y,step-UI_SOUND_TILE_GAP,UI_SOUND_TILE_HEIGHT,UI_SOUND_TILE_CORNER,
+                    low?blend(surface,amber,UI_SOUND_TILE_WARNING_PERCENT):tint);
+                label(dc,x+UI_SOUND_TILE_IPA_LEFT,y+UI_SOUND_TILE_IPA_OFFSET,
+                      step-UI_SOUND_TILE_GAP-UI_SOUND_TILE_IPA_LEFT,UI_SOUND_TILE_TEXT_HEIGHT,
+                      L"/"+wide(p.ipa)+L"/",bold,low?amber:accent);
+                label(dc,x+UI_SOUND_TILE_SCORE_LEFT,y+UI_SOUND_TILE_SCORE_OFFSET,
+                      step-UI_SOUND_TILE_GAP-UI_SOUND_TILE_SCORE_LEFT,UI_SOUND_TILE_TEXT_HEIGHT,
+                      num(p.score()),normal,ink);
             }
-            y+=58;
-            reviewText(dc,8,y,w-16,advice,muted);
+            y+=UI_SOUND_TILES_SPACING;
+            reviewText(dc,UI_REVIEW_DETAIL_MARGIN,y,w-2*UI_REVIEW_DETAIL_MARGIN,advice,muted);
         }
     }
-    return y+10;
+    return y+UI_REVIEW_PANE_PADDING;
 }
 void drawReview(HWND pane) {
     PAINTSTRUCT ps;
@@ -277,9 +338,9 @@ void drawReview(HWND pane) {
         fill(dc,r,surface);
         int side=GetDlgCtrlID(pane)==ReviewScores;
         hits[side].clear();
-        int pos=GetScrollPos(pane,SB_VERT),w=MulDiv(r.right,96,dpi);
+        int pos=GetScrollPos(pane,SB_VERT),w=TO_LOGICAL(r.right);
         int size=pos+(side?reviewScores(dc,w,-pos):reviewChat(dc,w,-pos));
-        SCROLLINFO info={sizeof(info),SIF_RANGE|SIF_PAGE|SIF_DISABLENOSCROLL,0,size-1,UINT(MulDiv(r.bottom,96,dpi))};
+        SCROLLINFO info={sizeof(info),SIF_RANGE|SIF_PAGE|SIF_DISABLENOSCROLL,0,size-1,UINT(TO_LOGICAL(r.bottom))};
         SetScrollInfo(pane,SB_VERT,&info,TRUE);
         if(!side && running && followChat) {
             followChat=false;
@@ -310,14 +371,14 @@ static LRESULT CALLBACK reviewProc(HWND pane,UINT msg,WPARAM wp,LPARAM lp,UINT_P
     if(msg==WM_MOUSEWHEEL || msg==WM_VSCROLL || msg==WM_KEYDOWN) {
         SCROLLINFO info={sizeof(info),SIF_ALL}; GetScrollInfo(pane,SB_VERT,&info);
         int pos=info.nPos;
-        if(msg==WM_MOUSEWHEEL) pos-=GET_WHEEL_DELTA_WPARAM(wp)*66/WHEEL_DELTA;
+        if(msg==WM_MOUSEWHEEL) pos-=GET_WHEEL_DELTA_WPARAM(wp)*UI_REVIEW_WHEEL_STEP/WHEEL_DELTA;
         else {
             int code=LOWORD(wp);
             if(msg==WM_KEYDOWN) code=wp==VK_UP?SB_LINEUP:wp==VK_DOWN?SB_LINEDOWN:wp==VK_NEXT?SB_PAGEDOWN:wp==VK_PRIOR?SB_PAGEUP:SB_ENDSCROLL;
             if(code==SB_PAGEUP) pos-=info.nPage;
             if(code==SB_PAGEDOWN) pos+=info.nPage;
-            if(code==SB_LINEUP) pos-=30;
-            if(code==SB_LINEDOWN) pos+=30;
+            if(code==SB_LINEUP) pos-=UI_REVIEW_ARROW_STEP;
+            if(code==SB_LINEDOWN) pos+=UI_REVIEW_ARROW_STEP;
             if(code==SB_THUMBTRACK || code==SB_THUMBPOSITION) pos=info.nTrackPos;
         }
         SetScrollPos(pane,SB_VERT,pos,TRUE);
@@ -326,8 +387,8 @@ static LRESULT CALLBACK reviewProc(HWND pane,UINT msg,WPARAM wp,LPARAM lp,UINT_P
     }
     if(msg==WM_LBUTTONUP && app.finished) {
         SetFocus(pane);
-        int x=MulDiv(short(LOWORD(lp)),96,app.dpi);
-        int y=MulDiv(short(HIWORD(lp)),96,app.dpi);
+        int x=MulDiv(short(LOWORD(lp)),UI_STANDARD_DPI,app.dpi);
+        int y=MulDiv(short(HIWORD(lp)),UI_STANDARD_DPI,app.dpi);
         const vector<ReviewHit>& targets=app.hits[GetDlgCtrlID(pane)==ReviewScores];
         for(size_t i=0;i<targets.size();++i) {
             ReviewHit hit=targets[i];

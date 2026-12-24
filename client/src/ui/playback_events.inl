@@ -12,7 +12,7 @@ void interrupt(After::Value what) {
     if (job != Task::None) {
         after = what;
         control.cancel = true;
-        status = L"Stopping\u2026";
+        status = uiText(IDS_STOPPING);
         sync();
         return;
     }
@@ -32,14 +32,14 @@ void interrupt(After::Value what) {
     if (what == After::Hold) {
         paused = true;
         status =
-            turnStage == Revealed ? L"Paused. Resume to continue." : L"Paused. Resume to restart this line.";
+            turnStage == Revealed ? uiText(IDS_PAUSED) : uiText(IDS_PAUSED_RESTART_LINE);
     }
     if (what == After::Stop) {
         if (running) {
             reset();
             return;
         }
-        status = L"Stopped.";
+        status = uiText(IDS_STOPPED);
     }
     sync();
 }
@@ -67,16 +67,18 @@ void tick() {
         }
         if (advanceAt && GetTickCount64() >= advanceAt)
             beginTurn();
-        if (finished && GetTickCount64() - scoredAt < 1100)
+        if (finished && GetTickCount64() - scoredAt < SCORE_REDRAW_MS)
             InvalidateRect(get(ReviewScores), nullptr, FALSE);
         return;
     }
     if (job == Task::PrepareModels && !work.ready()) {
         int progress = preparePercent.load();
-        wstring message = control.cancel  ? L"Stopping preparation..."
-                          : progress < 35 ? L"Loading speech recognition..."
-                          : progress < 65 ? L"Loading the selected voice..."
-                                          : progress < 90 ? L"Loading English pronunciation..." : L"Generating first example...";
+        wstring message = control.cancel  ? uiText(IDS_STOPPING_PREPARATION)
+                          : progress < PREPARE_PERCENT_ENGLISH_RECOGNITION ? uiText(IDS_LOADING_SPEECH_RECOGNITION)
+                          : progress < PREPARE_PERCENT_VOICE ? uiText(IDS_LOADING_THE_SELECTED_VOICE)
+                                          : progress < PREPARE_PERCENT_PRONUNCIATION
+                                              ? uiText(IDS_LOADING_ENGLISH_PRONUNCIATION)
+                                              : uiText(IDS_GENERATING_FIRST_EXAMPLE);
         if (message != status) {
             status = message;
             InvalidateRect(window, NULL, FALSE);
@@ -90,9 +92,10 @@ void tick() {
         auto p = control.phase.load();
         if (p == Phase::Listening) {
             int left = control.seconds.load();
-            status = control.submit ? L"Submitting\u2026"
-                                    : L"\u25cf  Listening    \u00b7    " +
-                                          (left ? num(left) + L" s remaining" : L"Submit when ready");
+            status = control.submit ? uiText(IDS_SUBMITTING)
+                                    : uiText(IDS_LISTENING_WITH_DOT) +
+                                          (left ? num(left) + uiText(IDS_SECONDS_REMAINING_SUFFIX)
+                                           : uiText(IDS_SUBMIT_WHEN_READY));
         }
         if (p == Phase::Scoring) {
             if (allLines() && scoreReady) {
@@ -100,14 +103,14 @@ void tick() {
                 studyResult(preview);
                 sync();
             }
-            status = review && allLines() ? L"Scores ready. Comparing reference audio..."
-                                          : L"Evaluating your reply on this computer...";
+            status = review && allLines() ? uiText(IDS_COMPARING_REFERENCE_AUDIO)
+                                          : uiText(IDS_EVALUATING_YOUR_REPLY);
         }
         if (job == Task::Probe)
-            status = L"Speak for three seconds to check the microphone...";
+            status = uiText(IDS_SPEAK_TO_CHECK_MICROPHONE);
         if (p == Phase::Playing)
-            status = job == Task::Bot ? wide(names[roleOf(line())]) + L" is speaking\u2026"
-                                      : L"Playing audio\u2026";
+            status = job == Task::Bot ? wide(names[roleOf(line())]) + uiText(IDS_IS_SPEAKING_SUFFIX)
+                                      : uiText(IDS_PLAYING_AUDIO);
         int playingLine = control.exampleLine.load();
         if (p == Phase::Playing && allLines() && job == Task::Sample && playingLine > 0 &&
             turn != playingLine - 1) {
@@ -118,11 +121,11 @@ void tick() {
             bars.back() = control.level.load();
         }
         if (p == Phase::Finished)
-            status = L"Playback finished.";
+            status = uiText(IDS_PLAYBACK_FINISHED);
         bool canSubmit = job == Task::Record && p == Phase::Listening && !control.submit;
-        caption(MainAction, canSubmit                  ? L"Submit reply"
-                            : study && !control.submit ? L"Stop"
-                                                       : L"Working\u2026");
+        caption(MainAction, canSubmit                  ? uiText(IDS_SUBMIT_REPLY)
+                            : study && !control.submit ? uiText(IDS_STOP)
+                                                       : uiText(IDS_WORKING));
         enable(MainAction, canSubmit || (study && !control.submit));
         InvalidateRect(window, nullptr, FALSE);
         return;
@@ -146,11 +149,11 @@ void tick() {
     try {
         auto out = work.get();
         if (done == Task::PrepareModels)
-            status = L"Ready. Speech models are loaded for practice.";
+            status = uiText(IDS_READY_MODELS_LOADED);
         else if (done == Task::Probe) {
             status = silentTake(out.audio)
-                         ? L"No sound detected. Check your input device and microphone volume."
-                         : L"Microphone picked up sound. Try again.";
+                         ? uiText(IDS_NO_SOUND_FROM_MICROPHONE)
+                         : uiText(IDS_MICROPHONE_WORKS);
         } else if (running)
             complete(out.report, done == Task::Record && out.audio.empty(), &out.audio);
         else if (done == Task::Record && out.audio.empty()) {
@@ -164,18 +167,19 @@ void tick() {
             last.compare(original, "");
             SetScrollPos(get(ReviewChat), SB_VERT, 0, FALSE);
             SetScrollPos(get(ReviewScores), SB_VERT, 0, FALSE);
-            status = L"No speech detected. Check your microphone or speak closer and try again.";
+            status = uiText(IDS_NO_SPEECH_CHECK_MICROPHONE);
         } else if (done == Task::Record && allLines() && review && take.empty()) {
             // Keep the user's scroll position while the last measurement arrives.
             take.swap(out.audio);
             last = std::move(out.report);
-            status = last.similarity >= 0 ? wide(last.source) + L" similarity   " + points(last.similarity) +
-                                                L"     Show details for sentence scores."
-                                          : L"Reference comparison unavailable. Scores are ready.";
+            status = last.similarity >= 0 ? wide(last.source) + uiText(IDS_SIMILARITY_SUFFIX)
+                + points(last.similarity) +
+                                                uiText(IDS_SHOW_DETAILS_FOR_SCORES)
+                                          : uiText(IDS_COMPARISON_UNAVAILABLE);
         } else if (done == Task::Record)
             studyResult(out);
         else
-            status = L"Ready to practice.";
+            status = uiText(IDS_READY_TO_PRACTICE);
     } catch (const exception &e) {
         paused = running;
         status = wide(e.what());
