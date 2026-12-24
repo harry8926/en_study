@@ -1,19 +1,52 @@
 // Owner-drawn buttons, navigation and preparation progress.
 // Member definitions included inside App.
 
+// The sidebar entry of the current page or unit.
+bool activeEntry(int id) const {
+    return id >= FirstUnit ? !catalog && id - FirstUnit == selected(UnitBox)
+                           : id == (room.visible ? TestRoom
+                                    : onLicense  ? LicensePage
+                                    : editing    ? Options
+                                    : study      ? Study
+                                                 : Talk);
+}
+
+// Redraw only the sidebar entries whose highlight has changed.
+map<int, bool> shownEntries;
+
+void refreshSidebar() {
+    const int pages[] = {Study, Talk, Options, LicensePage, TestRoom};
+    for (int i = 0; i < int(_countof(pages)) + UnitSlots; ++i) {
+        int id = i < int(_countof(pages)) ? pages[i] : FirstUnit + i - int(_countof(pages));
+        bool active = activeEntry(id);
+        map<int, bool>::iterator known = shownEntries.find(id);
+        if (known != shownEntries.end() && known->second == active)
+            continue;
+        shownEntries[id] = active;
+        InvalidateRect(get(id), NULL, FALSE);
+    }
+}
+
+static wstring unitNumber(int index) {
+    return (index < 9 ? L"0" : L"") + num(index + 1);
+}
+
+void centered(HDC dc, int x, int y, int w, int h, const wstring &s, HFONT face, COLORREF color) {
+    RECT r = {px(x), px(y), px(x + w), px(y + h)};
+    HGDIOBJ old = SelectObject(dc, textFont(face, s));
+    SetTextColor(dc, color);
+    SetBkMode(dc, TRANSPARENT);
+    DrawTextW(dc, s.c_str(), -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(dc, old);
+}
+
 void drawButton(DRAWITEMSTRUCT &d) {
     int id = int(d.CtlID), w = MulDiv(d.rcItem.right, 96, dpi), h = MulDiv(d.rcItem.bottom, 96, dpi);
     bool unitButton = id >= FirstUnit, nav = id == SidebarToggle || unitButton || id == Home || id == StudyBack || id == Study ||
                                              id == Talk || id == Options || id == LicensePage ||
                                              id == TestRoom;
     bool role = id >= Anna && id <= Clara;
-    bool active = role         ? id - Anna == selected(Role)
-                  : unitButton ? !catalog && id - FirstUnit == selected(UnitBox)
-                               : id == (room.visible ? TestRoom
-                                        : onLicense  ? LicensePage
-                                        : editing    ? Options
-                                        : study      ? Study
-                                                     : Talk);
+    bool active = role ? id - Anna == selected(Role) : activeEntry(id);
     bool primary = id == IDOK || id == RoomAction || id == MainAction || id == Activate ||
                    id == ContinuePractice || id == Done || (!unitButton && active);
     bool disabled = d.itemState & ODS_DISABLED,
@@ -25,12 +58,15 @@ void drawButton(DRAWITEMSTRUCT &d) {
                          : surface;
     if (primary)
         bg = disabled ? blend(primaryFill, navy, 35) : over ? blend(primaryFill, navy, 21) : primaryFill;
-    COLORREF fg = primary || active ? white : nav ? lavender : disabled ? muted : accent;
+    COLORREF fg = primary || active ? white
+                  : nav ? (id == StudyBack && disabled ? blend(navy, lavender, 35) : lavender)
+                  : disabled ? muted : accent;
     if (role && !active && !over)
         bg = paper;
     bool card = role || id == CopyId || id == RoomLibrary || id == RoomRefresh || id == LanguageBox ||
                 id == ReviewSwitch || (id == ScoreDetails && study && !silentReview());
-    auto dc = d.hDC;
+    Canvas canvas(d.hDC, d.rcItem);
+    HDC dc = canvas.dc;
     fill(dc, d.rcItem, nav ? navy : card ? surface : paper);
     if (id == Prepare && job == Task::PrepareModels) {
         int value = preparePercent.load();
@@ -44,7 +80,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
     bool focus = (d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT);
     if (id == CueBack || id == CueNext) {
         // Continue the Study card gradient through the rounded corners.
-        POINT origin = {px(left), px(100)};
+        POINT origin = {px(left), px(100) - px(pageTop)};
         MapWindowPoints(window, d.hwndItem, &origin, 1);
         box(dc, MulDiv(origin.x, 96, dpi), MulDiv(origin.y, 96, dpi), span(), 168, 20,
             blend(primaryFill, navy, 23), true);
@@ -69,22 +105,23 @@ void drawButton(DRAWITEMSTRUCT &d) {
         box(dc, 0, 0, w - 1, h - 1, 15, focus || over ? accent : outline);
         box(dc, 2, 2, w - 5, h - 5, 13, over ? tint : surface);
         if (level) {
-            label(dc, 22, 14, w - 44, 25, L"FAMILY ALBUM", smallFont, accent);
+            label(dc, 22, 14, w - 44, 25, study || i + 1 == GradeCount ? L"FAMILY ALBUM" : L"CONVERSATIONS", smallFont, accent);
             label(dc, 22, 40, w - 64, 37, L"Grade " + num(i + 1), title, ink);
-            int low = gradeLength(units.front(), i + 1), high = low;
-            for (size_t j = 1; j < units.size(); ++j) {
-                int count = gradeLength(units[j], i + 1);
+            const vector<Unit> &list = gradeUnits(i + 1);
+            int low = gradeLines(list.front(), i + 1), high = low;
+            for (size_t j = 1; j < list.size(); ++j) {
+                int count = gradeLines(list[j], i + 1);
                 low = min(low, count);
                 high = max(high, count);
             }
             wstring range = low == high ? num(low) : num(low) + L"\u2013" + num(high);
-            label(dc, 22, 83, w - 44, 25, num(int(units.size())) + L" units    /    " + range + L" sentences",
+            label(dc, 22, 83, w - 44, 25, num(int(list.size())) + L" units    /    " + range + L" sentences",
                   normal, muted);
         } else {
             box(dc, 18, (h - 42) / 2, 42, 42, 12, primaryFill);
-            label(dc, 29, (h - 42) / 2, 32, 42, L"0" + num(i + 1), bold, white);
-            label(dc, 78, (h - 56) / 2, w - 142, 29, wide(units[i].title), brand, ink);
-            label(dc, 78, (h - 56) / 2 + 30, w - 142, 24, wide(units[i].summary), normal, muted);
+            centered(dc, 18, (h - 42) / 2, 42, 42, unitNumber(i), bold, white);
+            label(dc, 78, (h - 56) / 2, w - 142, 29, wide(stories()[i].title), brand, ink);
+            label(dc, 78, (h - 56) / 2 + 30, w - 142, 24, wide(stories()[i].summary), normal, muted);
         }
         glyph(dc, w - 42, (h - 20) / 2, Next, accent);
         return;
@@ -122,8 +159,8 @@ void drawButton(DRAWITEMSTRUCT &d) {
             return;
         }
         if (unitButton) {
-            box(dc, 10, 8, 29, 28, 8, active ? primaryFill : blend(navy, white, 10));
-            label(dc, 16, 8, 25, 28, L"0" + num(id - FirstUnit + 1), smallFont, fg);
+            box(dc, 10, (h - 28) / 2, 29, 28, 8, active ? primaryFill : blend(navy, white, 10));
+            centered(dc, 10, (h - 28) / 2, 29, 28, unitNumber(id - FirstUnit), smallFont, fg);
         } else
             glyph(dc, 14, (h - 20) / 2, id, fg);
         label(dc, 49, 0, w - 53, h, text, unitButton ? normal : bold, fg);
@@ -133,7 +170,7 @@ void drawButton(DRAWITEMSTRUCT &d) {
             return;
         }
         RECT r = d.rcItem;
-        auto old = SelectObject(dc, primary ? brand : bold);
+        auto old = SelectObject(dc, textFont(primary ? brand : bold, text));
         int icon = actionIcon(id, text);
         if (icon) {
             SIZE extent = {};

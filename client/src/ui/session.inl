@@ -48,6 +48,4 @@ void reset() {
     updateGuide();
     layout();
     sync();
-    InvalidateRect(get(Study), nullptr, TRUE);
-    InvalidateRect(get(Talk), nullptr, TRUE);
 }

@@ -152,6 +152,35 @@ int main(int argc,char** argv) {
     }
     // Open each Study unit before initializing the larger scoring dictionary.
     Lexicon dict;
+    // Conversations for grades 1 to 5: same shape in every language, all roles take turns.
+    for(int k=0;k<3;++k) {
+        auto lang=Language::Value(k);
+        auto grades=readConversations(lang,"materials");
+        assert(grades.size()==GradeCount-1);
+        size_t previous=0;
+        for(size_t g=0;g<grades.size();++g) {
+            assert(grades[g].size()==5);
+            const size_t length=grades[g].front().lines.size();
+            assert(length>=previous && length<=12);
+            previous=length;
+            for(auto& unit:grades[g]) {
+                assert(unit.lines.size()==length);
+                int counts[3]{};
+                for(auto& line:unit.lines) {
+                    assert(line.role>=0);
+                    counts[line.role]++;
+                    assert(wordMatch(line.text,line.text)==100 && autoSeconds(line.text)<=30);
+                    if(lang==Language::Mandarin) assert(!line.pinyin.empty());
+                    if(lang==Language::English) {
+                        dict.validate(line.text);
+                        assert(!dict.pronunciation(line.text).empty());
+                    }
+                }
+                for(int n:counts) assert(n>=1);
+            }
+        }
+        assert(grades[1][2].lines[3].reference==string("materials/")+(k==0?"en":k==1?"ru":"zh")+"/conversation/2/3/004.mp3");
+    }
     for(const auto& u:units) for(const auto& l:u.lines)
         assert(!dict.pronunciation(l.text).empty());
     // Distinguish shared prefixes, alternate pronunciations and unsorted CMU entries.

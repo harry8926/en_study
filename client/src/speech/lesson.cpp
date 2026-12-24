@@ -442,21 +442,51 @@ static vector<Unit> readUnitFile(istream& input,const string& path,Language::Val
     }
     return units;
 }
+static const char* languageCode(Language::Value lang) {
+    return lang==Language::English?"en":lang==Language::Russian?"ru":"zh";
+}
+static map<string,string> readPinyin(const string& path) {
+    map<string,string> readings;
+    ifstream file(path.c_str());
+    for(string row;getline(file,row);) {
+        if(!row.empty() && row[row.size()-1]=='\r') row.resize(row.size()-1);
+        size_t sep=row.find('|');
+        if(sep!=string::npos) readings[row.substr(0,sep)]=row.substr(sep+1);
+    }
+    return readings;
+}
+vector<vector<Unit> > readConversations(Language::Value lang,const string& materials) {
+    const string code=languageCode(lang),folder=packDir()+code+"/conversation/";
+    map<string,string> readings;
+    if(lang==Language::Mandarin) readings=readPinyin(folder+"pinyin.txt");
+    vector<vector<Unit> > grades;
+    for(int grade=1;grade<GradeCount;++grade) {
+        ostringstream name;
+        name<<folder<<grade<<".txt";
+        ifstream input(name.str().c_str());
+        grades.push_back(readUnitFile(input,name.str(),lang,readings));
+        if(materials.empty()) continue;
+        vector<Unit>& units=grades.back();
+        for(size_t i=0;i<units.size();++i)
+            for(size_t j=0;j<units[i].lines.size();++j) {
+                Line& entry=units[i].lines[j];
+                ostringstream audio;
+                audio<<materials<<"/"<<code<<"/conversation/"<<grade<<"/"<<i+1<<"/";
+                if(entry.reference.empty()) audio<<setfill('0')<<setw(3)<<j+1<<".mp3";
+                else audio<<entry.reference;
+                entry.reference=audio.str();
+            }
+    }
+    return grades;
+}
 vector<Unit> readUnits(Language::Value lang,const string& materials) {
     string path=languageDir(lang)+"family.txt";
     ifstream input(path.c_str());
     map<string,string> readings;
-    if(lang==Language::Mandarin) {
-        ifstream file((languageDir(lang)+"pinyin.txt").c_str());
-        for(string row;getline(file,row);) {
-            if(!row.empty() && row[row.size()-1]=='\r') row.resize(row.size()-1);
-            size_t sep=row.find('|');
-            if(sep!=string::npos) readings[row.substr(0,sep)]=row.substr(sep+1);
-        }
-    }
+    if(lang==Language::Mandarin) readings=readPinyin(languageDir(lang)+"pinyin.txt");
     vector<Unit> units=readUnitFile(input,path,lang,readings);
     if(!materials.empty()) {
-        const char* code=lang==Language::English?"en":lang==Language::Russian?"ru":"zh";
+        const char* code=languageCode(lang);
         for(size_t i=0;i<units.size();++i) {
             ostringstream file;
             file<<materials<<"/"<<code<<"/"<<i+1<<".txt";

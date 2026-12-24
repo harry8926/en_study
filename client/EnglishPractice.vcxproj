@@ -76,6 +76,7 @@
     <ClInclude Include="src\ui\layout.inl" />
     <ClInclude Include="src\ui\designer.inl" />
     <ClInclude Include="src\ui\scrollbars.inl" />
+    <ClInclude Include="src\ui\page_scroll.inl" />
     <ClInclude Include="src\ui\lesson_view.inl" />
     <ClInclude Include="src\ui\page_visibility.inl" />
     <ClInclude Include="src\ui\playback_events.inl" />

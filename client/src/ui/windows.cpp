@@ -178,6 +178,9 @@ enum Id {
     FullScreen,
     GenerateAhead,
     SidebarToggle,
+    UserName,
+    PageScroll,
+    UnitScroll,
     FirstGrade = 300,
     FirstCard = 400,
     FirstUnit = 500
@@ -228,7 +231,8 @@ struct App : Palette {
         : Palette(themes[0]), startup(splash), onLicense(false), picking(true),
           currentLanguage(Language::English), nextCheck(0), window(NULL), normal(NULL), bold(NULL),
           large(NULL), title(NULL), pale(CreateSolidBrush(paper)), surfaceBrush(CreateSolidBrush(surface)),
-          editBrush(NULL), editColor(surface), dpi(96), width(0), height(0), grade(0), catalog(true),
+          editBrush(NULL), editColor(surface), dpi(96), width(0), height(0),
+          viewHeight(0), pageTop(0), railTop(0), pageKey(-1), railKey(-1), wheelRest(0), grade(0), catalog(true),
           review(false), silent(false), detailRun(0), summaryStart(0), study(true), running(false),
           paused(false), finished(false), showingScore(false), followChat(false), turnStage(Waiting), turn(0),
           mark(-1), personal(-1), advanceAt(0), scoredAt(0), studyNextAt(0), job(Task::None), smallFont(NULL),
@@ -252,6 +256,7 @@ struct App : Palette {
     HBRUSH pale, surfaceBrush, editBrush;
     COLORREF editColor;
     vector<Unit> units;
+    vector<vector<Unit> > conversations; // grades 1 to GradeCount - 1
     unique_ptr<Speech> speech;
     wstring ini;
     int dpi, width, height;
@@ -332,7 +337,18 @@ struct App : Palette {
 
     bool customStudy() const { return study && !catalog && grade == 0; }
 
-    const Unit &unit() const { return customStudy() ? personalUnit : units.at(selected(UnitBox)); }
+    const Unit &unit() const { return customStudy() ? personalUnit : stories().at(selected(UnitBox)); }
+
+    // Units of the chosen grade. The last Conversation grade uses the complete Study units.
+    const vector<Unit> &gradeUnits(int level) const {
+        return !study && level > 0 && level <= int(conversations.size()) ? conversations[level - 1] : units;
+    }
+
+    const vector<Unit> &stories() const { return gradeUnits(grade); }
+
+    int gradeLines(const Unit &entry, int level) const {
+        return study ? gradeLength(entry, level) : int(entry.lines.size());
+    }
 
 #include "sentence_dialog.inl"
 
@@ -385,7 +401,8 @@ struct App : Palette {
     }
 
     wstring bestKey() const {
-        return L"Best." + num(selected(UnitBox)) + L"." + num(selected(Role)) + L"." +
+        wstring level = !study && grade > 0 && grade < GradeCount ? L"Grade" + num(grade) + L"." : wstring();
+        return L"Best." + level + num(selected(UnitBox)) + L"." + num(selected(Role)) + L"." +
                num(english() ? selected(Evaluation) : 0) +
                (english() ? wstring() : L".Lang" + num(language()));
     }
@@ -433,8 +450,6 @@ struct App : Palette {
 
 #include "create_controls.inl"
 
-    void place(int id, int x, int y, int w, int h) { MoveWindow(get(id), px(x), px(y), px(w), px(h), TRUE); }
-
 #include "../classroom/room.h"
 #include "modern.h"
 
@@ -453,7 +468,10 @@ struct App : Palette {
 
     void sync() {
         bool busy = job != Task::None, idle = !busy && !running;
+        if (measurePage())
+            layout();
         updatePage(idle);
+        updateBars();
         enable(Prev, idle && selected(LineBox) > 0);
         enable(Next, idle && selected(LineBox) < lineCount());
         caption(Example, allLines() ? L"Play all" : L"Hear example");
@@ -534,8 +552,8 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         switch (msg) {
         case WM_GETMINMAXINFO: {
             auto mm = reinterpret_cast<MINMAXINFO *>(lp);
-            mm->ptMinTrackSize.x = app->px(922);
-            mm->ptMinTrackSize.y = app->px(712);
+            mm->ptMinTrackSize.x = app->px(800);
+            mm->ptMinTrackSize.y = app->px(520);
             return 0;
         }
         case WM_ACTIVATEAPP:
@@ -547,15 +565,31 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 app->display.fitMonitor(hwnd);
             return 0;
         case WM_SIZE:
-            if (wp != SIZE_MINIMIZED)
+            if (wp != SIZE_MINIMIZED) {
+                bool wasCompact = app->compact;
                 app->layout();
+                if (app->compact != wasCompact) {
+                    // The sidebar has other controls and pictures in its narrow form.
+                    app->sync();
+                    RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
+                }
+                RedrawWindow(hwnd, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+            }
             return 0;
+        case WM_MOUSEWHEEL: {
+            POINT at = {short(LOWORD(lp)), short(HIWORD(lp))};
+            app->scrollWheel(GET_WHEEL_DELTA_WPARAM(wp), at);
+            return 0;
+        }
         case WM_TIMER:
             if (IsWindowEnabled(hwnd) || app->testActive())
                 app->tick();
             return 0;
         case WM_COMMAND:
             app->command(LOWORD(wp), HIWORD(wp));
+            // Show the new page at once instead of one control after another.
+            if (HIWORD(wp) == BN_CLICKED)
+                RedrawWindow(hwnd, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
             return 0;
         case WM_MEASUREITEM: {
             auto d = reinterpret_cast<MEASUREITEMSTRUCT *>(lp);
@@ -571,11 +605,20 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_DRAWITEM: {
             auto &d = *reinterpret_cast<DRAWITEMSTRUCT *>(lp);
-            if (d.CtlType == ODT_LISTBOX)
-                app->drawSentence(d);
-            else if (d.CtlType == ODT_COMBOBOX)
-                app->drawOption(d);
-            else
+            if (d.CtlType == ODT_LISTBOX || d.CtlType == ODT_COMBOBOX) {
+                if (d.itemID == UINT(-1) || (d.CtlType == ODT_COMBOBOX && (d.itemState & ODS_COMBOBOXEDIT)))
+                    return TRUE;
+                App::Canvas canvas(d.hDC, d.rcItem);
+                DRAWITEMSTRUCT row = d;
+                row.hDC = canvas.dc;
+                if (canvas.bitmap)
+                    OffsetRect(&row.rcItem, -d.rcItem.left, -d.rcItem.top);
+                fill(row.hDC, row.rcItem, app->surface);
+                if (d.CtlType == ODT_LISTBOX)
+                    app->drawSentence(row);
+                else
+                    app->drawOption(row);
+            } else
                 app->drawButton(d);
             return TRUE;
         }

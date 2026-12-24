@@ -110,6 +110,8 @@ struct Report {
     std::vector<int> lineScores;
 };
 std::vector<Unit> readUnits(Language::Value lang=Language::English,const std::string& materials="");
+// Conversations written for grades 1 to GradeCount-1. The last grade uses the complete units.
+std::vector<std::vector<Unit> > readConversations(Language::Value lang,const std::string& materials="");
 #ifdef _WIN32
 typedef std::wstring WavePath;
 #else

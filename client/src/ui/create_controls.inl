@@ -15,6 +15,7 @@ void create(HWND h) {
     setupHanFonts();
     startup.step(35, L"Reading lessons...");
     units = readUnits(Language::English, projectDir() + "materials");
+    conversations = readConversations(Language::English, projectDir() + "materials");
     speech.reset(new Speech);
     wchar_t dir[MAX_PATH] = {};
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE, nullptr, 0, dir)))
@@ -25,7 +26,7 @@ void create(HWND h) {
     loadIncidents(ini);
     ini += L"\\English.ini";
     auto button = [&](int id, const wchar_t *text) { add(id, L"BUTTON", text, BS_OWNERDRAW); };
-    compact = pref(L"CompactSidebar", 0) != 0;
+    compact = compactChoice = pref(L"CompactSidebar", 0) != 0;
     left = compact ? 96 : 278;
     button(SidebarToggle, compact ? L"Expand sidebar" : L"Collapse sidebar");
     startup.step(48, L"Checking license...");
@@ -58,6 +59,8 @@ void create(HWND h) {
     add(StudentPass, L"EDIT", L"", ES_AUTOHSCROLL | ES_PASSWORD);
     SendMessageW(get(ServerUrl), EM_SETLIMITTEXT, 500, 0);
     SendMessageW(get(StudentName), EM_SETLIMITTEXT, 40, 0);
+    add(UserName, L"EDIT", L"", ES_AUTOHSCROLL);
+    SendMessageW(get(UserName), EM_SETLIMITTEXT, 40, 0);
     SendMessageW(get(StudentPass), EM_SETLIMITTEXT, 128, 0);
     button(Anna, L"Anna");
     button(Ben, L"Ben");
@@ -167,6 +170,12 @@ void create(HWND h) {
         if (!SetWindowSubclass(get(id), reviewProc, 1, reinterpret_cast<DWORD_PTR>(this)))
             throw runtime_error("Unable to create conversation review.");
     }
+    for (int id = PageScroll; id <= UnitScroll; ++id) {
+        add(id, L"STATIC", L"", SS_NOTIFY | WS_VSCROLL);
+        SetWindowLongPtrW(get(id), GWL_STYLE, GetWindowLongPtrW(get(id), GWL_STYLE) & ~LONG_PTR(WS_TABSTOP));
+        if (!SetWindowSubclass(get(id), pageScrollProc, 1, reinterpret_cast<DWORD_PTR>(this)))
+            throw runtime_error("Unable to create page scrolling.");
+    }
     add(Results, L"RICHEDIT50W", L"",
         ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL | ES_NOHIDESEL);
     SendMessageW(get(ThemeBox), CB_SETCURSEL, bounded(pref(L"Theme", 0), 0, int(_countof(themes)) - 1), 0);
@@ -190,7 +199,7 @@ void create(HWND h) {
         item(Timer, s);
     }
     startup.step(85, L"Applying preferences...");
-    const int scrolling[] = {RoomReport, SentenceList, CustomText, ReviewChat, ReviewScores, Results};
+    const int scrolling[] = {RoomReport, SentenceList, CustomText, ReviewChat, ReviewScores, Results, PageScroll, UnitScroll};
     for (size_t i = 0; i < _countof(scrolling); ++i)
         attachScrollBar(get(scrolling[i]));
     loadDesigns();

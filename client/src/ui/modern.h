@@ -1,6 +1,7 @@
 // Display and input helpers for App. All layout coordinates are in 96-dpi units.
 int left;
-bool compact;
+bool compact;       // icons only, chosen or because the window is narrow
+bool compactChoice; // the saved choice
 #include "designer.inl"
 HFONT smallFont, brand;
 bool editing;
@@ -15,9 +16,16 @@ int panel() const {
 }
 
 bool preparing() const {
-    return !study && !running && !finished;
+    return !study && !catalog && !running && !finished;
 }
 
+// Only Study and Conversation have a previous page. Settings, License and Test room do not.
+bool hasBack() const {
+    return !picking && !editing && !onLicense && !room.visible && (grade != 0 || customStudy());
+}
+
+#include "scrollbars.inl"
+#include "page_scroll.inl"
 #include "layout.inl"
 
 #include "page_visibility.inl"
@@ -63,7 +71,6 @@ void applyTheme() {
 #include "selectors.inl"
 
 #include "drawing.inl"
-#include "scrollbars.inl"
 
 #include "language_view.inl"
 
@@ -92,6 +99,8 @@ void paint() {
     RECT rc;
     GetClientRect(window, &rc);
     auto dc = CreateCompatibleDC(dest);
+    const RECT view = rc;
+    rc.bottom = max(rc.bottom, LONG(px(height)));
     auto bitmap = CreateCompatibleBitmap(dest, rc.right, rc.bottom);
     auto previous = SelectObject(dc, bitmap);
     FillRect(dc, &rc, pale);
@@ -111,17 +120,18 @@ void paint() {
             box(dc, 78, 57, 8, 8, 4, RGB(82, 222, 184));
             label(dc, 94, 50, 146, 22, room.signedIn() ? L"Signed in" : L"Offline", normal, lavender);
             if (editing && !picking && !onLicense && !room.visible) {
-                label(dc, 22, 253, 216, 30, L"Sentence progression", bold, white);
-                label(dc, 22, 332, 210, 26, L"Delay after scoring", normal, lavender);
-                label(dc, 22, 409, 210, 26, L"Minimum total", normal, lavender);
-                label(dc, 22, 487, 212, 26, L"Reference audio", normal, lavender);
+                const wchar_t *captions[] = {L"Sentence progression", L"Delay after scoring", L"Minimum total",
+                                             L"Reference audio"};
+                for (int i = 0; i < int(_countof(captions)); ++i)
+                    if (railShows(RailSettings, i))
+                        label(dc, 22, 255 + 77 * (i - railTop), 202, 26, captions[i], i ? normal : bold,
+                              i ? lavender : white);
             } else if (!picking)
                 label(dc, 27, 253, 210, 30,
                       customStudy() ? wstring(L"MY SENTENCE")
-                      : study ? (grade ? L"GRADE " + num(grade) + L"   /   UNITS" : wstring(L"CHOOSE A GRADE"))
-                              : wstring(L"FAMILY ALBUM"),
+                      : grade ? L"GRADE " + num(grade) + L"   /   UNITS" : wstring(L"CHOOSE A GRADE"),
                       smallFont, lavender);
-            fill(dc, bounds(px(22), px(height - 138), px(224), px(height - 137)), blend(navy, white, 15));
+            fill(dc, bounds(px(22), px(viewHeight - 138), px(224), px(viewHeight - 137)), blend(navy, white, 15));
         }
         if (room.visible && !onLicense)
             paintRoom(dc);
@@ -132,7 +142,10 @@ void paint() {
         else
             paintLesson(dc);
     }
-    BitBlt(dest, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY);
+    // The sidebar stays in place while the page scrolls.
+    int edge = picking && !onLicense ? 0 : px(compact ? 76 : 246);
+    BitBlt(dest, 0, 0, edge, view.bottom, dc, 0, 0, SRCCOPY);
+    BitBlt(dest, edge, 0, view.right - edge, view.bottom, dc, edge, px(pageTop), SRCCOPY);
     SelectObject(dc, previous);
     DeleteObject(bitmap);
     DeleteDC(dc);

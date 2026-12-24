@@ -3,7 +3,7 @@
 
 void prepareModels() {
     if (job != Task::None || running || editing || room.visible || onLicense || picking ||
-        !checked(EnablePrepare) || (study && catalog))
+        !checked(EnablePrepare) || catalog)
         return;
     checkLicense();
     if (picking || !entitlement.permits(language())) {

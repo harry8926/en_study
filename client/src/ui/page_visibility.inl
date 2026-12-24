@@ -17,34 +17,37 @@ void updatePage(bool idle) {
         return;
     }
     caption(ContinuePractice, L"Continue practice");
-    show(SidebarToggle, true);
+    show(SidebarToggle, !narrow());
     show(Home, true);
-    show(StudyBack, study && (grade != 0 || customStudy()));
+    show(StudyBack, hasBack());
     enable(StudyBack, idle && !editing && !onLicense && !room.visible);
-    InvalidateRect(get(StudyBack), NULL, FALSE);
     enable(Home, idle && !room.work.valid() && !room.inside() && !enteringAgain());
-    InvalidateRect(get(Home), NULL, FALSE);
     show(Study, true);
     show(Talk, true);
     show(Options, true);
     show(LicensePage, true);
     show(Prepare, checked(EnablePrepare) && !editing && !room.visible && !onLicense && !running &&
-                      !finished && !silentReview() && (!study || !catalog));
+                      !finished && !silentReview() && !catalog);
     enable(Prepare, idle);
     bool progressSettings = !compact && editing && !onLicense && !room.visible;
-    show(AudioSource, progressSettings);
-    show(StudyProgress, progressSettings);
-    show(StudyDelay, progressSettings);
-    show(StudyGoal, progressSettings);
+    show(StudyProgress, progressSettings && railShows(RailSettings, 0));
+    show(StudyDelay, progressSettings && railShows(RailSettings, 1));
+    show(StudyGoal, progressSettings && railShows(RailSettings, 2));
+    show(AudioSource, progressSettings && railShows(RailSettings, 3));
     enable(StudyDelay, selected(StudyProgress) > 0);
     enable(StudyGoal, selected(StudyProgress) == Progression::PassScore);
-    bool browse = study && catalog && !editing && !onLicense && !room.visible;
+    bool browse = catalog && !editing && !onLicense && !room.visible;
     bool lesson = study && !catalog && !editing && !onLicense && !room.visible;
     for (int i = 0; i < GradeCount; ++i)
         show(FirstGrade + i, browse && !grade);
     for (int i = 0; i < UnitSlots; ++i) {
-        show(FirstUnit + i, i < int(units.size()) && !editing && (!study || grade != 0));
-        show(FirstCard + i, i < int(units.size()) && browse && grade != 0);
+        bool exists = i < int(stories().size());
+        if (exists) {
+            caption(FirstUnit + i, wide(stories()[i].title).c_str());
+            caption(FirstCard + i, wide(stories()[i].title).c_str());
+        }
+        show(FirstUnit + i, railShows(RailUnits, i));
+        show(FirstCard + i, exists && browse && grade != 0);
     }
     bool quiet = lesson && silentReview();
     show(CheckMic, quiet);
@@ -57,7 +60,7 @@ void updatePage(bool idle) {
     show(PickMP3,
          lesson && !quiet && !customStudy() && !allLines() && !(review && detailRun && !last.words.empty()));
     enable(PickMP3, idle);
-    show(CustomSentence, browse || (lesson && !quiet && customStudy()));
+    show(CustomSentence, (study && browse) || (lesson && !quiet && customStudy()));
     enable(CustomSentence, idle);
     caption(CustomSentence, customStudy() ? L"Edit sentence" : L"My sentence");
     show(CustomText, lesson && customStudy() && !review);
@@ -71,7 +74,8 @@ void updatePage(bool idle) {
         place(PersonScore, left + span() - (finished ? 334 : 184), 34, 178, 36);
         wstring score = L"Score";
         if (showingScore)
-            score = wide(names[selected(Role)]) + L"   " +
+            // Leave room for the score on the button.
+            score = (learnerName().size() > 9 ? learnerName().substr(0, 8) + L"\u2026" : learnerName()) + L"   " +
                     (scores.empty() ? wstring(L"No replies") : points(average(scores)));
         caption(PersonScore, score.c_str());
     }
@@ -90,7 +94,7 @@ void updatePage(bool idle) {
                     : entitlement.protectedModels() ? L"Activate models"
                                                     : L"Trial  " + entitlement.status();
     caption(LicensePage, state.c_str());
-    InvalidateRect(get(LicensePage), NULL, FALSE);
+    refreshSidebar();
     show(InstallId, onLicense);
     show(CopyId, onLicense);
     show(Activate, onLicense);
@@ -100,6 +104,24 @@ void updatePage(bool idle) {
         show(ReviewChat, false);
         show(ReviewScores, false);
     }
+    // Before the early returns below: these pages can be opened straight from Settings.
+    const bool settingsOpen = editing && !onLicense && !room.visible;
+    int settingsControls[] = {Done,       Devices,     ThemeBox,    LanguageBox, Timer,     Seconds,
+                              HideBots,   HideMine,    HideStudy,   BotFirst,    MineFirst, EnablePrepare,
+                              FullScreen, GenerateAhead, DefaultRole, UseMyVoices, IpaSource,   VoiceA,    VoiceB,
+                              VoiceC,     Speed,       Volume};
+    for (size_t q = 0; q < _countof(settingsControls); ++q) {
+        int id = settingsControls[q];
+        show(id, settingsOpen);
+    }
+    if (settingsOpen)
+        updateScriptSwitches();
+    enable(UseMyVoices, english());
+    for (int i = 0; i < 3; i++) {
+        show(ModelA + i, settingsOpen && english());
+        show(VoiceA + i, settingsOpen && (!english() || selected(ModelA + i) == 0));
+        InvalidateRect(get(ModelA + i), NULL, FALSE);
+    }
     roomPage(idle);
     if (room.visible && !onLicense)
         return;
@@ -108,7 +130,6 @@ void updatePage(bool idle) {
             int id = it->first;
             if (id == Study || id == Talk || id == Options || id >= FirstUnit) {
                 enable(id, entitlement.allowed());
-                InvalidateRect(it->second, NULL, FALSE);
             } else if (id < LicensePage)
                 show(id, false);
         }
@@ -119,32 +140,10 @@ void updatePage(bool idle) {
         int id = idleControls[q];
         enable(id, idle);
     }
-    for (int i = 0; i < int(units.size()); i++) {
+    for (int i = 0; i < int(stories().size()); i++)
         enable(FirstUnit + i, idle);
-        InvalidateRect(get(FirstUnit + i), nullptr, FALSE);
-    }
-    int navigation[] = {Study, Talk, Options, LineBox};
-    for (size_t q = 0; q < _countof(navigation); ++q) {
-        int id = navigation[q];
-        InvalidateRect(get(id), nullptr, FALSE);
-    }
+    InvalidateRect(get(LineBox), nullptr, FALSE);
     show(UnitBox, false);
-    int settingsControls[] = {Done,       Devices,     ThemeBox,    LanguageBox, Timer,     Seconds,
-                              HideBots,   HideMine,    HideStudy,   BotFirst,    MineFirst, EnablePrepare,
-                              FullScreen, GenerateAhead, DefaultRole, UseMyVoices, IpaSource,   VoiceA,    VoiceB,
-                              VoiceC,     Speed,       Volume};
-    for (size_t q = 0; q < _countof(settingsControls); ++q) {
-        int id = settingsControls[q];
-        show(id, editing);
-    }
-    if (editing)
-        updateScriptSwitches();
-    enable(UseMyVoices, english());
-    for (int i = 0; i < 3; i++) {
-        show(ModelA + i, editing && english());
-        show(VoiceA + i, editing && (!english() || selected(ModelA + i) == 0));
-        InvalidateRect(get(ModelA + i), NULL, FALSE);
-    }
     enable(Seconds, selected(Timer) == 1);
     int studyControls[] = {LineBox, Prev, Next, Example, Replay, OpenWave};
     for (size_t q = 0; q < _countof(studyControls); ++q) {

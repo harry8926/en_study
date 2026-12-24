@@ -3,10 +3,9 @@
 
 void command(int id, int event) {
     if (id == SidebarToggle && event == BN_CLICKED && !picking) {
-        compact = !compact;
-        left = compact ? 96 : 278;
-        save(L"CompactSidebar", compact);
-        caption(SidebarToggle, compact ? L"Expand sidebar" : L"Collapse sidebar");
+        compactChoice = !compactChoice;
+        save(L"CompactSidebar", compactChoice);
+        caption(SidebarToggle, compactChoice ? L"Expand sidebar" : L"Collapse sidebar");
         layout();
         sync();
         RedrawWindow(window, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
@@ -65,6 +64,8 @@ void command(int id, int event) {
         return;
     }
     if (event == EN_SETFOCUS || event == EN_KILLFOCUS) {
+        if (event == EN_SETFOCUS)
+            revealControl(get(id));
         InvalidateRect(window, NULL, FALSE);
         return;
     }
@@ -272,7 +273,7 @@ void command(int id, int event) {
         return;
     }
     if (id == StudyBack && event == BN_CLICKED) {
-        if (!study || !grade || editing || room.visible || running || job != Task::None)
+        if (!grade || editing || room.visible || running || job != Task::None)
             return;
         int focus = catalog ? FirstGrade + grade - 1 : FirstCard + selected(UnitBox);
         if (catalog)
@@ -308,12 +309,14 @@ void command(int id, int event) {
     }
     if (id >= FirstGrade && id < FirstGrade + GradeCount) {
         grade = id - FirstGrade + 1;
+        if (selected(UnitBox) >= int(stories().size()))
+            SendMessageW(get(UnitBox), CB_SETCURSEL, 0, 0);
         populateLines();
         reset();
         SetFocus(get(FirstCard));
         return;
     }
-    if (id >= FirstCard && id < FirstCard + int(units.size()))
+    if (id >= FirstCard && id < FirstCard + int(stories().size()))
         id = FirstUnit + id - FirstCard;
     if (id == MainAction) {
         checkLicense();
@@ -358,12 +361,13 @@ void command(int id, int event) {
         reset();
         return;
     }
-    if (id >= FirstUnit && id < FirstUnit + int(units.size())) {
+    if (id >= FirstUnit && id < FirstUnit + int(stories().size())) {
         if (editing)
             settings(true);
         editing = false;
         catalog = false;
         SendMessageW(get(UnitBox), CB_SETCURSEL, id - FirstUnit, 0);
+        revealUnit(id - FirstUnit);
         populateLines();
         reset();
         return;
@@ -373,12 +377,14 @@ void command(int id, int event) {
             settings(true);
         editing = false;
         study = id == Study;
-        catalog = study;
+        catalog = true;
         grade = 0;
+        // The same cards describe Study and Conversation grades.
+        for (int i = 0; i < GradeCount; ++i)
+            InvalidateRect(get(FirstGrade + i), NULL, FALSE);
         populateLines();
         reset();
-        if (study)
-            SetFocus(get(FirstGrade));
+        SetFocus(get(FirstGrade));
         return;
     }
     if (id == Prev || id == Next) {

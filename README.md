@@ -184,7 +184,9 @@ The [Irina](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/v
 
 ## Windows model locations
 
-When run from this source tree, the Windows client reads all models and dictionaries from `../coredata/`, which it shares with the `app` and `costudy` projects. Keep that directory beside this project: it is not part of this Git repository. In this workspace the full path is `/home/harry/stt-dev/coredata/`. A program built before this change needs the links `models` and `../app/src/main/assets/{whisper,voice,study}`, which work on Linux only. On Windows, build it again. The Windows installer places the same directory structure under `app\src\main\assets\` beside `EnglishPractice.exe`.
+When run from this source tree, the Windows client reads all models and dictionaries from `../coredata/`, which it shares with the `app` and `costudy` projects. Keep that directory beside this project: it is not part of this Git repository. In this workspace the full path is `/home/harry/stt-dev/coredata/`. A program built before this change needs the links `models` and `../app/src/main/assets/{whisper,voice,study}`, which work on Linux only. On Windows, build it again. Beside the installed `EnglishPractice.exe`, `whisper`, `voice` and `study` are under `app\src\main\assets\`, and `en`, `ru` and `zh` are under `english\models\`.
+
+### English models that can be encrypted
 
 | Model | Path relative to `coredata` | Size |
 | --- | --- | ---: |
@@ -193,6 +195,41 @@ When run from this source tree, the Windows client reads all models and dictiona
 | Piper LibriTTS speech synthesis | `voice/en_US-libritts-high.onnx` | 39.1 MiB |
 | HuBERT pronunciation scoring | `study/hubert.onnx` | 116.3 MiB |
 | **Total for the four ONNX files** | | **253.4 MiB** |
+
+### All models
+
+| Purpose | Language | Model or voices | Path relative to `coredata` | Size |
+| --- | --- | --- | --- | ---: |
+| Speech to text | English | Whisper Tiny.en | `whisper/tiny.en-*` | 98.8 MiB |
+| Speech to text | Russian | Zipformer transducer | `ru/asr/` | 69.8 MiB |
+| Speech to text | Mandarin | Zipformer CTC | `zh/asr/` | 59.8 MiB |
+| Voices | English | LibriTTS High, 904 speakers | `voice/en_US-libritts-high.onnx` | 39.1 MiB |
+| Voices | English | Lessac, Ryan | `en/lessac/`, `en/ryan/` | 17.7 MiB each |
+| Voices | Russian | Irina (default) | `ru/ru_RU-irina-medium.onnx` | 60.2 MiB |
+| Voices | Russian | Dmitri and Denis in one file | `ru/multi/` | 35.4 MiB |
+| Voices | Russian | Ruslan, Kat 580, Nara 426, Sova 200 | `ru/ruslan/`, `ru/kat580/`, `ru/nara426/`, `ru/sova200/` | 18–19 MiB each |
+| Voices | Mandarin | Huayan (default) | `zh/zh_CN-huayan-medium.onnx` | 60.3 MiB |
+| Voices | Mandarin | AISHELL-3, 174 speakers | `zh/multi/model.onnx` | 29.1 MiB |
+| Pronunciation score for each sound | English | HuBERT | `study/hubert.onnx` | 116.3 MiB |
+
+The classroom server has two more models for the face check. They are in [server/face](server/face/), not in `coredata`: YuNet finds a face (0.2 MiB) and SFace compares two faces (36.9 MiB). All models run locally without internet.
+
+### Dictionaries
+
+The CMU dictionary is for English only. Russian and Mandarin use other files.
+
+| Language | Path relative to `coredata` | Purpose | Size |
+| --- | --- | --- | ---: |
+| English | `en/cmudict.dict` | CMU dictionary: the sounds of each word, for scoring and the pronunciation guide | 3.5 MiB |
+| English | `study/lexicon.txt` | The same for the words of the lessons, read first | 3 KiB |
+| Russian | `ru/readings.idx` | Stress marks, for example "Приве́т" | 19.4 MiB |
+| Russian | `voice/espeak-ng-data/ru_dict` | Text to sounds for the voices | 8.1 MiB |
+| Mandarin | `zh/readings.idx` | Pinyin for any text, for example "nǐ hǎo" | 1.6 MiB |
+| Mandarin | `zh/pinyin.txt` | Pinyin of the lesson sentences | 5 KiB |
+| Mandarin | `zh/multi/lexicon.txt` | Text to sounds for the AISHELL-3 voices | 1.9 MiB |
+| Mandarin | `voice/espeak-ng-data/cmn_dict` | Text to sounds for the Huayan voice | 1.5 MiB |
+
+English needs the CMU dictionary because HuBERT scores every sound, so the program must know which sounds a word has. There is no such model here for Russian and Mandarin. They are scored by comparing the recognized text and the similarity to the example voice, so a dictionary alone would not add a score for each sound.
 
 ## Optional encryption for Windows models
 
@@ -283,7 +320,11 @@ The Windows client starts in borderless full screen by default. Press **F11** on
 
 After choosing a language, use the arrow at the top of the left sidebar to collapse or expand it. The compact view keeps navigation icons and unit numbers visible. Expand the sidebar to read unit names or change the progression and reference audio options in Settings. The app remembers the sidebar state in `English.ini`.
 
-The selected theme colors the scrollbar tracks, arrows and thumbs in the sentence list, conversation, review, custom text, test reports and dropdown lists. Scrolling still uses the Windows controls for keyboard, mouse wheel and dragging. Windows manages the appearance of system dialogs such as Open File.
+The smallest window is 800 × 520 at 100% display scaling. When the window is too short for a page, the page scrolls. The unit list, or the progression options in Settings, scrolls separately in the sidebar. Use the mouse wheel over the part to scroll or drag its bar. Below a width of 900, the sidebar always uses the compact view and the arrow is hidden; the saved sidebar state returns when the window is wider. To change the progression and reference audio options, make the window at least 900 wide.
+
+**Back** appears only where there is a previous page: a unit list, a lesson or a conversation. It is dimmed while a recording, conversation or test is running, and hidden on the grade list, in Settings, in Test room and on the license page.
+
+The selected theme colors the scrollbar tracks, arrows and thumbs in the sentence list, conversation, review, custom text, test reports and dropdown lists. Scrolling still uses the Windows controls for keyboard, mouse wheel and dragging. Except in dropdown lists, the themed bar is a separate window above the Windows bar and redraws only when it changes, so it does not flicker. Buttons, cards, selectors and list rows are composed off screen and copied once. Windows manages the appearance of system dialogs such as Open File.
 
 ## Edit the interface in Visual Studio 2010
 
@@ -359,7 +400,7 @@ Choose English, Russian or Mandarin. Open **Study**, select one sentence in a un
 
 In **Settings → Reference audio**, **Automatic** (default) checks each sentence for an imported MP3, then a packaged MP3. If both are missing, the selected voice generates the reference for playback and sound comparison. A whole unit can mix MP3 recordings and generated voices. Older **MP3 only** preferences now use Automatic. Choose **Voice only** to ignore all recordings. A damaged recording should be replaced. MP3s play at their original speed and pitch with the configured playback volume. **My sentence** continues to use Piper.
 
-**All sentences** plays the references in order. **Conversation** uses the same recordings for the bots and compares your replies with the corresponding files. MP3 similarity compares sound using MFCC features and dynamic time warping. It can change with the speaker, microphone, background noise and recording quality. It is separate from the English GOP score and the Russian word or Mandarin character score. English Basic Conversation uses 70% similarity and 30% word match. Classroom test grading stays unchanged.
+**All sentences** plays the references in order. **Conversation** grade 6 uses the same recordings for the bots and compares your replies with the corresponding files. MP3 similarity compares sound using MFCC features and dynamic time warping. It can change with the speaker, microphone, background noise and recording quality. It is separate from the English GOP score and the Russian word or Mandarin character score. English Basic Conversation uses 70% similarity and 30% word match. Classroom test grading stays unchanged.
 
 For shared lesson packs, put files under `stt-dev/english/materials/`. Use the one-based unit number, then a three-digit sentence number. The same file is used across grades. Recheck recordings after reordering the script.
 
@@ -442,6 +483,21 @@ For a microphone-free test, select *The red bicycle*, line 1, and open [bride.wa
 
 ## Conversation
 
+Choose a grade and a unit, as in Study. Grades 1–5 have five conversations each, written for their level in English, Russian and Mandarin:
+
+| Grade | Language level | Lines |
+| --- | --- | ---: |
+| 1 | Greetings, names, colors | 6 |
+| 2 | Likes, belongings, days and time | 6 |
+| 3 | Current actions, can and must, weather | 6 |
+| 4 | Plans, comparisons, directions | 9 |
+| 5 | Past events, reasons, suggestions | 9 |
+| 6 | The complete Study stories | 12 |
+
+The texts for grades 1–5 are in `../coredata/{en,ru,zh}/conversation/1.txt` to `5.txt`. To change them, keep the format of the file and restart the app. For Mandarin, add the pinyin of a new line to `pinyin.txt` in the same folder. Optional MP3 recordings go to `materials/LANGUAGE/conversation/GRADE/UNIT/001.mp3`. Without them the selected voice speaks. Grade 6 uses the Study units, including custom units and imported MP3s, and keeps the earlier personal bests. Grades 1–5 have their own personal bests.
+
+To show your own name, enter it under **Settings → Your name** and choose **Save settings**. It replaces **You** on your messages and appears in the score title and in front of your account in the Test room. The name is saved in `English.ini` on this computer and is not sent to the server. Leave it empty to show the role name.
+
 During practice, each turn appears in the same message bubble style as the left side of the final review. Bot messages appear on the left and yours on the right. Each header shows the line number, avatar and name. The chat scrolls to the latest turn. After you submit, your bubble updates with the transcript and available scores.
 
 In **Settings**, choose **Show bot script first** to display the line before playback or **Show my script first** to display yours before the microphone opens. Click **Save settings**. Both switches start off. With previews off, bot lines appear after playback and your reading prompt appears above the chat while listening. Your original line joins the chat after your reply. **Listen only** and **Hide my script** override the corresponding previews and replace scripts with waveforms. The final review reveals your original lines.
@@ -450,7 +506,7 @@ Select **Score** during Conversation to review your completed replies. The conve
 
 Choose **Advanced pronunciation** for English sound feedback. Each aligned reply shows a pronunciation score out of 10. Each word shows its expected IPA and a score out of 100. For sounds below 60, the review highlights the sound and suggests a contrast when available. For example, if the transcript says “bride” for “bright”, check the final /t/ tile and compare it with /d/. Word differences come from recognition and sound scores come from the recording.
 
-1. Select **Conversation**, a unit and the role you want to speak. Anna, Ben and Clara each have four turns. The computer voices the other two roles.
+1. Select **Conversation**, a grade, a unit and the role you want to speak. The computer voices the other two roles. **Back** returns to the units, then to the grades.
 2. For English, choose a scoring mode. Open **Settings** to adjust the reply timer, speaker IDs, speed and volume. Click **Save settings** to return. In Settings, use **Listen only** to hide bot scripts and **Hide my script** to practice from memory. The level indicator moves during recording and playback. The recognized reply remains visible. Use **Show details** after the last turn for pronunciation feedback.
 3. Click **Start conversation**. The speaker header appears before playback. Once playback finishes, the sentence and any Mandarin pinyin appear briefly at the top and stay in the conversation history. **Listen only** keeps them hidden. Skipping playback leaves the sentence hidden. When the microphone opens, speak once. Click **Submit reply** or wait for the timer. **Pause** interrupts the current line and **Resume** restarts it. **Skip turn** advances, and **End** leaves the session. Model loading or an inference in progress can delay cancellation.
 4. Review the final score out of 10 and the personal best for your unit, role and scoring mode. The final review totals only your turns. Use **Score** to toggle the review panel and **Hide details** to collapse mistakes. Select a reply number or **Go to line** to find the corresponding message. **Play reply** replays your own recording when it is at most 60 seconds long. The app keeps those clips in memory until the session resets. Colored tiles show individual English sound scores out of 100. Scores below 60 are practice suggestions. Scroll through the line numbers to find the original text, microphone transcript and estimated English IPA. **Hide my script** postpones the original text and corrections until the conversation ends. Silence and skipped learner turns earn zero. An unaligned Advanced turn retains the transcript and earns zero for pronunciation.

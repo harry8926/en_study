@@ -33,30 +33,34 @@ void paintSettings(HDC dc) {
     label(dc, x, 20, w, 22, L"PREFERENCES", smallFont, accent);
     label(dc, x, 43, w, 40, L"Settings", title, ink);
     label(dc, width - 306, 32, 70, 42, L"Theme", bold, muted);
-    box(dc, x, 100, w, 200, 18, surface);
-    label(dc, x + 28, 115, w - 56, 32, L"Practice", large, ink);
-    label(dc, x + 28, 146, 200, 26, L"Reply timer", bold, muted);
-    label(dc, x + w - 225, 146, 197, 26, L"Pronunciation guide", bold, muted);
-    label(dc, x + 254, 146, 155, 26, L"Fixed time (1\u20133600 s)", bold, muted);
-    box(dc, x, 308, w, 243, 18, surface);
-    label(dc, x + 28, 313, w - 56, 32, english() ? L"Piper voices" : L"Speech voices", large, ink);
+    const int third = (w - 44) / 3, lift = voiceLift();
+    box(dc, x, 100, w, 286, 18, surface);
+    label(dc, x + 28, 114, w - 56, 32, L"Practice", large, ink);
+    label(dc, x + 28, 156, third - 12, 24, L"Reply timer", bold, muted);
+    label(dc, x + 28 + third, 156, third - 12, 24, third < 215 ? L"Seconds (1\u20133600)" : L"Fixed time (1\u20133600 s)",
+          bold, muted);
+    label(dc, x + 28 + 2 * third, 156, third - 2, 24, L"Pronunciation guide", bold, muted);
+    field(dc, Seconds, x + 28 + third, 184, 120, 38);
+    box(dc, x, 398, w, 314 - lift, 18, surface);
+    label(dc, x + 28, 410, 187, 32, english() ? L"Piper voices" : L"Speech voices", large, ink);
     if (english())
-        label(dc, x + 215, 313, w - 243, 25, L"Age and accent labels are estimates.", smallFont, muted);
-    label(dc, x + w - 335, 330, 148, 30, L"Default speaker", bold, muted);
+        label(dc, x + 220, 415, w - 248, 25, L"Age and accent labels are estimates.", smallFont, muted);
+    label(dc, x + 28 + 2 * third - 140, 453, 134, 32, L"Default speaker", bold, muted);
     for (int i = 0; i < 3; i++) {
-        int col = x + 28 + i * ((w - 44) / 3);
-        label(dc, col, 365, 145, 24, wide(names[i]), bold, muted);
+        int col = x + 28 + i * third;
+        label(dc, col, 499, third - 12, 24, wide(names[i]), bold, muted);
         if (english() && selected(ModelA + i) > 0) {
-            drawSpeaker(dc, selected(ModelA + i) == 1 ? 0 : 1, px(col), px(437), px(28));
-            label(dc, col + 35, 437, (w - 44) / 3 - 48, 28, L"Single speaker", normal, muted);
+            drawSpeaker(dc, selected(ModelA + i) == 1 ? 0 : 1, px(col), px(577), px(28));
+            label(dc, col + 35, 577, third - 48, 28, L"Single speaker", normal, muted);
         }
     }
-    label(dc, x + 28, 474, 155, 25, L"Speed (50\u2013150%)", bold, muted);
-    label(dc, x + 183, 474, 176, 25, L"Volume (0\u2013100%)", bold, muted);
-    label(dc, x + 350, 474, w - 378, 25, L"Practice language", bold, muted);
-    field(dc, Seconds, x + 254, 179, 112, 36);
-    field(dc, Speed, x + 28, 504, 117, 36);
-    field(dc, Volume, x + 183, 504, 117, 36);
-    label(dc, x, height - 116, 132, 34, L"Test server", bold, muted);
-    field(dc, ServerUrl, x + 140, height - 119, w - 146, 39);
+    label(dc, x + 28, 625 - lift, third - 12, 25, L"Speed (50\u2013150%)", bold, muted);
+    label(dc, x + 28 + third, 625 - lift, third - 12, 25, L"Volume (0\u2013100%)", bold, muted);
+    label(dc, x + 28 + 2 * third, 625 - lift, third - 12, 25, L"Practice language", bold, muted);
+    field(dc, Speed, x + 28, 654 - lift, 120, 38);
+    field(dc, Volume, x + 28 + third, 654 - lift, 120, 38);
+    label(dc, x, height - 129, 104, 34, L"Your name", bold, muted);
+    field(dc, UserName, x + 106, height - 132, 170, 39);
+    label(dc, x + 290, height - 129, 112, 34, L"Test server", bold, muted);
+    field(dc, ServerUrl, x + 404, height - 132, w - 404, 39);
 }

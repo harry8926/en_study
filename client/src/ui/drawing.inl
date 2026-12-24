@@ -5,6 +5,42 @@ static Gdiplus::Color rgb(COLORREF c) {
     return Gdiplus::Color(GetRValue(c), GetGValue(c), GetBValue(c));
 }
 
+// Compose a control off screen and copy it once, so that its layers never show.
+// Drawing starts at 0, 0 of the area. Draw directly if memory is short.
+struct Canvas {
+    HDC dest, dc;
+    HBITMAP bitmap;
+    HGDIOBJ old;
+    int x, y, w, h;
+
+    Canvas(HDC target, const RECT &r)
+        : dest(target), dc(CreateCompatibleDC(target)), bitmap(NULL), old(NULL), x(r.left), y(r.top),
+          w(r.right - r.left), h(r.bottom - r.top) {
+        if (dc)
+            bitmap = CreateCompatibleBitmap(target, max(1, w), max(1, h));
+        if (bitmap) {
+            old = SelectObject(dc, bitmap);
+            return;
+        }
+        if (dc)
+            DeleteDC(dc);
+        dc = target;
+    }
+
+    ~Canvas() {
+        if (!bitmap)
+            return;
+        BitBlt(dest, x, y, w, h, dc, 0, 0, SRCCOPY);
+        SelectObject(dc, old);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+    }
+
+private:
+    Canvas(const Canvas &);
+    Canvas &operator=(const Canvas &);
+};
+
 void box(HDC dc, int x, int y, int w, int h, int radius, COLORREF color, bool hero = false) {
     using namespace Gdiplus;
     Graphics g(dc);

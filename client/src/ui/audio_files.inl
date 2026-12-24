@@ -26,7 +26,8 @@ wstring importedPath(int index) const {
 }
 
 void useImported(Line &entry, int index) const {
-    if (entry.reference.empty())
+    // Imported recordings belong to the Study units, which only the last Conversation grade shares.
+    if (entry.reference.empty() || &stories() != &units)
         return;
     wstring file = importedPath(index);
     if (GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES)

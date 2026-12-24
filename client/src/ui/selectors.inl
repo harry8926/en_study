@@ -71,7 +71,7 @@ void updateScriptSwitches() {
 void paintCheck(HWND check, HDC dc) {
     RECT r;
     GetClientRect(check, &r);
-    fill(dc, r, surface);
+    fill(dc, r, GetDlgCtrlID(check) == FullScreen ? paper : surface);
     bool enabled = IsWindowEnabled(check), on = enabled && checked(GetDlgCtrlID(check));
     bool focus = GetFocus() == check;
     COLORREF track = !enabled ? blend(surface, muted, 15) : on ? primaryFill : blend(surface, ink, 15);
@@ -152,13 +152,22 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT
     auto app = reinterpret_cast<App *>(data);
     if (msg == WM_ERASEBKGND)
         return 1;
+    // Scrolling a page must not change a closed selector under the pointer.
+    if (msg == WM_MOUSEWHEEL && (app->height > app->viewHeight || app->railScrolls()) &&
+        !SendMessageW(h, CB_GETDROPPEDSTATE, 0, 0))
+        return SendMessageW(GetParent(h), msg, wp, lp);
     if (msg == WM_PAINT || msg == WM_PRINTCLIENT) {
         PAINTSTRUCT ps = {};
         HDC dc = msg == WM_PAINT ? BeginPaint(h, &ps) : reinterpret_cast<HDC>(wp);
-        if (settingsSwitch(GetDlgCtrlID(h)))
-            app->paintCheck(h, dc);
-        else
-            app->paintCombo(h, dc);
+        {
+            RECT area;
+            GetClientRect(h, &area);
+            Canvas canvas(dc, area);
+            if (settingsSwitch(GetDlgCtrlID(h)))
+                app->paintCheck(h, canvas.dc);
+            else
+                app->paintCombo(h, canvas.dc);
+        }
         if (msg == WM_PAINT)
             EndPaint(h, &ps);
         return 0;
@@ -176,6 +185,10 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT
 // Keep pointer tracking local to themed controls. Never invalidate edit or list windows.
 static LRESULT CALLBACK hoverProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
     App &app = *reinterpret_cast<App *>(data);
+    if (msg == WM_SETFOCUS)
+        app.revealControl(h);
+    if (msg == WM_ERASEBKGND)
+        return 1; // Buttons and selectors paint their whole area.
     if (msg == WM_MOUSEMOVE && h != app.hot) {
         TRACKMOUSEEVENT tracking = {sizeof(tracking), TME_LEAVE, h, 0};
         if (TrackMouseEvent(&tracking)) {

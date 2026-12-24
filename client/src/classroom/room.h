@@ -109,7 +109,8 @@ void drawRoomRole(HDC dc,int role,int x,int y,int size) {
 }
 void roomLayout() {
     int w=span(),x=left;
-    place(ServerUrl,x+153,height-110,w-172,22);
+    place(UserName,x+118,height-123,146,22);
+    place(ServerUrl,x+416,height-123,w-428,22);
     place(StudentName,x+41,208,w-82,23);
     place(StudentPass,x+41,298,w-82,23);
     place(RoomList,x+28,192,w-56,316);
@@ -151,9 +152,9 @@ void roomPage(bool idle) {
         enable(RoomNext,!busy && room.reviewIndex+1<int(room.prompts().size()));
     }
     show(ServerUrl,editing&&!onLicense);
+    show(UserName,editing&&!onLicense);
     show(TestRoom,true);
     enable(TestRoom,idle&&!busy&&entitlement.permits(language()));
-    InvalidateRect(get(TestRoom),NULL,FALSE);
     if(!room.visible || onLicense) {
         for(int i=StudentName;i<=RoomPassword;++i) show(i,false);
         return;
@@ -161,7 +162,7 @@ void roomPage(bool idle) {
     for(auto it=controls.begin();it!=controls.end();++it) {
         int id=it->first;
         if(id==Study||id==Talk||id==Options||id==LicensePage||id>=FirstUnit) {
-            enable(id,!busy); InvalidateRect(it->second,NULL,FALSE);
+            enable(id,!busy);
         } else if(id<TestRoom) show(id,false);
     }
     show(StudentName,login);show(StudentPass,login);
@@ -193,7 +194,7 @@ void paintRoom(HDC dc) {
         label(dc,x+28,143,w-56,60,L"Reconnecting to your test",brand,ink);
         label(dc,x+28,209,w-56,105,L"Connection interrupted during entry. Retrying the same assignment automatically. Choose Cancel retry to return to the list.",normal,amber,true);
     } else if(!room.inside()) {
-        label(dc,x+28,129,w-56,40,room.account+(room.library?L"    /    Study materials":L"    /    Open tests"),brand,ink);
+        label(dc,x+28,129,w-56,40,accountName()+(room.library?L"    /    Study materials":L"    /    Open tests"),brand,ink);
         int i=selected(RoomList);
         if(room.items.empty()) label(dc,x+28,191,w-56,42,L"No items available. Refresh after your teacher publishes them.",normal,muted);
         else if(!room.library && i>=0 && i<int(room.items.size())) {
@@ -217,7 +218,7 @@ void paintRoom(HDC dc) {
         if(room.reviewing) {
             label(dc,x+26,184,w-294,36,L"Answer "+num(room.reviewIndex+1)+L" of "+num(total),brand,accent);
         } else {
-            label(dc,x+26,195,w-52,30,room.account+L"    /    "+num(room.index())+L" of "+num(total)+L" answers saved",brand,ink);
+            label(dc,x+26,195,w-52,30,accountName()+L"    /    "+num(room.index())+L" of "+num(total)+L" answers saved",brand,ink);
             label(dc,x+26,242,w-52,120,!english()?L"Choose Show details to compare each transcript with the original and review missing, extra or substituted words and characters.":L"Your test score measures word match. Choose Show details to compare each transcript with the original and check pronunciation for recordings from this session.",normal,muted,true);
             if(english()) label(dc,x+26,371,w-52,90,L"Pronunciation is practice feedback only. Recordings are cleared when you leave the test.",normal,muted,true);
         }
@@ -225,7 +226,7 @@ void paintRoom(HDC dc) {
         int total=int(room.prompts().size());
         label(dc,x+28,113,w-56,27,scheduleText(room.info),bold,ink);
         label(dc,x+28,143,w-56,27,L"Server time  "+displayTime(room.nowMs()/1000)+
-              L"     "+room.account+L"    "+num(room.index())+L" / "+num(total)+L" saved",normal,muted);
+              L"     "+accountName()+L"    "+num(room.index())+L" / "+num(total)+L" saved",normal,muted);
         int sec=room.remaining();
         wstring timer=room.deadline?
             L"Time left   "+twoDigits(sec/60)+L":"+twoDigits(sec%60):

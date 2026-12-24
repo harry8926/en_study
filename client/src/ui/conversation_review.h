@@ -19,6 +19,13 @@ int reviewHeight(HDC dc,int w,const wstring& text) {
     SelectObject(dc,old);
     return max(22,MulDiv(r.bottom,96,dpi)+4);
 }
+int textWidth(HDC dc,HFONT face,const wstring& text) {
+    SIZE size={};
+    HGDIOBJ old=SelectObject(dc,textFont(face,text));
+    GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size);
+    SelectObject(dc,old);
+    return MulDiv(size.cx,96,dpi)+1;
+}
 void reviewText(HDC dc,int x,int& y,int w,const wstring& text,COLORREF color) {
     int h=reviewHeight(dc,w,text);
     label(dc,x,y,w,h,text,normal,color,true);
@@ -78,10 +85,13 @@ int reviewChat(HDC dc,int w,int y) {
         lineOffsets.push_back(y);
         bool pending=running && i==turn && turnStage==Announced;
         bool learner=a!=NULL || (pending && mine());
-        int x=learner?max(6,w-190):6;
+        wstring speaker=wide(names[roleOf(l)]);
+        if(learner) speaker=userName.empty()?speaker+L"   / You":userName+L"   / "+speaker;
+        // Right-align the learner and keep room for a long name.
+        int x=learner?max(6,min(w-190,w-84-textWidth(dc,bold,speaker))):6;
         label(dc,x,y,32,34,num(i+1),bold,muted);
         drawLineSpeaker(dc,l,px(x+32),px(y),px(34));
-        label(dc,x+74,y,w-x-74,34,wide(names[roleOf(l)])+(learner?L"   / You":L""),bold,learner?accent:ink);
+        label(dc,x+74,y,w-x-74,34,speaker,bold,learner?accent:ink);
         y+=41;
         int pad=min(56,w/8),width=w-pad-30;
         x=learner?pad+14:16;
@@ -188,7 +198,7 @@ int reviewScores(HDC dc,int w,int y) {
             }
             return y+12;
         }
-        label(dc,102,y+6,w-104,28,wide(names[selected(Role)])+L"'s score",brand,ink);
+        label(dc,102,y+6,w-104,28,learnerName()+L"'s score",brand,ink);
         label(dc,102,y+34,w-104,22,num(int(reviews.size()))+L" replies",normal,muted);
         label(dc,102,y+56,w-104,22,wide(feedback(rounded(mark/10.))),bold,accent);
         y+=100;
@@ -289,6 +299,12 @@ void drawReview(HWND pane) {
 }
 static LRESULT CALLBACK reviewProc(HWND pane,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR data) {
     App& app=*reinterpret_cast<App*>(data);
+    // STATIC treats its scrollbar as client area and turns every click into a notification.
+    // Send scrollbar clicks to the default handling, so that the thumb can be dragged.
+    if(msg==WM_NCLBUTTONDOWN || msg==WM_NCLBUTTONDBLCLK) app.cancelStudyNext();
+    if(msg==WM_NCHITTEST || msg==WM_NCLBUTTONDOWN || msg==WM_NCLBUTTONDBLCLK) return DefWindowProcW(pane,msg,wp,lp);
+    // Do not notify the main window: STN_DBLCLK equals CBN_SELCHANGE and would reset the finished conversation.
+    if(msg==WM_LBUTTONDOWN || msg==WM_LBUTTONDBLCLK) {app.cancelStudyNext(); return 0;}
     if(msg==WM_ERASEBKGND) return 1;
     if(msg==WM_PAINT) {app.drawReview(pane); return 0;}
     if(msg==WM_MOUSEWHEEL || msg==WM_VSCROLL || msg==WM_KEYDOWN) {
@@ -304,7 +320,9 @@ static LRESULT CALLBACK reviewProc(HWND pane,UINT msg,WPARAM wp,LPARAM lp,UINT_P
             if(code==SB_LINEDOWN) pos+=30;
             if(code==SB_THUMBTRACK || code==SB_THUMBPOSITION) pos=info.nTrackPos;
         }
-        SetScrollPos(pane,SB_VERT,pos,TRUE); InvalidateRect(pane,NULL,FALSE); return 0;
+        SetScrollPos(pane,SB_VERT,pos,TRUE);
+        if(GetScrollPos(pane,SB_VERT)!=info.nPos) InvalidateRect(pane,NULL,FALSE);
+        return 0;
     }
     if(msg==WM_LBUTTONUP && app.finished) {
         SetFocus(pane);

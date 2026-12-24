@@ -63,8 +63,10 @@ void chooseLanguage(int index) {
         vector<Unit> next = readUnits(target, projectDir() + "materials");
         if (next.size() != (target == Language::English ? 5u : 6u))
             throw runtime_error("Incomplete lesson pack.");
+        vector<vector<Unit> > nextConversations = readConversations(target, projectDir() + "materials");
         checkPack(target);
         units.swap(next);
+        conversations.swap(nextConversations);
         if (currentLanguage != target)
             personalUnit.lines.clear();
         currentLanguage = target;
@@ -84,8 +86,6 @@ void chooseLanguage(int index) {
     SendMessageW(get(UnitBox), CB_RESETCONTENT, 0, 0);
     for (size_t i = 0; i < units.size(); ++i) {
         item(UnitBox, num(int(i) + 1) + L"   " + wide(units[i].title));
-        caption(FirstUnit + int(i), wide(units[i].title).c_str());
-        caption(FirstCard + int(i), wide(units[i].title).c_str());
     }
     SendMessageW(get(UnitBox), CB_SETCURSEL, previous >= 0 && previous < int(units.size()) ? previous : 0, 0);
     caption(LanguageBox, name.c_str());

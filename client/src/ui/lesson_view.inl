@@ -3,20 +3,21 @@
 
 void paintLesson(HDC dc) {
     int x = left, w = span(), top = panel(), n = lineCount();
-    if (study && catalog) {
-        label(dc, x, 23, w, 24, L"STUDY    /    FAMILY ALBUM", smallFont, accent);
+    if (catalog) {
+        label(dc, x, 23, w, 24, study ? L"STUDY    /    FAMILY ALBUM" : L"CONVERSATION", smallFont, accent);
         label(dc, x, 47, w, 40,
               grade ? L"Grade " + num(grade) + L"   /   Choose a unit" : wstring(L"Choose a grade"), title,
               ink);
         label(dc, x, 87, w, 25,
-              grade ? L"Select a story below or use the numbered units on the left."
-                    : L"Start with two sentences and progress to the complete story.",
+              grade   ? L"Select a story below or use the numbered units on the left."
+              : study ? L"Start with two sentences and progress to the complete story."
+                      : L"Start with short greetings and progress to the complete family stories.",
               normal, muted);
         return;
     }
     label(dc, x, 19, w, 23,
           customStudy() ? wstring(L"STUDY    /    CUSTOM")
-                        : (study ? L"GRADE " + num(grade) : wstring(L"CONVERSATION")) + L"    /    UNIT 0" +
+                        : (study ? wstring() : wstring(L"CONVERSATION    /    ")) + L"GRADE " + num(grade) + L"    /    UNIT 0" +
                               num(selected(UnitBox) + 1),
           smallFont, accent);
     label(dc, x, 42,
@@ -40,8 +41,9 @@ void paintLesson(HDC dc) {
             allLines() ? L"Line " + num(turn + 1) + L" / " + num(n) + L"    " + wide(names[roleOf(line())])
             : study    ? L"READ ALOUD    /    " + wide(names[roleOf(line())])
             : finished ? L"SESSION COMPLETE"
-            : !running ? L"FAMILY ALBUM    /    " + num(n) + L" LINES"
-                       : wide(names[roleOf(line())]) + (mine() ? L"    /    YOUR TURN" : L"");
+            : !running ? (grade == GradeCount ? L"FAMILY ALBUM    /    " : L"CONVERSATION    /    ") + num(n) + L" LINES"
+            : mine()   ? learnerName() + L"    /    YOUR TURN"
+                       : wide(names[roleOf(line())]);
         int inset = 26;
         if (running) {
             label(dc, x + 20, 111, 42, 30, num(turn + 1), brand, white);
